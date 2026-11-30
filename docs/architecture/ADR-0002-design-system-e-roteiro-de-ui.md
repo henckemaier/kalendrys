@@ -2494,3 +2494,36 @@ nem no repositório. As peças comuns foram movidas sem mudança e nenhum teste 
 editado. Observação, sem pedido: a tela decide "se repete" pelo tipo de repetição gravado; uma
 personalizada antiga sem dia utilizável, que o resto do app lê como "não repete", ganharia o
 ícone se chegasse à Hoje, o que hoje não acontece porque ela nunca ocorre.
+
+### 17.8 Achados do emulador no fechamento: textos do detalhe e quebra do ícone (2026-11-30)
+
+A versão foi aprovada no emulador com dois achados. Os dois entram na v1.11.0: são texto e
+quebra de linha, sem regra nova.
+
+**Textos do detalhe.** O estado da tarefa repetida dizia "Pendente hoje" mesmo quando a
+ocorrência que o botão conclui não é a de hoje, e depois de adiantar dizia "Concluída hoje",
+sem dizer qual ocorrência foi consumida. Regra, pela data que o domínio dá (a ocorrência do
+estado da repetição e a ocorrência consumida adiantada); **a tela não calcula a data:**
+
+| Situação | Texto |
+|---|---|
+| Pendente, ocorrência de hoje | Pendente hoje |
+| Pendente, ocorrência de um dia anterior | Atrasada: `<data>` |
+| Sem registro que valha e ocorrência em dia futuro (inclui os limites L1 e L3) | Próxima: `<data>` |
+| Ocorrência consumida adiantada, feita hoje ou em outro dia (A2) | Concluída adiantada: `<data da ocorrência>` |
+| Concluída a ocorrência de hoje | Concluída hoje às `<hora>` (como está) |
+
+A data usa o rótulo comum de `ui/components` (hoje, amanhã, ontem, ou dia da semana e data). O
+botão continua "Concluir". O aviso de desfazer, quando a conclusão foi de ocorrência futura, diz
+"Tarefa de `<data>` concluída"; nos outros casos continua "Tarefa concluída". A tarefa sem
+repetição não muda.
+
+**Ícone de repetição na Hoje.** Em 320dp com fonte 2.0 o ícone ficava sozinho na primeira linha
+e o título caía inteiro para a segunda, cortado. Regra que completa a 17.7: **não há quebra de
+linha entre o ícone e a primeira palavra** (espaço não separável no lugar do espaço comum). Se a
+primeira palavra não cabe ao lado do ícone, ela quebra por dentro e o título segue usando as
+duas linhas. Conferência no emulador em 320dp com fonte 2.0, com título de uma palavra longa e
+com título de várias palavras.
+
+Testes: os cinco textos pelo estado da tela do detalhe; o aviso de desfazer com e sem ocorrência
+futura; a leitura do leitor de tela da Hoje não muda.
