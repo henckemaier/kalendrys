@@ -91,10 +91,11 @@ interface WorkoutDao {
 
     /**
      * Reinsere em lote preservando os ids (restauro de backup); use dentro de uma transação. Série
-     * repetida num arquivo adulterado é ignorada pelo índice único, em vez de derrubar o restauro.
+     * repetida num arquivo adulterado é ignorada pelo índice único, em vez de derrubar o restauro: o
+     * id dela volta -1 na lista, para quem conta o que entrou.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertAllSets(sets: List<WorkoutSet>)
+    suspend fun insertAllSets(sets: List<WorkoutSet>): List<Long>
 
     @Query("DELETE FROM workout_session")
     suspend fun clearSessions()

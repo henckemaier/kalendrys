@@ -265,6 +265,58 @@ class BackupV8Test {
         assertNull(session.restEndsAt)
     }
 
+    // --- Achados do Lince na W1 (backup adulterado) ------------------------------------------------
+
+    @Test
+    fun `O1 - a contagem de series e a do que entrou, nao a do arquivo`() = runTest {
+        seedSource()
+        val root = JSONObject(backup(sourceDb, "src-o1").serialize().first)
+        // Mesma série (sessão 1, exercício 10, nº 1) com outro id, e outra série com id já usado.
+        root.getJSONArray("workoutSets")
+            .put(JSONObject().put("id", 70).put("sessionId", 1).put("exerciseId", 10).put("setNumber", 1).put("doneAt", 1).put("exerciseName", "Repetida").put("reps", 1).put("load", JSONObject.NULL))
+            .put(JSONObject().put("id", 1).put("sessionId", 1).put("exerciseId", 11).put("setNumber", 2).put("doneAt", 1).put("exerciseName", "Id usado").put("reps", 1).put("load", JSONObject.NULL))
+
+        val stats = backup(destDb, "dest-o1").restore(root.toString())
+
+        assertEquals(4, destDb.workoutDao().allSets().size)
+        assertEquals(4, stats.workoutSets)
+    }
+
+    @Test
+    fun `O3 - id repetido em qualquer tabela vira falha tratada e nao toca nos dados`() = runTest {
+        seedSource()
+        destDb.routineDao().insertAll(listOf(routine.copy(title = "Do aparelho")))
+        destDb.workoutDao().insertAllSessions(listOf(WorkoutSession(id = 50, routineId = 1, routineName = "Do aparelho", startedAt = 1)))
+        val before = destDb.routineDao().all() to destDb.workoutDao().allSessions()
+        val json = backup(sourceDb, "src-o3").serialize().first
+
+        val duplicated = listOf(
+            // Duas sessões com o mesmo id.
+            JSONObject(json).also { r -> r.getJSONArray("workoutSessions").put(JSONObject(r.getJSONArray("workoutSessions").getJSONObject(0).toString())) },
+            // Duas rotinas com o mesmo id.
+            JSONObject(json).also { r -> r.getJSONArray("routines").put(JSONObject(r.getJSONArray("routines").getJSONObject(0).toString())) },
+        )
+        for (root in duplicated) {
+            val error = runCatching { backup(destDb, "dest-o3").restore(root.toString()) }.exceptionOrNull()
+
+            assertTrue("falha tratada como IOException (a tela mostra 'falhou'): $error", error is IOException)
+            assertEquals(before, destDb.routineDao().all() to destDb.workoutDao().allSessions())
+        }
+    }
+
+    @Test
+    fun `O4 - nome nulo da sessao e da serie restaura vazio, nao como o texto null`() = runTest {
+        seedSource()
+        val root = JSONObject(backup(sourceDb, "src-o4").serialize().first)
+        root.getJSONArray("workoutSessions").getJSONObject(0).put("routineName", JSONObject.NULL)
+        root.getJSONArray("workoutSets").getJSONObject(0).put("exerciseName", JSONObject.NULL)
+
+        backup(destDb, "dest-o4").restore(root.toString())
+
+        assertEquals("", destDb.workoutDao().allSessions().first { it.id == 1L }.routineName)
+        assertEquals("", destDb.workoutDao().allSets().first { it.id == 1L }.exerciseName)
+    }
+
     /** O mesmo arquivo como a v1.10.0/v1.11.0 o exportaria: schema 7, sem guia nem treino. */
     private fun v7Of(json: String): String {
         val root = JSONObject(json).put("schemaVersion", 7).put("databaseVersion", 12)

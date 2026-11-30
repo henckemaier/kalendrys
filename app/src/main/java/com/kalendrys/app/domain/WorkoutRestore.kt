@@ -14,14 +14,17 @@ import com.kalendrys.app.data.local.entity.WorkoutSet
  * - Sessão encerrada entra como está, mas sem descanso em curso: nenhuma sessão restaurada traz
  *   descanso (A1 da revisão da W1, ADR-0004 5.1.1).
  *
- * Séries repetidas (mesma sessão, exercício e número) são ignoradas pelo índice único na inserção.
+ * Série repetida (mesma sessão, exercício e número) fica só a primeira, já no plano: o fim de uma
+ * sessão em andamento sai das séries que de fato entram.
  */
 object WorkoutRestore {
 
     data class Plan(val sessions: List<WorkoutSession>, val sets: List<WorkoutSet>)
 
     fun plan(sessions: List<WorkoutSession>, sets: List<WorkoutSet>): Plan {
-        val validSets = sets.filter { it.setNumber >= 1 }
+        // Série repetida (mesma sessão, exercício e número) sai ANTES de qualquer conta, ficando a
+        // primeira, a mesma que o índice único guardaria (O2 do Lince na W1).
+        val validSets = sets.filter { it.setNumber >= 1 }.distinctBy { Triple(it.sessionId, it.exerciseId, it.setNumber) }
         val setsBySession = validSets.groupBy { it.sessionId }
         val restored = sessions.mapNotNull { session ->
             val finishedAt = session.finishedAt

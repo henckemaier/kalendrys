@@ -90,6 +90,18 @@ class WorkoutRestoreTest {
     }
 
     @Test
+    fun `O2 - serie repetida sai antes da conta do fim da sessao em andamento`() {
+        // A repetida (mesma sessão, exercício e número) tem o maior instante: não pode virar o fim.
+        val plan = WorkoutRestore.plan(
+            listOf(session(1, restEndsAt = 9_000)),
+            listOf(set(1, 1, 1, 200), set(2, 1, 2, 300), set(3, 1, 1, 900)),
+        )
+
+        assertEquals(300L, plan.sessions.single().finishedAt)
+        assertEquals("fica a primeira", listOf(1L, 2L), plan.sets.map { it.id })
+    }
+
+    @Test
     fun `nada no arquivo, nada no plano`() {
         assertEquals(WorkoutRestore.Plan(emptyList(), emptyList()), WorkoutRestore.plan(emptyList(), emptyList()))
     }
