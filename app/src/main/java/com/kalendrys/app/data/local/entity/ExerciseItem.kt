@@ -1,5 +1,6 @@
 package com.kalendrys.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -28,4 +29,6 @@ data class ExerciseItem(
     val restSeconds: Int? = null,
     val position: Int,
     val createdAt: Long,
+    /** "Como fazer" (v1.12.0, ADR-0004 4.1): texto livre do usuário; vazio = sem guia. */
+    @ColumnInfo(defaultValue = "") val guide: String = "",
 )
