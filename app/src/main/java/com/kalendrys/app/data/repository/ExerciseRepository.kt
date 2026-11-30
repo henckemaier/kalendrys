@@ -17,6 +17,9 @@ class ExerciseRepository(
 
     fun observeItems(routineId: Long): Flow<List<ExerciseItem>> = dao.observeByRoutine(routineId)
 
+    /** Todos os exercícios de todas as rotinas (a aba Treino conta os de cada uma; v1.12.0). */
+    val allItems: Flow<List<ExerciseItem>> = dao.observeAll()
+
     /** Os exercícios da rotina agora, na ordem (o Duplicar copia daqui). */
     suspend fun itemsOf(routineId: Long): List<ExerciseItem> = dao.byRoutine(routineId)
 
@@ -24,18 +27,29 @@ class ExerciseRepository(
      * Novo exercício no fim da lista (position após o maior atual). [sets]/[reps] no mínimo 1;
      * [load] (texto livre) e [restSeconds] opcionais — em branco viram `null` (sem carga/descanso).
      * A regra é a do [ExerciseFields.normalized], a mesma da criação da rotina com exercícios.
+     * [guide] ("Como fazer", v1.12.0) vem do salvo aplicado; sem guia, vazio.
      */
-    suspend fun add(routineId: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?) {
+    suspend fun add(routineId: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String = "") {
         val nextPosition = (dao.byRoutine(routineId).maxOfOrNull { it.position } ?: -1) + 1
-        dao.insert(ExerciseFields(name, sets, reps, load, restSeconds).toItem(routineId, nextPosition, clock.nowMillis()))
+        dao.insert(ExerciseFields(name, sets, reps, load, restSeconds, guide).toItem(routineId, nextPosition, clock.nowMillis()))
     }
 
     /**
      * Edita nome/séries/reps/carga/descanso do exercício [item] (pelo id), preservando rotina, posição e
      * criação como estão no BANCO: o [item] da tela pode estar velho, logo depois de um mover (NB-E3-A).
+     * [guide] é o que o diálogo mostrou e a pessoa confirmou (v1.12.0, W3; O2 da revisão da W1): não há
+     * padrão "o guia do item que a tela tinha", que podia estar velho.
      */
-    suspend fun update(item: ExerciseItem, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?) {
-        val fields = ExerciseFields(name, sets, reps, load, restSeconds).normalized()
+    suspend fun update(
+        item: ExerciseItem,
+        name: String,
+        sets: Int,
+        reps: Int,
+        load: String?,
+        restSeconds: Int?,
+        guide: String,
+    ) {
+        val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide).normalized()
         dao.updateFields(
             id = item.id,
             name = fields.name,
@@ -43,6 +57,7 @@ class ExerciseRepository(
             reps = fields.reps,
             load = fields.load,
             restSeconds = fields.restSeconds,
+            guide = fields.guide,
         )
     }
 

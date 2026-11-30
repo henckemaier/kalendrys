@@ -356,7 +356,7 @@ class BackupManagerTest {
         val saved = JSONObject(json).getJSONObject("settings")
         assertEquals("LIGHT", saved.getString("themeMode"))
         assertEquals(true, saved.getBoolean("dynamicColor"))
-        assertEquals(7, JSONObject(json).getInt("schemaVersion"))
+        assertEquals(8, JSONObject(json).getInt("schemaVersion"))
 
         val dest = settingsRepo("dest-theme")
         BackupManager(destDb, context.contentResolver, dest, clock = SystemAppClock).restore(json)
@@ -433,7 +433,7 @@ class BackupManagerTest {
             BackupManager(destDb, context.contentResolver, settingsRepo("dest-new"), clock = SystemAppClock).restore(root.toString())
         }.exceptionOrNull()
         assertTrue(error is java.io.IOException)
-        assertEquals(7, BackupManager.SCHEMA_VERSION)
+        assertEquals(8, BackupManager.SCHEMA_VERSION)
     }
 
     @Test

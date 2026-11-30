@@ -73,7 +73,7 @@ class ExerciseRepositoryTest {
         repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = "40kg", restSeconds = 60)
         val original = repository.observeItems(1).first().single()
 
-        repository.update(original, name = "Supino inclinado", sets = 4, reps = 8, load = "45kg", restSeconds = 120)
+        repository.update(original, name = "Supino inclinado", sets = 4, reps = 8, load = "45kg", restSeconds = 120, guide = "")
 
         val updated = repository.observeItems(1).first().single()
         assertEquals(original.id, updated.id)
@@ -131,7 +131,7 @@ class ExerciseRepositoryTest {
         val staleB = repository.observeItems(1).first().single { it.name == "B" }
 
         repository.move(staleB, up = true)
-        repository.update(staleB, name = "B2", sets = 2, reps = 2, load = null, restSeconds = null)
+        repository.update(staleB, name = "B2", sets = 2, reps = 2, load = null, restSeconds = null, guide = "")
 
         assertEquals(listOf("B2", "A"), repository.observeItems(1).first().map { it.name })
     }
@@ -174,5 +174,35 @@ class ExerciseRepositoryTest {
 
         repository.move(a, up = false)
         assertEquals(listOf("B", "A"), repository.observeItems(1).first().map { it.name })
+    }
+
+    // --- Guia "Como fazer" (v1.12.0, W1, ADR-0004 4.1) ---------------------------------------------
+
+    @Test
+    fun `guia - add grava o guia aparado e sem guia fica vazio`() = runTest {
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "  Escápulas presas. ")
+        repository.add(routineId = 1, name = "Remada", sets = 3, reps = 10, load = null, restSeconds = null)
+
+        assertEquals(listOf("Escápulas presas.", ""), repository.observeItems(1).first().map { it.guide })
+    }
+
+    @Test
+    fun `guia - update grava o guia que o dialogo passou (o mesmo preserva, outro troca)`() = runTest {
+        // W3 (O2 da revisão da W1): sem padrão "o guia do item"; o diálogo devolve o guia que mostrou.
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Escápulas presas.")
+        val original = repository.observeItems(1).first().single()
+
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = original.guide)
+        assertEquals("Escápulas presas.", repository.observeItems(1).first().single().guide)
+
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = " Pés firmes. ")
+        assertEquals("Pés firmes.", repository.observeItems(1).first().single().guide)
+    }
+
+    @Test
+    fun `guia - itemsOf leva o guia (o Duplicar copia daqui)`() = runTest {
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Guia")
+
+        assertEquals(listOf("Guia"), repository.itemsOf(1).map { it.guide })
     }
 }

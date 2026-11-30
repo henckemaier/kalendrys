@@ -1,5 +1,6 @@
 package com.kalendrys.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -19,4 +20,6 @@ data class SavedExercise(
     /** Descanso em segundos, opcional. */
     val restSeconds: Int? = null,
     val createdAt: Long,
+    /** "Como fazer" (v1.12.0, ADR-0004 4.1): aplicar o salvo copia o guia junto; vazio = sem guia. */
+    @ColumnInfo(defaultValue = "") val guide: String = "",
 )

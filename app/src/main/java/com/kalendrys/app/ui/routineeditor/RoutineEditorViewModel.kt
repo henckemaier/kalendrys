@@ -452,18 +452,26 @@ class RoutineEditorViewModel(
 
     /**
      * Novo exercício na rotina (ou no rascunho). Com [saveForReuse] ("Salvar para reutilizar" no
-     * diálogo), grava também uma CÓPIA como exercício salvo.
+     * diálogo), grava também uma CÓPIA como exercício salvo. [guide] vem do salvo aplicado (v1.12.0).
      */
-    fun addExerciseItem(name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, saveForReuse: Boolean = false) {
+    fun addExerciseItem(
+        name: String,
+        sets: Int,
+        reps: Int,
+        load: String?,
+        restSeconds: Int?,
+        saveForReuse: Boolean = false,
+        guide: String = "",
+    ) {
         if (name.isBlank()) return
-        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds))
+        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds, guide))
         if (isNew) {
-            val fields = ExerciseFields(name, sets, reps, load, restSeconds)
+            val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide)
             newExercises.update { list ->
                 list + fields.toItem(routineId = NEW_ROUTINE_ID, position = list.size, createdAt = 0L).copy(id = nextDraftExerciseId--)
             }
         } else {
-            enqueueAction { exerciseRepository.add(routineId, name, sets, reps, load, restSeconds) }
+            enqueueAction { exerciseRepository.add(routineId, name, sets, reps, load, restSeconds, guide) }
         }
     }
 
@@ -474,23 +482,28 @@ class RoutineEditorViewModel(
         reps: Int,
         load: String?,
         restSeconds: Int?,
+        /** O guia que o diálogo mostrou e a pessoa confirmou (O2 da revisão da W1). */
+        guide: String,
         saveForReuse: Boolean = false,
     ) {
         if (name.isBlank()) return
-        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds))
+        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds, guide))
         if (isNew) {
-            val fields = ExerciseFields(name, sets, reps, load, restSeconds).normalized()
+            val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide).normalized()
             newExercises.update { list ->
                 list.map {
                     if (it.id != item.id) {
                         it
                     } else {
-                        it.copy(name = fields.name, sets = fields.sets, reps = fields.reps, load = fields.load, restSeconds = fields.restSeconds)
+                        it.copy(
+                            name = fields.name, sets = fields.sets, reps = fields.reps, load = fields.load,
+                            restSeconds = fields.restSeconds, guide = fields.guide,
+                        )
                     }
                 }
             }
         } else {
-            enqueueAction { exerciseRepository.update(item, name, sets, reps, load, restSeconds) }
+            enqueueAction { exerciseRepository.update(item, name, sets, reps, load, restSeconds, guide) }
         }
     }
 
@@ -517,14 +530,14 @@ class RoutineEditorViewModel(
 
     // --- Exercícios salvos (v1.10.0, 16.10.5): um salvo é UM exercício; aplicar COPIA ---------------
 
-    /** "Dos salvos": aplica uma CÓPIA de [saved] como exercício novo da rotina (ou do rascunho); sem vínculo. */
+    /** "Dos salvos": aplica uma CÓPIA de [saved], guia inclusive, como exercício novo da rotina (ou do rascunho); sem vínculo. */
     fun applySavedExercise(saved: SavedExercise) =
-        addExerciseItem(saved.name, saved.sets, saved.reps, saved.load, saved.restSeconds)
+        addExerciseItem(saved.name, saved.sets, saved.reps, saved.load, saved.restSeconds, guide = saved.guide)
 
     /** Edita o salvo no painel; as rotinas que já o copiaram não mudam. */
-    fun updateSavedExercise(saved: SavedExercise, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?) {
+    fun updateSavedExercise(saved: SavedExercise, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String) {
         if (name.isBlank()) return
-        launchSavedWrite { savedExerciseRepository.update(saved.id, ExerciseFields(name, sets, reps, load, restSeconds)) }
+        launchSavedWrite { savedExerciseRepository.update(saved.id, ExerciseFields(name, sets, reps, load, restSeconds, guide)) }
     }
 
     /** Exclui o salvo (a tela confirma antes, B2 do Esquadro); as cópias nas rotinas ficam. */

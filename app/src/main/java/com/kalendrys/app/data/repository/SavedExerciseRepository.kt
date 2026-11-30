@@ -32,15 +32,19 @@ class SavedExerciseRepository(
                 load = f.load,
                 restSeconds = f.restSeconds,
                 createdAt = clock.nowMillis(),
+                guide = f.guide,
             ),
         )
     }
 
-    /** Edita o salvo [id] (criação fica); sem nome não grava. Rotinas que já o copiaram não mudam. */
+    /**
+     * Edita o salvo [id] (criação fica), guia inclusive ([ExerciseFields.guide]); sem nome não grava.
+     * Rotinas que já o copiaram não mudam.
+     */
     suspend fun update(id: Long, fields: ExerciseFields) {
         if (!fields.isValid) return
         val f = fields.normalized()
-        dao.updateFields(id = id, name = f.name, sets = f.sets, reps = f.reps, load = f.load, restSeconds = f.restSeconds)
+        dao.updateFields(id = id, name = f.name, sets = f.sets, reps = f.reps, load = f.load, restSeconds = f.restSeconds, guide = f.guide)
     }
 
     /** Exclui o salvo [id] (o painel confirma antes); as cópias nas rotinas ficam. */

@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -255,6 +257,8 @@ internal const val ROW_MENU_TAG = "exercise_row_menu"
  * Diálogo dos campos de um exercício: novo ou editado, da rotina ou salvo. [stateKey] identifica o que
  * está sendo editado (os campos digitados sobrevivem a girar a tela). Com [offerSaveForReuse] mostra
  * "Salvar para reutilizar" (v1.10.0, 16.10.5: os salvos nascem daqui), desmarcado a cada abertura.
+ * "Como fazer" (v1.12.0, ADR-0004 3) é o guia, texto livre de várias linhas: o confirmar devolve o guia
+ * que a pessoa VÊ no campo (O2 da revisão da W1), não o do item que a tela tinha.
  */
 @Composable
 internal fun ExerciseItemDialog(
@@ -262,7 +266,7 @@ internal fun ExerciseItemDialog(
     stateKey: String,
     @StringRes titleRes: Int,
     offerSaveForReuse: Boolean,
-    onConfirm: (name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, saveForReuse: Boolean) -> Unit,
+    onConfirm: (fields: ExerciseFields, saveForReuse: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable(stateKey) { mutableStateOf(initial?.name ?: "") }
@@ -270,6 +274,7 @@ internal fun ExerciseItemDialog(
     var repsText by rememberSaveable(stateKey) { mutableStateOf(initial?.reps?.toString() ?: "10") }
     var loadText by rememberSaveable(stateKey) { mutableStateOf(initial?.load ?: "") }
     var restText by rememberSaveable(stateKey) { mutableStateOf(initial?.restSeconds?.toString() ?: "") }
+    var guideText by rememberSaveable(stateKey) { mutableStateOf(initial?.guide ?: "") }
     var saveForReuse by rememberSaveable(stateKey) { mutableStateOf(false) }
     // Séries/reps caem no mínimo 1 quando em branco; carga e descanso em branco = sem valor (null).
     val sets = setsText.toIntOrNull()?.coerceAtLeast(1) ?: 1
@@ -278,7 +283,8 @@ internal fun ExerciseItemDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
-            Column {
+            // Com o guia de várias linhas o diálogo pode passar da altura da tela (fonte grande): rola.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -326,6 +332,16 @@ internal fun ExerciseItemDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.size(8.dp))
+                OutlinedTextField(
+                    value = guideText,
+                    onValueChange = { guideText = it.take(MAX_GUIDE_CHARS) },
+                    label = { Text(stringResource(R.string.exercise_item_guide_label)) },
+                    minLines = 2,
+                    maxLines = 6,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (offerSaveForReuse) {
                     // A linha inteira é o alvo (um nó só, papel de caixa de seleção).
                     Row(
@@ -348,7 +364,7 @@ internal fun ExerciseItemDialog(
                 onClick = {
                     val load = loadText.trim().takeIf { it.isNotEmpty() }
                     val rest = restText.toIntOrNull()
-                    onConfirm(name.trim(), sets, reps, load, rest, offerSaveForReuse && saveForReuse)
+                    onConfirm(ExerciseFields(name.trim(), sets, reps, load, rest, guideText.trim()), offerSaveForReuse && saveForReuse)
                 },
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(R.string.save)) }
@@ -679,6 +695,9 @@ internal const val MILLIS_PER_DAY = 86_400_000L
 
 // Teto de entrada (B2): a carga é texto livre, limitada para evitar campos gigantes.
 internal const val MAX_LOAD_CHARS = 24
+
+/** Teto do guia "Como fazer" (v1.12.0): texto de uma tela, não um manual. */
+internal const val MAX_GUIDE_CHARS = 1000
 internal val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppLocale.LOCALE)
 
 internal fun formatEpochDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(dateFormatter)
