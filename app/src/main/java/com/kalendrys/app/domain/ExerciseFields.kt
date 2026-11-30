@@ -1,15 +1,21 @@
 package com.kalendrys.app.domain
 
 import com.kalendrys.app.data.local.entity.ExerciseItem
+import com.kalendrys.app.data.local.entity.SavedExercise
 
 /**
  * Os campos de UM exercício, como o diálogo do editor os entrega: nome, séries, repetições, carga
- * (texto livre) e descanso em segundos. Sem rotina, posição nem criação: é o que o rascunho da rotina
- * nova guarda (v1.10.0, ADR-0002 16.10.5) e o que um exercício salvo copia.
+ * (texto livre), descanso em segundos e o guia "Como fazer" (v1.12.0, ADR-0004 4.1). Sem rotina,
+ * posição nem criação: é o que o rascunho da rotina nova guarda (v1.10.0, ADR-0002 16.10.5) e o que
+ * um exercício salvo copia.
  *
  * [normalized] é a regra única de gravação (a mesma de sempre do
  * [com.kalendrys.app.data.repository.ExerciseRepository]): nome aparado, séries e repetições no
- * mínimo 1, carga em branco vira sem carga e descanso negativo vira sem descanso. Lógica pura.
+ * mínimo 1, carga em branco vira sem carga, descanso negativo vira sem descanso e o guia é aparado
+ * (em branco vira vazio). Lógica pura.
+ *
+ * É por aqui que o guia passa do salvo para o exercício da rotina, da rotina para a cópia (Duplicar) e
+ * de volta para um salvo: [of] leva o guia, [toItem] o grava.
  */
 data class ExerciseFields(
     val name: String,
@@ -17,6 +23,8 @@ data class ExerciseFields(
     val reps: Int,
     val load: String? = null,
     val restSeconds: Int? = null,
+    /** "Como fazer": texto livre; vazio = sem guia. ÚLTIMO parâmetro (há chamadas posicionais). */
+    val guide: String = "",
 ) {
     /** Sem nome não grava (o diálogo nem libera o confirmar). */
     val isValid: Boolean get() = name.isNotBlank()
@@ -27,6 +35,7 @@ data class ExerciseFields(
         reps = reps.coerceAtLeast(1),
         load = load?.trim()?.takeIf { it.isNotEmpty() },
         restSeconds = restSeconds?.takeIf { it >= 0 },
+        guide = guide.trim(),
     )
 
     /** O exercício da rotina [routineId] na posição [position], já normalizado. */
@@ -40,11 +49,18 @@ data class ExerciseFields(
             restSeconds = it.restSeconds,
             position = position,
             createdAt = createdAt,
+            guide = it.guide,
         )
     }
 
     companion object {
-        fun of(item: ExerciseItem): ExerciseFields =
-            ExerciseFields(name = item.name, sets = item.sets, reps = item.reps, load = item.load, restSeconds = item.restSeconds)
+        fun of(item: ExerciseItem): ExerciseFields = ExerciseFields(
+            name = item.name, sets = item.sets, reps = item.reps, load = item.load, restSeconds = item.restSeconds, guide = item.guide,
+        )
+
+        /** Os campos de um salvo, com o guia: aplicar um salvo copia o guia junto (ADR-0004 3). */
+        fun of(saved: SavedExercise): ExerciseFields = ExerciseFields(
+            name = saved.name, sets = saved.sets, reps = saved.reps, load = saved.load, restSeconds = saved.restSeconds, guide = saved.guide,
+        )
     }
 }

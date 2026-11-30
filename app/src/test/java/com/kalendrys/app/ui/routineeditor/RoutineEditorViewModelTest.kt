@@ -887,6 +887,100 @@ class RoutineEditorViewModelTest {
         assertEquals(listOf("Prancha", "Abdominal"), db.exerciseItemDao().byRoutine(routine.id).map { it.name })
     }
 
+    // --- Guia "Como fazer" (v1.12.0, W1, ADR-0004 4.1): passa pelo ExerciseFields, sem campo na tela ---
+
+    @Test
+    fun `guia - aplicar um salvo copia o guia, na edicao e na criacao`() = runTest {
+        saved.save(ExerciseFields("Prancha", sets = 3, reps = 1, restSeconds = 30, guide = "Corpo reto, abdome firme."))
+        val routine = routines.add(Routine(title = "Core", startMinute = 600, kind = RoutineKind.EXERCISE.name, createdAt = TEST_CREATED_AT))
+        val editor = viewModel(routine.id)
+        editor.awaitLoaded()
+        val prancha = editor.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single()
+
+        editor.applySavedExercise(prancha)
+        editor.awaitPendingWrites()
+        assertEquals("Corpo reto, abdome firme.", db.exerciseItemDao().byRoutine(routine.id).single().guide)
+
+        val creator = viewModel()
+        creator.awaitLoaded()
+        creator.updateKind(RoutineKind.EXERCISE)
+        creator.updateTitle("Core 2")
+        creator.applySavedExercise(creator.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single())
+        creator.awaitUi { it.exerciseItems.size == 1 }
+        creator.create()
+        creator.awaitClosed()
+        val created = db.routineDao().all().single { it.title == "Core 2" }
+        assertEquals("Corpo reto, abdome firme.", db.exerciseItemDao().byRoutine(created.id).single().guide)
+    }
+
+    @Test
+    fun `guia - editar o exercicio pelo dialogo preserva o guia, e Salvar para reutilizar leva o guia`() = runTest {
+        val routine = routines.add(Routine(title = "Força", startMinute = 600, kind = RoutineKind.EXERCISE.name, createdAt = TEST_CREATED_AT))
+        exercises.add(routine.id, "Supino", sets = 3, reps = 10, load = "40kg", restSeconds = 90, guide = "Escápulas presas.")
+        val vm = viewModel(routine.id)
+        vm.awaitLoaded()
+        val item = vm.awaitUi { it.exerciseItems.size == 1 }.exerciseItems.single()
+
+        vm.updateExerciseItem(item, "Supino reto", sets = 4, reps = 8, load = "45kg", restSeconds = 120, saveForReuse = true)
+        vm.awaitPendingWrites()
+
+        val edited = db.exerciseItemDao().byRoutine(routine.id).single()
+        assertEquals("Supino reto", edited.name)
+        assertEquals("o diálogo não tem o guia: fica o de antes", "Escápulas presas.", edited.guide)
+        assertEquals("Escápulas presas.", db.savedExerciseDao().all().single().guide)
+    }
+
+    @Test
+    fun `guia - editar no rascunho da criacao preserva o guia do salvo aplicado`() = runTest {
+        saved.save(ExerciseFields("Remada", sets = 3, reps = 12, guide = "Puxe com os cotovelos."))
+        val vm = viewModel()
+        vm.awaitLoaded()
+        vm.updateKind(RoutineKind.EXERCISE)
+        vm.updateTitle("Costas")
+        vm.applySavedExercise(vm.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single())
+        val draftItem = vm.awaitUi { it.exerciseItems.size == 1 }.exerciseItems.single()
+
+        vm.updateExerciseItem(draftItem, "Remada curvada", sets = 4, reps = 10, load = null, restSeconds = 60)
+        vm.awaitUi { it.exerciseItems.singleOrNull()?.name == "Remada curvada" }
+        vm.create()
+        vm.awaitClosed()
+
+        val stored = db.exerciseItemDao().all().single()
+        assertEquals("Remada curvada", stored.name)
+        assertEquals("Puxe com os cotovelos.", stored.guide)
+    }
+
+    @Test
+    fun `guia - editar o salvo pelo dialogo preserva o guia dele`() = runTest {
+        val id = saved.save(ExerciseFields("Agachamento", sets = 4, reps = 6, guide = "Joelhos na linha dos pés."))!!
+        val routine = routines.add(Routine(title = "Pernas", startMinute = 600, kind = RoutineKind.EXERCISE.name, createdAt = TEST_CREATED_AT))
+        val vm = viewModel(routine.id)
+        vm.awaitLoaded()
+        val agachamento = vm.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single()
+
+        vm.updateSavedExercise(agachamento, "Agachamento livre", 5, 5, "70kg", 180)
+        vm.awaitPendingWrites()
+
+        val stored = db.savedExerciseDao().byId(id)!!
+        assertEquals("Agachamento livre", stored.name)
+        assertEquals("Joelhos na linha dos pés.", stored.guide)
+    }
+
+    @Test
+    fun `guia - duplicar copia o guia de cada exercicio`() = runTest {
+        val routine = saved()
+        exercises.add(routine.id, "A", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Guia de A")
+        exercises.add(routine.id, "B", sets = 2, reps = 8, load = null, restSeconds = null)
+        val vm = viewModel(routine.id)
+        vm.awaitLoaded()
+
+        vm.duplicate("Cópia")
+        vm.awaitClosed()
+
+        val copy = db.routineDao().all().single { it.id != routine.id }
+        assertEquals(listOf("Guia de A", ""), db.exerciseItemDao().byRoutine(copy.id).map { it.guide })
+    }
+
     /** DAO dos salvos que só grava um salvo novo depois de [gate] abrir (gravação lenta, B1 do Esquadro). */
     private class GatedSavedExerciseDao(
         private val real: SavedExerciseDao,
