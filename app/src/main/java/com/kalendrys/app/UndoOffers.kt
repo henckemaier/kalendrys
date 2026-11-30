@@ -129,7 +129,7 @@ class UndoOffers(
      * nem a oferta; o Desfazer apaga o registro criado aqui, e só ele (C2 do Esquadro, v1.11.0).
      *
      * Repetida (v1.11.0, C1): [occurrence] é a ocorrência que a superfície conclui (a atrasada, a de
-     * hoje, a próxima adiantada ou a do dia passado mostrado); `null` = a que o estado oferece agora. Se
+     * hoje, a próxima adiantada ou a do dia passado mostrado); `null` = só a EM ABERTO (a atrasada ou a de hoje; adiantar exige a ocorrência). Se
      * o repositório não gravar nada (ocorrência já satisfeita: toque duplo, tela desatualizada), não há
      * oferta: um Desfazer ali apagaria a conclusão de outro caminho.
      */

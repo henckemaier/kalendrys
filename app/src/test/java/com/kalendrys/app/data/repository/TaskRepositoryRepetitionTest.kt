@@ -197,6 +197,37 @@ class TaskRepositoryRepetitionTest {
         assertEquals(listOf(task.id), plan.late.map { it.taskId })
     }
 
+    // ---- A1 do Esquadro na E2: sem ocorrência informada nunca adianta ----
+
+    @Test
+    fun `A1 - atrasada com duas chamadas sem ocorrencia grava um registro`() = runTest {
+        val task = weekly()
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNotNull(repository.logCompletion(task.id))
+        // A atrasada foi feita; sem ocorrência informada a próxima não é adiantada.
+        assertNull(repository.logCompletion(task.id))
+        assertEquals(1, records(task).size)
+    }
+
+    @Test
+    fun `A1 - sem ocorrencia com a atual feita nao adianta a proxima`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNull(repository.logCompletion(task.id))
+        assertEquals(1, records(task).size)
+    }
+
+    @Test
+    fun `A1 - adiantar com a ocorrencia explicita duas vezes grava um`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNotNull(repository.logCompletion(task.id, occurrence = nextMonday))
+        assertNull(repository.logCompletion(task.id, occurrence = nextMonday))
+        assertEquals(2, records(task).size)
+    }
+
     @Test
     fun `T1 no repositorio - dois registros no mesmo dia consomem a proxima`() = runTest {
         val task = weekly()

@@ -333,6 +333,17 @@ class TaskRepetitionTest {
     }
 
     @Test
+    fun `openOccurrence - so a atrasada ou a de hoje, nunca a proxima (A1)`() {
+        fun open(today: LocalDate, vararg done: LocalDate) =
+            TaskRepetition.openOccurrence(weekly, today, at(today, LocalTime.of(15, 0)), done.map { at(it) }, zone)
+        assertEquals(monday, open(monday.plusDays(3)))
+        assertEquals(monday, open(monday))
+        assertNull(open(monday.plusDays(3), monday))
+        assertNull(open(monday, monday))
+        assertNull(open(monday.minusDays(2)))
+    }
+
+    @Test
     fun `statusOf - repetida pela regra, as outras pelo status de sempre`() {
         assertEquals(Status.OVERDUE, TaskRepetition.statusOf(weekly, monday.plusDays(3), false, false, emptyList(), zone))
         val single = task(ReminderRepeat.NONE)

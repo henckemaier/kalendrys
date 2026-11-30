@@ -127,6 +127,22 @@ object TaskRepetition {
         state(task, today, completedAt, zone)?.status ?: TaskSchedule.status(task, today, doneEver, doneToday)
 
     /**
+     * A ocorrência EM ABERTO em [today] (A1 do Esquadro na E2): a atrasada ou a de hoje, se um registro em
+     * [at] a concluiria ([completes]); `null` se não há (feita, consumida, antes da primeira, ou "próxima").
+     * É o que o repositório conclui quando a superfície não informa a ocorrência: sem ocorrência
+     * explícita, nunca se adianta.
+     */
+    fun openOccurrence(task: Task, today: LocalDate, at: Long, completedAt: Collection<Long>, zone: ZoneId): LocalDate? {
+        val state = state(task, today, completedAt, zone) ?: return null
+        val candidate = when (state.status) {
+            TaskSchedule.Status.OVERDUE -> state.occurrence
+            TaskSchedule.Status.TODAY -> today
+            else -> null
+        } ?: return null
+        return candidate.takeIf { completes(task, it, at, completedAt, zone) }
+    }
+
+    /**
      * Qual ocorrência a superfície conclui ao tocar em "concluir" agora ([now], no dia [today]) (C1): a
      * atrasada, a de hoje ou a próxima (adiantada, P3). `null` quando um registro agora não concluiria
      * nada ([completes]): já concluída hoje, próxima já consumida, antes da primeira ocorrência (L1),

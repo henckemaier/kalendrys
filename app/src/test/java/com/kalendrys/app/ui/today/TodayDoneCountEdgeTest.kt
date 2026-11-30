@@ -111,7 +111,7 @@ class TodayDoneCountEdgeTest {
         val weekly = repos.tasks.addTask("Treino", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
         val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         repos.tasks.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
-        repos.tasks.logCompletion(weekly.id)
+        repos.tasks.logCompletion(weekly.id, occurrence = start.plusDays(7))
     }
 
     @Test

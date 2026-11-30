@@ -51,7 +51,7 @@ class TaskListTwoSectionsTest {
             )
             val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             tasks.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
-            tasks.logCompletion(weekly.id) // concluída adiantada: registro de hoje
+            tasks.logCompletion(weekly.id, occurrence = start.plusDays(7)) // adiantada (ocorrência explícita, A1): registro de hoje
         }
         val viewModel = testDb.track(
             TaskViewModel(tasks, ShoppingRepository(testDb.db, clock = SystemAppClock), testUndoOffers(testDb, tasks = tasks), clock = SystemAppClock),
