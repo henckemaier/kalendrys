@@ -150,10 +150,15 @@ class ShoppingListViewModel(
         eventChannel.send(Event.OfferCompleteTask(task.id, task.title))
     }
 
-    /** Aceite da oferta: conclusão comum (tarefa repetida reinicia a lista; o Desfazer restaura). */
+    /**
+     * Aceite da oferta: conclusão comum (tarefa repetida reinicia a lista; o Desfazer restaura). A oferta
+     * só aparece com a tarefa pendente ([TaskRepository.linkedTasks], a mesma regra das repetidas), e a
+     * repetida conclui a ocorrência que esse estado oferece (v1.11.0, C1: atrasada ou de hoje). Nada
+     * gravado (já satisfeita por outro caminho): sem mensagem de Desfazer.
+     */
     fun completeTask(taskId: Long) {
         viewModelScope.launch {
-            val logId = taskRepository.logCompletion(taskId)
+            val logId = taskRepository.logCompletion(taskId) ?: return@launch
             eventChannel.send(Event.TaskCompleted(logId))
         }
     }

@@ -374,7 +374,7 @@ class ReminderCatchUpRunnerTest {
         val task = insertTask(9)
         seenAt(at(8))
         clock = at(8, 50)
-        val logId = repository.logCompletion(task.id, completedAt = at(8, 50))
+        val logId = repository.logCompletion(task.id, completedAt = at(8, 50))!!
         // O alarme das 9:00 atrasou e ainda não chegou: nenhum catch-up entre 9:00 e o desfazer.
         clock = at(9, 10)
         repository.undoCompletion(logId) // "Desfazer" às 9:10
@@ -388,7 +388,7 @@ class ReminderCatchUpRunnerTest {
         val task = insertTask(9, repeat = ReminderRepeat.DAILY)
         seenAt(at(8))
         clock = at(8, 50)
-        val logId = repository.logCompletion(task.id, completedAt = at(8, 50))
+        val logId = repository.logCompletion(task.id, completedAt = at(8, 50))!!
         // Alarme das 9:00 atrasado; o "Desfazer" às 9:10 fecha a janela com a tarefa ainda concluída hoje.
         clock = at(9, 10)
         repository.undoCompletion(logId)

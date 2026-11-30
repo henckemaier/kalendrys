@@ -162,11 +162,11 @@ class TodayViewModelTest {
         val today = LocalDate.now()
         val timing = TaskTiming(date = today.plusDays(1), time = LocalTime.of(9, 0))
         val id = taskRepository.addTask("Levar o carro", timing = timing).id
-        val a = taskRepository.logCompletion(id, completedAt = aAt)
+        val a = taskRepository.logCompletion(id, completedAt = aAt)!!
         assertEquals(today.toEpochDay(), db.taskDao().byId(id)!!.dueDate)
         val reopened = TaskTiming.of(db.taskDao().byId(id)!!, java.time.ZoneId.systemDefault()).copy(date = today.plusDays(3))
         taskRepository.edit(id, TaskChange.Timing(reopened))
-        val b = taskRepository.logCompletion(id, completedAt = bAt)
+        val b = taskRepository.logCompletion(id, completedAt = bAt)!!
         assertEquals("B é outro registro (a tarefa estava reaberta)", true, b != a)
         assertEquals(today.toEpochDay(), db.taskDao().byId(id)!!.dueDate)
 

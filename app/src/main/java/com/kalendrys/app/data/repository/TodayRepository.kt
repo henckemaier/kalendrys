@@ -67,6 +67,13 @@ class TodayRepository(
     /** O agora do mesmo relógio do retrato (instante de uma conclusão feita pela Hoje). */
     fun now(): ZonedDateTime = clock.now()
 
+    private data class Extras(
+        val last: Map<Long, Long>,
+        val overrides: Map<Long, List<RoutineOverride>>,
+        val progress: Map<Long, ShoppingProgress>,
+        val repeat: Map<Long, List<Long>>,
+    )
+
     private data class Snapshot(
         val tasks: List<Task>,
         val taskLogs: List<CompletionLog>,
@@ -75,6 +82,8 @@ class TodayRepository(
         val lastCompletions: Map<Long, Long>,
         val overrides: Map<Long, List<RoutineOverride>>,
         val listProgress: Map<Long, ShoppingProgress>,
+        /** Conclusões das repetidas desde o "recordsSince" de cada uma (v1.11.0, 16.4). */
+        val repeatCompletions: Map<Long, List<Long>>,
     )
 
     /**
@@ -96,9 +105,10 @@ class TodayRepository(
                     taskRepository.lastCompletions,
                     routineRepository.overrides,
                     shoppingRepository.observeProgressByList(),
-                ) { last, overrides, progress -> Triple(last, overrides, progress) },
+                    taskRepository.observeRepeatCompletions(today),
+                ) { last, overrides, progress, repeat -> Extras(last, overrides, progress, repeat) },
             ) { tasks, taskLogs, routines, routineLogs, extras ->
-                Snapshot(tasks, taskLogs, routines, routineLogs, extras.first, extras.second, extras.third)
+                Snapshot(tasks, taskLogs, routines, routineLogs, extras.last, extras.overrides, extras.progress, extras.repeat)
             }.let { snapshots -> combine(snapshots, refreshes) { snapshot, _ -> snapshot } }
                 .transformLatest { snapshot ->
                 while (true) {
@@ -114,6 +124,7 @@ class TodayRepository(
                         lastCompletions = snapshot.lastCompletions,
                         overrides = snapshot.overrides,
                         listProgress = snapshot.listProgress,
+                        repeatCompletions = snapshot.repeatCompletions,
                     )
                     emit(overview)
                     // Depois da meia-noite (ou num refresh em outro dia) quem recomeça tudo é [days].

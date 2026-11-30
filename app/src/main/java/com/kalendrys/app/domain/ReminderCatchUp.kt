@@ -45,13 +45,14 @@ object ReminderCatchUp {
 
     /**
      * [lastCompletions]: última conclusão de cada tarefa (taskId → epoch millis), para a guarda de
-     * tarefa única encerrada. [completionDays]: dias (no [zone]) com conclusão, por tarefa, ao
-     * menos os dias da janela; para a guarda de repetida concluída no dia da ocorrência.
+     * tarefa única encerrada. [completionDays]: o dia (no [zone]) de cada conclusão, um por registro,
+     * por tarefa, desde [TaskRepetition.recordsSince] do primeiro dia da janela; para a guarda de
+     * ocorrência repetida já satisfeita ([isDiscarded]).
      */
     fun plan(
         tasks: List<Task>,
         lastCompletions: Map<Long, Long>,
-        completionDays: Map<Long, Set<LocalDate>>,
+        completionDays: Map<Long, Collection<LocalDate>>,
         lastSeen: Long,
         now: Long,
         zone: ZoneId,
@@ -77,13 +78,17 @@ object ReminderCatchUp {
     }
 
     /**
-     * A ocorrência do lembrete de [task] em [firedAt] é descartada na entrega: tarefa repetida e o
-     * dia dela (no [zone]) já tem conclusão ([doneDays]). Tarefa sem repetição nunca cai aqui (a
-     * encerrada sai antes, por [TaskSchedule.isFinished]). O [plan] e o diagnóstico de alarmes
+     * A ocorrência do lembrete de [task] em [firedAt] é descartada na entrega: tarefa repetida e a
+     * ocorrência daquele dia (no [zone]) já está SATISFEITA ([TaskRepetition.isSatisfiedByDays]: pela
+     * janela dela, ou consumida adiantada pela anterior, P3). É a pergunta única do ADR-0003, seção 9:
+     * agendador e catch-up não refazem a janela. [doneDays]: o dia de cada conclusão, um por registro,
+     * desde a ocorrência anterior à de [firedAt]. Tarefa sem repetição nunca cai aqui (a encerrada sai
+     * antes, por [TaskSchedule.isFinished]). O [plan], o agendador e o diagnóstico de alarmes
      * ([com.kalendrys.app.data.repository.TaskRepository.nextReminderToDeliver]) usam a mesma regra.
      */
-    fun isDiscarded(task: Task, firedAt: Long, doneDays: Set<LocalDate>, zone: ZoneId): Boolean =
-        task.repeat != ReminderRepeat.NONE && Instant.ofEpochMilli(firedAt).atZone(zone).toLocalDate() in doneDays
+    fun isDiscarded(task: Task, firedAt: Long, doneDays: Collection<LocalDate>, zone: ZoneId): Boolean =
+        task.repeat != ReminderRepeat.NONE &&
+            TaskRepetition.isSatisfiedByDays(task, Instant.ofEpochMilli(firedAt).atZone(zone).toLocalDate(), doneDays)
 
     /**
      * A ÚLTIMA ocorrência do lembrete de [task] que já tocou desde o início de [from] até [now], ou

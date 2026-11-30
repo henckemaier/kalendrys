@@ -292,7 +292,7 @@ private fun LazyListScope.taskSection(
     showDate: Boolean,
     today: LocalDate,
     onOpen: (Task) -> Unit,
-    onComplete: (Task) -> Unit,
+    onComplete: (TaskViewModel.Item) -> Unit,
     onDelete: (Task) -> Unit,
 ) {
     if (items.isEmpty()) return
@@ -311,7 +311,7 @@ private fun LazyListScope.taskSection(
             today = today,
             shape = groupedItemShape(index, items.size),
             onOpen = { onOpen(item.task) },
-            onComplete = { onComplete(item.task) },
+            onComplete = { onComplete(item) },
             onDelete = { onDelete(item.task) },
             modifier = Modifier
                 .animateItem()
@@ -420,10 +420,11 @@ private fun TaskRow(
             // em vez de um círculo que não age, o ícone de repetição no mesmo espaço de 48dp, decorativo
             // (sem toque nem descrição próprios; a repetição já é lida na linha). Tocar ali abre a
             // tarefa, como o resto da linha, e o leitor de tela não encontra um Concluir desabilitado.
-            // A data de uma repetida na lista nunca fica no passado (C-1): TaskSchedule.status não dá
-            // OVERDUE para quem se repete, e a data de "Próximas" é a próxima ocorrência (a partir de
-            // amanhã). Por isso "diferente de hoje" aqui quer dizer "depois de hoje".
-            val repeatsLater = !done && task.repeat != ReminderRepeat.NONE && item.date != null && item.date != today
+            // Desde a v1.11.0 (16.4) a repetida também fica em "Atrasadas", com a data da ocorrência em
+            // aberto: lá ela tem o círculo (concluir a atrasada). Fora de "Atrasadas", a data de uma
+            // repetida é a próxima ocorrência, então "diferente de hoje" quer dizer "depois de hoje".
+            // Concluir a próxima adiantada (P3) é pelo detalhe, não pela lista.
+            val repeatsLater = !done && !overdue && task.repeat != ReminderRepeat.NONE && item.date != null && item.date != today
             if (repeatsLater) {
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
@@ -433,7 +434,8 @@ private fun TaskRow(
                     )
                 }
             } else {
-                IconButton(onClick = onComplete, enabled = !done) {
+                // canComplete: a repetida em que um registro agora não concluiria nada (C1) não age.
+                IconButton(onClick = onComplete, enabled = !done && item.canComplete) {
                     Icon(
                         imageVector = if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                         contentDescription = stringResource(if (done) R.string.done_today else R.string.complete_task),

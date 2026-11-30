@@ -78,7 +78,10 @@ class TasksWidgetReceiver : GlanceAppWidgetReceiver() {
 class CompleteTaskAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val taskId = parameters[TaskIdKey] ?: return
-        (context.applicationContext as KalendrysApp).repository.logCompletion(taskId)
+        // Repetida (v1.11.0, C1): a ocorrência que a linha mostra (atrasada ou de hoje); o repositório
+        // não grava se ela já está satisfeita (toque duplo, widget desatualizado).
+        val occurrence = parameters[OccurrenceDayKey]?.let(LocalDate::ofEpochDay)
+        (context.applicationContext as KalendrysApp).repository.logCompletion(taskId, occurrence = occurrence)
         KalendrysWidgets.updateAll(context)
     }
 }
@@ -96,6 +99,9 @@ class CompleteRoutineAction : ActionCallback {
 private val TaskIdKey = ActionParameters.Key<Long>("taskId")
 private val RoutineIdKey = ActionParameters.Key<Long>("routineId")
 private val EpochDayKey = ActionParameters.Key<Long>("epochDay")
+
+/** Dia da ocorrência que o círculo de uma tarefa repetida conclui (v1.11.0, C1). */
+private val OccurrenceDayKey = ActionParameters.Key<Long>("occurrenceDay")
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
@@ -166,7 +172,12 @@ private fun TaskRow(task: TodayOverview.PendingTask) {
             modifier = GlanceModifier
                 .size(36.dp)
                 .padding(7.dp)
-                .clickable(actionRunCallback<CompleteTaskAction>(actionParametersOf(TaskIdKey to task.taskId))),
+                .clickable(
+                    actionRunCallback<CompleteTaskAction>(
+                        task.occurrence?.let { actionParametersOf(TaskIdKey to task.taskId, OccurrenceDayKey to it.toEpochDay()) }
+                            ?: actionParametersOf(TaskIdKey to task.taskId),
+                    ),
+                ),
         )
         Spacer(GlanceModifier.width(6.dp))
         Text(

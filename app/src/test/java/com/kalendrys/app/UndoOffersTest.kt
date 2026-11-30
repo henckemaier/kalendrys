@@ -154,7 +154,7 @@ class UndoOffersTest {
     fun `excluir mantem o historico e restaurar o reconecta, com a lista e os itens`() = runTest {
         val offers = offers(this)
         val id = tomorrowWithList()
-        val logId = repository.logCompletion(id)
+        val logId = repository.logCompletion(id)!!
         val task = repository.observeTask(id).first()!!
         val listId = checkNotNull(task.shoppingListId)
         val list = testDb.db.shoppingListDao().byId(listId)!!

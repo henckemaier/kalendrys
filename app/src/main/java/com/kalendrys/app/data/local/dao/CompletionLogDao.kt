@@ -58,6 +58,10 @@ interface CompletionLogDao {
     @Query("SELECT EXISTS(SELECT 1 FROM completion_log WHERE taskId = :taskId AND completedAt >= :start AND completedAt < :end)")
     suspend fun isCompletedBetween(taskId: Long, start: Long, end: Long): Boolean
 
+    /** Instantes das conclusões da tarefa a partir de [start] (v1.11.0: regra das repetidas, 16.4). */
+    @Query("SELECT completedAt FROM completion_log WHERE taskId = :taskId AND completedAt >= :start ORDER BY completedAt ASC")
+    suspend fun completedAtSince(taskId: Long, start: Long): List<Long>
+
     /** O histórico inteiro, lido uma vez só para a exportação em CSV. */
     @Query("SELECT * FROM completion_log ORDER BY completedAt ASC")
     suspend fun all(): List<CompletionLog>

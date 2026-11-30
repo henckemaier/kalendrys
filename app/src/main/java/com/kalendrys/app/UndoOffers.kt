@@ -126,15 +126,21 @@ class UndoOffers(
     /**
      * CONCLUIR E OFERECER a tarefa numa operação só, no [scope] do app (E5): o círculo da lista de
      * Tarefas só pede. Girar a tela ou fechar a lista logo depois de pedir não perde nem a conclusão
-     * nem a oferta; o Desfazer apaga o registro criado aqui.
+     * nem a oferta; o Desfazer apaga o registro criado aqui, e só ele (C2 do Esquadro, v1.11.0).
+     *
+     * Repetida (v1.11.0, C1): [occurrence] é a ocorrência que a superfície conclui (a atrasada, a de
+     * hoje, a próxima adiantada ou a do dia passado mostrado); `null` = só a EM ABERTO (a atrasada ou a de hoje; adiantar exige a ocorrência). Se
+     * o repositório não gravar nada (ocorrência já satisfeita: toque duplo, tela desatualizada), não há
+     * oferta: um Desfazer ali apagaria a conclusão de outro caminho.
      */
     fun completeTask(
         task: Task,
         /** Instante da conclusão; a Hoje passa o do dia mostrado (conclusão retroativa, 14.4). */
         completedAt: Long = clock.nowMillis(),
         now: Long = clock.nowMillis(),
+        occurrence: LocalDate? = null,
     ): Job = scope.launch {
-        val logId = tasks.logCompletion(task.id, completedAt, now)
+        val logId = tasks.logCompletion(task.id, completedAt, now, occurrence) ?: return@launch
         offer(UndoTarget.CompletedTask(logId))
     }
 

@@ -287,7 +287,9 @@ private fun TaskDetailContent(
         item(key = "status") {
             StatusCard(
                 doneAt = state.doneAt,
+                doneBeforeToday = state.doneBeforeToday,
                 repeats = state.repeats,
+                canComplete = state.canComplete,
                 zone = zone,
                 onComplete = onComplete,
                 onUndoCompletion = onUndoCompletion,
@@ -354,7 +356,9 @@ private fun TaskDetailContent(
 @Composable
 private fun StatusCard(
     doneAt: Long?,
+    doneBeforeToday: Boolean,
     repeats: Boolean,
+    canComplete: Boolean,
     zone: ZoneId,
     onComplete: () -> Unit,
     onUndoCompletion: () -> Unit,
@@ -380,7 +384,8 @@ private fun StatusCard(
             Text(
                 text = when {
                     doneAt == null -> stringResource(if (repeats) R.string.status_pending_today else R.string.status_pending)
-                    repeats -> stringResource(
+                    // Repetida com o registro de hoje; um adiantado de outro dia (A2) cai no texto com o dia.
+                    repeats && !doneBeforeToday -> stringResource(
                         R.string.status_done_today_at,
                         Instant.ofEpochMilli(doneAt).atZone(zone).format(TIME),
                     )
@@ -396,7 +401,8 @@ private fun StatusCard(
                 OutlinedButton(onClick = onUndoCompletion) {
                     Text(stringResource(R.string.task_undo_completion))
                 }
-            } else {
+            } else if (canComplete) {
+                // Sem o que concluir agora (v1.11.0, C1/L1) não há botão: um Concluir que não grava enganaria.
                 FilledTonalButton(onClick = onComplete) {
                     Text(stringResource(R.string.complete_today))
                 }

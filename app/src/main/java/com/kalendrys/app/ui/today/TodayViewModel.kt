@@ -203,8 +203,11 @@ class TodayViewModel(
                 .groupBy({ epochDayOf(it.completedAt, zone) }, { it.taskId })
                 .mapValues { (_, ids) -> ids.toSet() }
             val routineDoneToday = routineDone[selected.toEpochDay()].orEmpty()
-            val taskDoneToday = taskDoneByDay[selected.toEpochDay()].orEmpty()
             val today = shown.today
+            // Hoje: as feitas pela definição única ([TodayOverview.doneTaskIds]), que inclui a repetida com
+            // a ocorrência de hoje consumida adiantada (v1.11.0, P3: "no dia dela aparece concluída").
+            val todayDone = todayOverview.takeIf { selected == today && it.date == selected }?.doneTaskIds.orEmpty()
+            val taskDoneToday = taskDoneByDay[selected.toEpochDay()].orEmpty() + todayDone
             // Pulados ficam visíveis, marcados (P5): a tela os esmaece com a ação de desfazer.
             val timeline = DayTimeline.build(
                 scheduled,
@@ -360,7 +363,17 @@ class TodayViewModel(
         if (date.isAfter(now)) return
         if (done) {
             // Desmarcar direto: descarta a oferta pendente desse registro (E4-B) e desfaz a conclusão.
-            val logId = taskLogFor(task.id, date) ?: return
+            val logId = taskLogFor(task.id, date)
+            if (logId == null) {
+                // Hoje concluída sem registro de hoje: a ocorrência foi consumida adiantada (P3). O Desfazer
+                // do adiantado apaga o registro mais recente da tarefa (A2 do Esquadro na E2).
+                if (date == now) {
+                    viewModelScope.launch {
+                        taskRepository.undoAheadCompletion(task.id)?.let(undoOffers::discardTaskCompletion)
+                    }
+                }
+                return
+            }
             undoOffers.discardTaskCompletion(logId)
             viewModelScope.launch { taskRepository.undoCompletion(logId) }
         } else {
@@ -369,7 +382,14 @@ class TodayViewModel(
             // oferece Desfazer pelo [UndoOffers] (15.6); o Desfazer apaga o registro criado ali.
             val clock = todayRepository.now()
             val completedAt = TaskSchedule.completionInstantOn(date, clock)
-            undoOffers.completeTask(task, completedAt = completedAt, now = clock.toInstant().toEpochMilli())
+            // Repetida (v1.11.0, C1): hoje, a ocorrência de que a linha fala (a atrasada ou a de hoje, do
+            // retrato); dia passado, a daquele dia. O repositório não grava se ela já está satisfeita.
+            val occurrence = if (date == now) {
+                uiState.value.overview?.pending?.firstOrNull { it.taskId == task.id }?.occurrence ?: date
+            } else {
+                date
+            }
+            undoOffers.completeTask(task, completedAt = completedAt, now = clock.toInstant().toEpochMilli(), occurrence = occurrence)
         }
     }
 
