@@ -1853,7 +1853,7 @@ Base: `main` em d67327d (v1.9.1 publicada). As decisões P1 a P12 são do usuár
 
 ### 16.2 Divisão (P1)
 
-> **Substituída pela 16.10.2:** são três versões; a v1.10.0 é "Rotinas e tarefas".
+> **Substituída pela 16.10.2 e pela seção 17:** a v1.10.0 é "Rotinas e tarefas"; o adaptativo, o calendário, a busca e o target 36 (P4, P5, P6 e P11 da 16.1) são da **v1.13.0**.
 
 | Versão | Nome | Conteúdo |
 |--------|------|----------|
@@ -1901,7 +1901,7 @@ título cortado do editor em paisagem, leia-se **v1.11.0**.
 
 ### 16.4 Tarefa repetida: qual ocorrência um registro satisfaz
 
-> **Movida pela 16.10.2:** esta regra e a 16.5 passam para a **v1.11.0**. O desenho não muda.
+> **Movida pela 16.10.2:** esta regra e a 16.5 passam para a **v1.11.0**. O desenho não muda; o escopo da v1.11.0 está na seção 17.
 
 Até a v1.9.1 a tarefa que se repete nunca ficava atrasada: o estado era só "hoje" ou "próxima".
 E concluir num dia que não é dia dela só gravava o registro daquele dia (15.6).
@@ -1965,7 +1965,7 @@ Ordem de corte: primeiro a P3 (a regra do atraso fica); depois nada mais da E0 �
 
 ### 16.8 Fora da v1.10.0
 
-- **v1.11.0:** o que a 16.2 lista.
+- **v1.11.0:** o que a 16.2 lista (v1.13.0 pela seção 17).
 - **Sem versão marcada:** lista e detalhe lado a lado; adiamento que sobrevive a reinício e
   aparece no diagnóstico; alarme próprio do widget Resumo; Material 3 Expressive.
 - **Com parecer próprio no ADR-0003, quando pedido:** reaviso de bloco em troca de fuso para
@@ -2004,6 +2004,8 @@ a 16.6 e a 16.7. Corrige também o ADR-0001 (seção 9 de lá). As decisões sã
   já existia, sem a quarta aba).
 
 #### 16.10.2 Divisão das versões
+
+> **Renumerada pela seção 17:** a v1.12.0 passou a ser o Treino (ADR-0004); o adaptativo, o calendário e a busca foram para a **v1.13.0**.
 
 | Versão | Nome | Conteúdo |
 |--------|------|----------|
@@ -2115,7 +2117,7 @@ T2 corre em paralelo com T1 e T3. Ordem de corte: primeiro a tarefa aninhada no 
 | Índice único falhando na migração e travando a abertura do app | Criado por último, depois da limpeza; teste com listas compartilhadas e vínculos órfãos; pode sair na revisão da T1 |
 | Regras da migração e do restauro divergindo | Funções puras únicas e teste cruzado |
 | Lista de tarefa concluída e escondida fica fora de alcance | Aceito; não é dado perdido, a tarefa a mantém |
-| Barra mexida agora e de novo na v1.12.0 | Aceito pelo usuário ao tirar a aba agora |
+| Barra mexida agora e de novo na v1.12.0 (aba Treino) e na v1.13.0 (seção 17) | Aceito pelo usuário ao tirar a aba agora |
 | Dado parado no banco (coluna e tabela sem uso) | Registrado; limpeza só com parecer próprio |
 
 **Confirmado pelo usuário em 2026-11-25**, depois da primeira redação desta subseção: a cópia da
@@ -2183,7 +2185,7 @@ qual rotina está dentro. É a mesma classe do horário escondido da 15.7.
 
 Outros achados da conferência, fora desta versão: indicador de repetição na tarefa da trilha e
 data e hora na linha das atrasadas vão para a v1.11.0, junto com a regra das repetidas; trilha
-curta em paisagem com fonte 2.0 é da v1.12.0; o widget não intercala tarefas e rotinas, o que não
+curta em paisagem com fonte 2.0 é da v1.12.0 (v1.13.0 pela seção 17); o widget não intercala tarefas e rotinas, o que não
 é defeito e fica sem versão. Não são defeitos: a mensagem de Desfazer cobrir a linha de baixo, o
 botão flutuante cobrir o círculo de uma linha que passa por baixo ao rolar, e a quebra de palavra
 em 320dp com fonte 2.0 (limite aceito na 14.13).
@@ -2257,6 +2259,8 @@ rotinas, com autorização dele, e não tem volta sem o backup. O CHANGELOG avis
 
 **Registrado para depois:**
 
+> **Renumerado pela seção 17:** a v1.12.0 passou a ser o Treino (ADR-0004); o que está abaixo como v1.12.0 é da **v1.13.0**.
+
 - **v1.11.0:** perfil (acima); regra das tarefas repetidas (16.4, 16.5; ADR-0003, seção 9);
   indicador de repetição na tarefa da trilha e data e hora na linha das atrasadas (P52).
 - **v1.12.0:** adaptativo, calendário, busca e target 36 (16.2); trilha curta em paisagem com
@@ -2279,3 +2283,64 @@ restaurados e conferidos no fim.
   backup exportado **antes** de atualizar, que é o da P43.
 - Atalho antigo fixado abre a aba Tarefas; a aba Listas aberta antes da atualização reabre na
   Hoje, sem erro.
+
+## 17. Emenda de 2026-11-30 — escopo da v1.11.0 e renumeração das versões
+
+Base: `main` em 1f59736 (v1.10.0), banco 12, backup versão 7. Branch `feat/repetidas-v1.11.0`.
+
+### 17.1 Versões
+
+O usuário pediu a aba Treino (ADR-0004) e aceitou que ela seja uma versão própria (P64).
+
+| Versão | Nome | Conteúdo | Branch |
+|--------|------|----------|--------|
+| **v1.11.0** | Tarefas repetidas | Esta seção | `feat/repetidas-v1.11.0` |
+| **v1.12.0** | Treino | ADR-0004 | `feat/treino-v1.12.0` |
+| **v1.13.0** | Adaptativo, calendário e busca | O que a 16.2 lista, com o target 36, e o que a 16.10.9 registrava para a v1.12.0 |  |
+
+Onde este ADR diz "v1.12.0" para o adaptativo, o calendário, a busca, o target 36, a trilha curta
+em paisagem e os dois apertos em 320dp com fonte 2.0, leia-se **v1.13.0**. As passagens antigas
+receberam nota.
+
+### 17.2 O que entra na v1.11.0, nesta ordem
+
+1. **Baseline Profile com as rotinas.** Primeiro item, não o último: `ui/routines` e
+   `ui/routineeditor` estão fora do perfil há três versões (16.10.9), e deixar para o fechamento
+   foi o que falhou nas três. Aceite por linhas por pacote (15.12), com esses dois pacotes
+   presentes. A jornada das rotinas volta ao topo da lista antes de procurar o item. Se as
+   telas da versão mudarem depois, o perfil é gerado de novo no fechamento; se essa segunda
+   geração falhar, fica o do início, que já cobre as rotinas.
+2. **Regra das tarefas repetidas:** 16.4 e 16.5, sem mudança de desenho, e o lembrete da
+   ocorrência concluída adiantada (ADR-0003, seção 9).
+3. **P52:** indicador de repetição na tarefa da trilha da Hoje, e data e hora na linha das
+   atrasadas. Vem depois do item 2 porque é a regra nova que põe tarefa repetida em "Atrasadas",
+   e a data na linha é o que diz de qual ocorrência se trata.
+
+**Sem migração.** Banco continua 12 e backup na versão 7; onde a 16.4 diz 11 e 6, valia para a
+base da época. Nenhuma dependência nova, nenhuma permissão nova.
+
+### 17.3 Etapas
+
+| Etapa | Conteúdo | Aceite |
+|-------|----------|--------|
+| E0 | Perfil (item 1) | Linhas de `ui/routines` e `ui/routineeditor` no perfil; suíte verde |
+| E1 | Regra no domínio (16.4), sem tela | O da 16.7. Revisão do arquiteto linha a linha antes dos testes |
+| E2 | Leitores da regra e lembrete (16.5; ADR-0003, seção 9), depois da E1 | O da 16.7, com a atualização feita por cima da **v1.10.0** |
+| E3 | P52 | Leitor de tela diz que a tarefa se repete; linha das atrasadas legível em 320dp com fonte 2.0 |
+| E4 | Fechamento | Tamanho do APK; matriz manual no release com R8; atualização por cima da v1.10.0 |
+
+Ordem de corte: primeiro a conclusão adiantada (P3), ficando a regra do atraso; depois a P52. O
+perfil não é corte.
+
+### 17.4 Riscos
+
+| Risco | Mitigação |
+|-------|-----------|
+| Regra de estado lida por cinco superfícies dando números diferentes | Uma função só no domínio (16.5); teste que compara as superfícies com os mesmos dados |
+| Lembrete que não toca quando devia, ou toca em ocorrência já feita | Commit próprio; teste do agendador e do catch-up com ocorrência consumida; caso de emulador em soneca |
+| Lembrete pendente na atualização por cima da v1.10.0 | Caso da matriz: não duplica nem perde aviso |
+| Perfil falhar de novo | É o primeiro item; as regras de jornada da 15.12 e da 16.10.9 valem |
+| Trabalho em paralelo com a v1.12.0 | As duas branches saem de 1f59736. A v1.12.0 é a única que mexe em banco e backup; a v1.11.0 sai primeiro e a do Treino é atualizada sobre ela. Pontos de encontro esperados: navegação, `KalendrysApp`, CHANGELOG e número de versão |
+
+**Abertura a frio:** segue não medida. Só com o aparelho do usuário liberado por ele, com backup
+exportado antes; no emulador não se tenta.

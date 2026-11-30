@@ -457,7 +457,9 @@ dados do emulador restaurados e conferidos no fim.
 
 Abertura a frio: continua não medida (ADR-0002, 15.12); esta versão não muda isso.
 
-## 9. Emenda de 2026-11-25 — ocorrência de tarefa repetida já concluída adiantada (v1.10.0)
+## 9. Emenda de 2026-11-25 — ocorrência de tarefa repetida já concluída adiantada (v1.11.0)
+
+> **Versão alvo:** a regra saiu da v1.10.0 e é da **v1.11.0** (ADR-0002, 16.10.2 e seção 17). O desenho não muda; onde o aceite abaixo diz "por cima da v1.9.1", leia-se v1.10.0.
 
 Decisão do usuário (ADR-0002, 16.1, P3): concluir adiantado uma tarefa que se repete vale pela
 próxima ocorrência, e o lembrete daquele dia não toca. Qual ocorrência um registro de conclusão
