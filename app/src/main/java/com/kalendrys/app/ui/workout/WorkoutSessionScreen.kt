@@ -1,5 +1,7 @@
 package com.kalendrys.app.ui.workout
 
+import android.content.res.Resources
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,8 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -34,11 +38,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -51,6 +58,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -66,7 +75,9 @@ import com.kalendrys.app.ui.components.EmptyState
 import com.kalendrys.app.ui.components.LocalAppClock
 import com.kalendrys.app.ui.components.TopBarAction
 import com.kalendrys.app.ui.components.bottomBarInsets
+import com.kalendrys.app.ui.components.isCompactHeight
 import com.kalendrys.app.ui.components.plus
+import com.kalendrys.app.ui.components.windowHeightDp
 import com.kalendrys.app.ui.routineeditor.exerciseSubtitle
 import com.kalendrys.app.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -80,6 +91,11 @@ import kotlinx.coroutines.delay
  * do app, e SEMPRE pergunta ao [RestTimer.isRunning] se ele corre (O2 da revisão da W2): um fim que já
  * passou e continua gravado não é descanso. Leitor de tela (4.5): anuncia o início (com a duração) e o
  * fim; o tempo restante não é anunciado a cada segundo, só lido com o foco no temporizador.
+ *
+ * Matriz da Coruja na W5 (ADR-0004 5.2.4): a duração anunciada é lida do relógio na hora de anunciar,
+ * nunca do "agora" que a tela guarda para desenhar (parado sem descanso, ele está velho); a 320dp com
+ * fonte 2.0 os botões do descanso descem para a linha de baixo; em janela baixa o descanso e Concluir
+ * ficam numa faixa só. Em todos, ao menos um exercício inteiro fica à vista e marcável no descanso.
  */
 @Composable
 fun WorkoutSessionScreen(
@@ -113,8 +129,10 @@ fun WorkoutSessionScreen(
         // mudam a chave (não é um descanso novo).
         restKey = session?.restExerciseId?.let { id -> "$id-${state.exercises.firstOrNull { it.item.id == id }?.done?.size}" },
         running = running,
-        remainingMillis = restEndsAt?.let { RestTimer.remainingMillis(it, now) } ?: 0L,
+        restEndsAt = restEndsAt,
     )
+    // Janela baixa (paisagem de telefone, 5.2.4): painel do descanso e Concluir numa faixa só.
+    val compactHeight = isCompactHeight(windowHeightDp())
 
     val discardLabel = stringResource(R.string.workout_discard)
     AppScaffold(
@@ -127,7 +145,11 @@ fun WorkoutSessionScreen(
         },
         bottomBar = {
             if (state.isOpen) {
-                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp,
+                    modifier = Modifier.testTag("workout_bottom_bar"),
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -143,22 +165,38 @@ fun WorkoutSessionScreen(
                                 .testTag("workout_rest_announcement")
                                 .semantics { liveRegion = LiveRegionMode.Polite },
                         )
-                        if (running && restEndsAt != null) {
-                            RestPanel(
+                        val finishButton = @Composable { modifier: Modifier ->
+                            Button(
+                                onClick = viewModel::finish,
+                                enabled = state.canFinish,
+                                modifier = modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("workout_finish"),
+                            ) { Text(stringResource(R.string.workout_finish)) }
+                        }
+                        if (running && restEndsAt != null && compactHeight) {
+                            CompactRestStrip(
                                 exerciseName = state.restExerciseName,
                                 remainingMillis = RestTimer.remainingMillis(restEndsAt, now),
                                 onExtend = viewModel::extendRest,
                                 onSkip = viewModel::skipRest,
+                                finishButton = finishButton,
+                            )
+                        } else {
+                            if (running && restEndsAt != null) {
+                                RestPanel(
+                                    exerciseName = state.restExerciseName,
+                                    remainingMillis = RestTimer.remainingMillis(restEndsAt, now),
+                                    onExtend = viewModel::extendRest,
+                                    onSkip = viewModel::skipRest,
+                                )
+                            }
+                            finishButton(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = Spacing.s),
                             )
                         }
-                        Button(
-                            onClick = viewModel::finish,
-                            enabled = state.canFinish,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = Spacing.s)
-                                .testTag("workout_finish"),
-                        ) { Text(stringResource(R.string.workout_finish)) }
                     }
                 }
             }
@@ -241,13 +279,15 @@ private fun KeepScreenOn() {
  * fim (foi a pessoa). Entre os dois, o texto fica parado: nada é anunciado a cada segundo.
  */
 @Composable
-private fun rememberRestAnnouncement(restKey: String?, running: Boolean, remainingMillis: Long): String {
+private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEndsAt: Long?): String {
     var text by rememberSaveable { mutableStateOf("") }
     // O descanso cujo início já foi anunciado e cujo fim ainda não. Sai quando ele acaba (fim anunciado)
     // ou é cancelado (sem descanso gravado): marcar, desmarcar e marcar de novo a mesma série dá a mesma
     // chave e tem de anunciar de novo (A1 da revisão da W3).
     var announcedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val started = stringResource(R.string.workout_rest_started, restDurationLabel((remainingMillis + 999) / 1000))
+    val resources = LocalResources.current
+    val clock = LocalAppClock.current
+    val endsAt by rememberUpdatedState(restEndsAt)
     val ended = stringResource(R.string.workout_rest_ended)
     LaunchedEffect(restKey, running) {
         when {
@@ -256,8 +296,14 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, remaini
                 text = ""
             }
             running && restKey != announcedKey -> {
+                // BUG1 da matriz da Coruja (5.2.4): o que falta é lido do relógio AGORA, pelo fim gravado.
+                // O "agora" da tela fica parado sem descanso e, velho, somaria o tempo parado à duração.
+                val end = endsAt
+                val now = clock.nowMillis()
+                if (end == null || !RestTimer.isRunning(end, now)) return@LaunchedEffect
                 announcedKey = restKey
-                text = started
+                val seconds = (RestTimer.remainingMillis(end, now) + 999) / 1000
+                text = resources.getString(R.string.workout_rest_started, restDurationText(resources, seconds))
             }
             !running && restKey == announcedKey -> {
                 announcedKey = null
@@ -268,7 +314,12 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, remaini
     return text
 }
 
-/** O descanso em curso: exercício, tempo restante (lido só com o foco), "+30 s" e "Pular" (48dp). */
+/**
+ * O descanso em curso: exercício, tempo restante (lido só com o foco), "+30 s" e "Pular" (48dp).
+ * BUG2 da matriz da Coruja (5.2.4): os botões ficam ao lado do texto só se sobra para o texto ao menos a
+ * largura do relógio e a do botão mais largo; senão descem para a linha de baixo (e, se nem lado a lado
+ * cabem ali, um embaixo do outro). O texto nunca fica mais estreito que um botão. O nome vai numa linha.
+ */
 @Composable
 private fun RestPanel(exerciseName: String?, remainingMillis: Long, onExtend: () -> Unit, onSkip: () -> Unit) {
     val remainingDescription = stringResource(R.string.workout_rest_remaining, restDurationLabel((remainingMillis + 999) / 1000))
@@ -280,42 +331,176 @@ private fun RestPanel(exerciseName: String?, remainingMillis: Long, onExtend: ()
             .padding(top = Spacing.xs)
             .testTag("workout_rest"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (exerciseName != null) {
+        val gap = Spacing.s
+        Layout(
+            contents = listOf(
+                {
+                    if (exerciseName != null) {
+                        Text(
+                            text = stringResource(R.string.workout_rest_title, exerciseName),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("workout_rest_title"),
+                        )
+                    }
+                },
+                {
                     Text(
-                        text = stringResource(R.string.workout_rest_title, exerciseName),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 2,
+                        text = clockLabel(remainingMillis),
+                        style = MaterialTheme.typography.displaySmall,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .testTag("workout_rest_clock")
+                            .clearAndSetSemantics { contentDescription = remainingDescription },
                     )
+                },
+                { ExtendRestButton(onExtend) },
+                { SkipRestButton(onSkip) },
+            ),
+            modifier = Modifier
+                .padding(horizontal = Spacing.l, vertical = Spacing.s)
+                .testTag("workout_rest_body"),
+        ) { (nameMeasurables, clockMeasurables, extendMeasurables, skipMeasurables), constraints ->
+            val width = constraints.maxWidth
+            val gapPx = gap.roundToPx()
+            val loose = Constraints(maxWidth = width)
+            val extend = extendMeasurables.first().measure(loose)
+            val skip = skipMeasurables.first().measure(loose)
+            val buttonsWidth = extend.width + gapPx + skip.width
+            val buttonsHeight = maxOf(extend.height, skip.height)
+            val clockWidth = clockMeasurables.first().maxIntrinsicWidth(Constraints.Infinity)
+            val textWidth = width - buttonsWidth - gapPx
+            val sideBySide = textWidth >= maxOf(clockWidth, extend.width, skip.width)
+            // Na linha de baixo, os dois lado a lado se cabem; senão, um embaixo do outro.
+            val buttonsInRow = buttonsWidth <= width
+
+            val textConstraints = Constraints(maxWidth = if (sideBySide) textWidth else width)
+            val name = nameMeasurables.firstOrNull()?.measure(textConstraints)
+            val clock = clockMeasurables.first().measure(textConstraints)
+            val textHeight = (name?.height ?: 0) + clock.height
+            val belowHeight = if (buttonsInRow) buttonsHeight else extend.height + gapPx + skip.height
+            val height = if (sideBySide) maxOf(textHeight, buttonsHeight) else textHeight + gapPx + belowHeight
+            layout(width, height) {
+                val textTop = if (sideBySide) (height - textHeight) / 2 else 0
+                name?.placeRelative(0, textTop)
+                clock.placeRelative(0, textTop + (name?.height ?: 0))
+                when {
+                    sideBySide -> {
+                        val top = (height - buttonsHeight) / 2
+                        skip.placeRelative(width - skip.width, top + (buttonsHeight - skip.height) / 2)
+                        extend.placeRelative(width - buttonsWidth, top + (buttonsHeight - extend.height) / 2)
+                    }
+                    buttonsInRow -> {
+                        val top = textHeight + gapPx
+                        skip.placeRelative(width - skip.width, top + (buttonsHeight - skip.height) / 2)
+                        extend.placeRelative(width - buttonsWidth, top + (buttonsHeight - extend.height) / 2)
+                    }
+                    else -> {
+                        val top = textHeight + gapPx
+                        extend.placeRelative(width - extend.width, top)
+                        skip.placeRelative(width - skip.width, top + extend.height + gapPx)
+                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * BUG3 da matriz da Coruja (5.2.4): em janela baixa (paisagem de telefone), o descanso e Concluir numa
+ * faixa só, com o tempo em letra menor e sem a linha do nome do exercício (que segue na leitura do
+ * tempo pelo leitor de tela), os três botões na mesma linha.
+ */
+@Composable
+private fun CompactRestStrip(
+    exerciseName: String?,
+    remainingMillis: Long,
+    onExtend: () -> Unit,
+    onSkip: () -> Unit,
+    finishButton: @Composable (Modifier) -> Unit,
+) {
+    val remaining = stringResource(R.string.workout_rest_remaining, restDurationLabel((remainingMillis + 999) / 1000))
+    val clockDescription = exerciseName?.let { "${stringResource(R.string.workout_rest_title, it)}, $remaining" } ?: remaining
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.xs),
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("workout_rest"),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+            ) {
                 Text(
                     text = clockLabel(remainingMillis),
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
                     modifier = Modifier
+                        .weight(1f)
                         .testTag("workout_rest_clock")
-                        .clearAndSetSemantics { contentDescription = remainingDescription },
+                        .clearAndSetSemantics { contentDescription = clockDescription },
                 )
+                RestButtons(onExtend = onExtend, onSkip = onSkip)
             }
-            val extendDescription = stringResource(R.string.workout_rest_extend_description)
-            val skipDescription = stringResource(R.string.workout_rest_skip_description)
-            OutlinedButton(
-                onClick = onExtend,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = extendDescription },
-            ) { Text(stringResource(R.string.workout_rest_extend)) }
-            FilledTonalButton(
-                onClick = onSkip,
-                modifier = Modifier
-                    .padding(start = Spacing.s)
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = skipDescription },
-            ) { Text(stringResource(R.string.workout_rest_skip)) }
         }
+        finishButton(Modifier)
+    }
+}
+
+/** "+30 s" e "Pular" lado a lado (a faixa da janela baixa). */
+@Composable
+private fun RestButtons(onExtend: () -> Unit, onSkip: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        ExtendRestButton(onExtend)
+        SkipRestButton(onSkip)
+    }
+}
+
+/** "+30 s", 48dp; o contorno na cor de conteúdo do painel (lê no tema escuro, 5.2.4). */
+@Composable
+private fun ExtendRestButton(onExtend: () -> Unit) {
+    val description = stringResource(R.string.workout_rest_extend_description)
+    val panelContent = LocalContentColor.current
+    OutlinedButton(
+        onClick = onExtend,
+        border = BorderStroke(1.dp, panelContent),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = panelContent),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = description },
+    ) { Text(stringResource(R.string.workout_rest_extend), maxLines = 1) }
+}
+
+/** "Pular", 48dp. */
+@Composable
+private fun SkipRestButton(onSkip: () -> Unit) {
+    val description = stringResource(R.string.workout_rest_skip_description)
+    FilledTonalButton(
+        onClick = onSkip,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = description },
+    ) { Text(stringResource(R.string.workout_rest_skip), maxLines = 1) }
+}
+
+/** A mesma conta de [restDurationLabel], fora da composição (o anúncio monta o texto na hora). */
+private fun restDurationText(resources: Resources, totalSeconds: Long): String {
+    val seconds = totalSeconds.coerceAtLeast(0L)
+    val minutes = (seconds / 60).toInt()
+    val rest = (seconds % 60).toInt()
+    return when {
+        minutes == 0 -> resources.getString(R.string.workout_seconds, rest)
+        rest == 0 -> resources.getString(R.string.workout_minutes, minutes)
+        else -> resources.getString(R.string.workout_minutes_seconds, minutes, rest)
     }
 }
 
