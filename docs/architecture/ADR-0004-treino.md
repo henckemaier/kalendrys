@@ -379,6 +379,43 @@ não fica ícone de despertador.
 Para o fechamento: com alarmes no horário exato negados no sistema, o aviso do descanso vira
 aproximado e pode atrasar minutos, como os lembretes. Entra no CHANGELOG e num caso de emulador.
 
+#### 5.2.4 Achados da matriz no emulador (2026-11-30)
+
+A matriz foi aprovada no emulador (atualização real da v1.11.0 sem perda, modo treino, aviso do
+descanso em todos os caminhos, backup versão 8 e restauro da 7), com três defeitos e três
+achados menores. Decisão:
+
+**Entram na v1.12.0:**
+
+- **O anúncio do início do descanso dizia a duração errada** (25 s anunciados como 30 a 53). O
+  "agora" da tela só anda enquanto um descanso corre; no primeiro quadro de um descanso novo ele
+  ainda é o do descanso anterior, e o anúncio fazia a conta com ele. Regra: **o número anunciado
+  é o tempo restante lido do relógio no momento de anunciar,** nunca o "agora" que a tela guarda
+  para desenhar. O mesmo vale para qualquer texto calculado uma vez só. Teste: com o relógio
+  falso, passar um minuto sem descanso, marcar uma série com descanso de 25 s e conferir "25 s".
+- **Painel do descanso em 320dp com fonte 2.0:** o rótulo e o tempo ficavam numa coluna de um
+  caractere e o painel escondia as séries. Regra: quando os dois botões não cabem ao lado do
+  texto, **eles descem para a linha de baixo;** o texto nunca fica com menos largura que os
+  botões. O nome do exercício ocupa uma linha, com reticências.
+- **Painel do descanso com pouca altura (paisagem):** painel e "Concluir" tomavam dois terços da
+  tela. Regra: com altura compacta, **painel e "Concluir" cabem numa faixa só** (tempo em letra
+  menor, sem a linha do nome do exercício, que continua na leitura do leitor de tela; os três
+  botões na mesma linha). A altura é lida da janela, sem dependência nova.
+- **Aceite dos dois casos de painel:** durante o descanso, pelo menos um exercício inteiro, com a
+  linha de séries, fica visível e marcável, em 320dp com fonte 2.0 e em paisagem.
+- **Contorno do "+30 s" no tema escuro:** quase sumia sobre o fundo do painel. O contorno passa a
+  usar a cor de conteúdo do painel. Entra junto porque o painel já está sendo mexido.
+
+**Viram limite conhecido da v1.12.0** (aparência, nada fica ilegível nem inalcançável):
+
+- Barra de abas em 320dp com fonte 2.0, agora com quatro abas: um rótulo sai em letra menor e
+  outro encosta na borda. Fica para a versão do layout adaptativo.
+- "Descartar treino" quebra no meio da palavra em 320dp com fonte 2.0.
+
+**Confirmado, não é defeito:** ao iniciar outro treino com um em andamento que já tem série
+feita, a pergunta só oferece concluir o atual (5.2.2). Quem quer descartar usa o menu do modo
+treino.
+
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
 As duas branches saem de 1f59736 e a v1.11.0 é publicada primeiro; a do Treino é atualizada
