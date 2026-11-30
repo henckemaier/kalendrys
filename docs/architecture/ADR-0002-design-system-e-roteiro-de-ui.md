@@ -2385,8 +2385,8 @@ consumida. É a tabela da 16.4, dita por ocorrência.
   janela por conta própria (16.5).
 
 **Limites da regra.** Sem coluna nova não há como evitá-los, e a versão é sem migração. Foram ao
-usuário como perguntas, com recomendação de aceitar; **ainda sem resposta**, e o desenvolvimento
-segue assumindo o aceite.
+usuário como perguntas, com recomendação de aceitar. **O usuário aceitou os dois (2026-11-30,**
+depois do fechamento da versão); o desenvolvimento tinha seguido assumindo o aceite.
 
 | # | Limite | Recomendação |
 |---|--------|--------------|
@@ -2568,8 +2568,8 @@ aparelho do usuário não foi liberado e no emulador não se tenta.
 **Limites conhecidos, com que a versão sai:**
 
 - **P65 (L1)** e **P66 (L2)** da 17.5: a pergunta foi feita ao usuário com recomendação de
-  aceitar e **ainda não tem resposta.** A versão foi construída supondo o aceite; se a resposta
-  for outra, é mudança de regra, não correção.
+  aceitar e não tinha resposta no fechamento. **O usuário aceitou os dois em seguida
+  (2026-11-30):** a versão publicada é a regra aceita, sem nada a mudar.
 - **L3** (17.6): depois que o dia de uma ocorrência consumida adiantada passa, a seguinte só pode
   ser adiantada quando chegar.
 - **N2** (17.6): a Hoje de um dia passado mostra pendente a repetida que foi satisfeita por

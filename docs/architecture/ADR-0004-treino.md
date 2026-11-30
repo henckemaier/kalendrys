@@ -365,6 +365,17 @@ Entraram no mesmo commit as duas recomendações: sem permissão de notificaçã
 ícone de despertador apareceria à toa), e o alarme é cancelado quando o treino é descartado pela
 aba ou encerrado ao iniciar outro.
 
+**Achado do teste, depois da revisão: a marca de visibilidade era de cada tela.** A marca "a
+tela está fora" e a trava dela ficavam no ViewModel da sessão; com duas instâncias da tela (a
+antiga saindo e a nova entrando), cada uma tinha a sua. Regra: a marca e a trava são **uma só no
+app,** no próprio agendador do descanso; a tela só avisa que saiu e que apareceu, e quem aparece
+cancela o alarme e invalida a leitura em andamento. Entregue no commit 095530e e conferido:
+conforme. A marca é um sim ou não, então a ordem dos avisos importa; hoje o único caminho que
+troca uma tela do modo treino por outra é o toque no aviso com o modo treino aberto, e aí o
+descanso já venceu. Se surgir outro caminho com descanso correndo, a marca vira um contador de
+telas à frente. Caso de emulador na W5: tocar no aviso com o modo treino aberto e conferir que
+não fica ícone de despertador.
+
 Para o fechamento: com alarmes no horário exato negados no sistema, o aviso do descanso vira
 aproximado e pode atrasar minutos, como os lembretes. Entra no CHANGELOG e num caso de emulador.
 
@@ -409,3 +420,14 @@ sobre ela. Para a atualização não ter conflito de regra:
 Registrar repetições e carga realmente feitas em cada série; tela de histórico, gráficos e
 evolução; catálogo de exercícios com imagens; cronômetro de treino total; treino sem rotina (só
 com salvos); atalho estático; widget.
+
+## 9. Melhorias registradas, a decidir
+
+- **Memória do JVM dos testes.** Com 193 classes de teste, a suíte usa cerca de 345 MB dos 512 MB
+  do JVM de teste e passa por 9 coletas completas de lixo. Ainda cabe, mas a folga encolhe a cada
+  versão e o sintoma, quando faltar, é teste lento ou falha por memória sem relação com o código.
+  Melhoria possível: subir o limite do JVM de teste para 1 GB (`maxHeapSize` nas opções de teste
+  do Gradle). Custo: cerca de 0,5 GB a mais na máquina de build enquanto a suíte roda, na mesma
+  máquina cuja vigia de memória interrompeu a geração do perfil da v1.11.0 (ADR-0002, 17.9). Não
+  é dependência nova nem muda o app. **Não decidido;** números medidos pelo time, não por esta
+  revisão.
