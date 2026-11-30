@@ -75,8 +75,8 @@ mini guia de como fazer o exercício.
 
 ### 4.1 Dados: banco 12 para 13
 
-Nenhuma tabela recriada; a migração só acrescenta. Nomes abaixo são os propostos; o que for
-ajustado na revisão da W1 é corrigido aqui.
+Nenhuma tabela recriada; a migração só acrescenta. Os nomes de tabela e coluna abaixo são os
+**finais**, confirmados na revisão da W1 (5.1.1).
 
 - `exercise_item.guide` e `saved_exercise.guide`: `TEXT NOT NULL DEFAULT ''`.
   `ExerciseFields` ganha `guide` (padrão vazio, aparado no `normalized()`), e é por ele que o
@@ -97,7 +97,9 @@ ajustado na revisão da W1 é corrigido aqui.
 **Backup versão 8:** leva guias, sessões e séries. Backup da versão 7 ou anterior restaura sem
 sessões e com guias vazios. A v1.10.0 e a v1.11.0 recusam o backup 8, como a v1.9.1 recusa o 7.
 Sessão em andamento no backup: com séries, é restaurada como encerrada no instante da última
-série e sem descanso em curso; sem séries, não é restaurada.
+série e sem descanso em curso; sem séries, não é restaurada. Nenhuma sessão restaurada traz
+descanso em curso. Arquivo adulterado: série sem sessão ou com número menor que 1 não entra, e
+série repetida é ignorada pelo índice único. A regra é uma função pura (`domain/WorkoutRestore`).
 
 ### 4.2 Camadas
 
@@ -185,6 +187,25 @@ Primeiro corte: o histórico visível (fica só o dado gravado). Depois: "+30 s"
 mais antiga coberta hoje; ida e volta do backup 8; restauro do 7 comparado com a migração;
 restauro com sessão em andamento, com e sem séries; recusa de versão futura; DAO: índice único,
 descartar apaga sessão e séries, consulta do último treino por rotina.
+
+#### 5.1.1 Revisão da W1 (2026-11-30)
+
+Lida linha a linha em `dev/brasa` (commits a5462a6, b994282, 778a372): **aprovada com um
+ajuste** (o restauro limpa o descanso em curso também da sessão já encerrada). O SQL da migração
+é igual ao do esquema 13 exportado. Decisões fechadas na revisão:
+
+- Nomes de tabela e coluna da 4.1 ficam como estão.
+- Enquanto o diálogo do exercício não tem o campo do guia (W3), **editar preserva o guia**, na
+  rotina, no rascunho da rotina nova e no salvo; e **Duplicar rotina copia o guia**. O guia viaja
+  sempre por `ExerciseFields`.
+- Restauro de arquivo adulterado: as três regras da 4.1.
+
+Fica para as etapas seguintes:
+
+- **W2:** concluir e descartar limpam o descanso em curso; a regra conta as séries de um
+  exercício pelo número da série, não pela ordem dos instantes (o relógio pode andar para trás).
+- **W3:** o diálogo passa o guia que o usuário vê; deixa de valer o padrão "o guia do item que a
+  tela tinha", que pode estar velho.
 
 ### 5.2 W2 — domínio e repositório
 
