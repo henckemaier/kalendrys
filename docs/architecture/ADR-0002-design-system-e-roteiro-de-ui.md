@@ -2536,3 +2536,44 @@ com o círculo marcado e o botão de desfazer, porque o estado do domínio já f
 seguinte. A última linha da tabela foi reescrita para dizer isso sem ambiguidade (a primeira
 redação falava só da ocorrência de hoje): registro de hoje que não adiantou é "Concluída hoje".
 O ajuste entrou no commit a76185b e foi **conferido: conforme.**
+
+### 17.9 Fechamento da v1.11.0 (2026-11-30)
+
+Banco 12 e backup versão 7, os mesmos da v1.10.0: a versão não tem migração nem mudança de
+backup.
+
+**O que entrou.** E0 (perfil com as rotinas), E1 (regra das repetidas no domínio), E2 (leitores,
+lembrete e concluir) e E3 (P52: repetição e data na Hoje), todas aprovadas na revisão, com os
+ajustes entregues e conferidos (17.5 a 17.8). Nada foi cortado. Também entrou a correção de uma
+fragilidade que vinha da v1.10.0: o "Adicionar lista" da tarefa usava o título do estado
+derivado do banco, e não o do campo (commit 3c35ea1).
+
+**Testes.** Os dois testadores aprovaram, o segundo no emulador; o reteste final foi no commit
+3d9a3f8, sem falha fatal nem aplicativo sem resposta.
+
+**Baseline Profile: fica o da E0** (commit 50dc15d), como a 17.2 previa para este caso. A geração
+do fechamento foi interrompida pela vigia de memória da máquina de build, não por falha de
+jornada. O perfil cobre `ui/routines` e `ui/routineeditor`, que era a dívida de três versões.
+Fica de fora o que mudou depois dele: a linha da tarefa na Hoje (P52) e o cartão de estado do
+detalhe. **Primeiro item da v1.12.0, quando chegar o fechamento dela:** gerar o perfil de novo,
+com folga de memória na máquina.
+
+**APK de release com R8.** 3.379.531 B, contra 3.360.179 B da v1.10.0: 19.352 B a mais (0,58%).
+Verificação do R8 sem erro.
+
+**Abertura a frio: NÃO MEDIDA,** pela quarta versão seguida (14.14, 15.12, 16.9, 16.10.9). O
+aparelho do usuário não foi liberado e no emulador não se tenta.
+
+**Limites conhecidos, com que a versão sai:**
+
+- **P65 (L1)** e **P66 (L2)** da 17.5: a pergunta foi feita ao usuário com recomendação de
+  aceitar e **ainda não tem resposta.** A versão foi construída supondo o aceite; se a resposta
+  for outra, é mudança de regra, não correção.
+- **L3** (17.6): depois que o dia de uma ocorrência consumida adiantada passa, a seguinte só pode
+  ser adiantada quando chegar.
+- **N2** (17.6): a Hoje de um dia passado mostra pendente a repetida que foi satisfeita por
+  registro de outro dia.
+- **Trilha da Hoje em 320dp com fonte 2.0:** a primeira palavra do título de uma repetida pode
+  quebrar no meio, colada ao ícone. É a consequência escolhida na 17.8, no lugar do ícone sozinho
+  na linha.
+- **Detalhe:** o aviso de desfazer cobre por instantes o botão "Desfazer conclusão".
