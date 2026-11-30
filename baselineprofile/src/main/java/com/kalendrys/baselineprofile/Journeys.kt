@@ -198,17 +198,46 @@ private fun MacrobenchmarkScope.mainList(): UiObject2? =
         .maxByOrNull { runCatching { it.visibleBounds.height() }.getOrDefault(0) }
         ?.also { it.setGestureMargin(device.displayWidth / 5) }
 
-/** Rola a lista principal uma vez; true se ela ainda pode rolar nessa direção. */
+/**
+ * Rola a lista principal uma vez; true se a tela MUDOU (a lista andou).
+ *
+ * v1.11.0: não confia no "ainda rola" do UiObject2.scroll. Na T4 da v1.10.0 e na 1ª geração da v1.11.0
+ * o editor de rotina ficou parado no meio (Dias...Aparência) com a jornada achando que rolava ou que a
+ * lista tinha acabado: o título e o "Mais opções" nunca apareciam. Agora o critério é a tela: compara o
+ * que está visível antes e depois; se o scroll da lista não mexeu em nada, tenta um arrasto de verdade
+ * no meio da lista; se nem assim mudou, a lista acabou nessa direção. Sem lista rolável, false.
+ */
 private fun MacrobenchmarkScope.scrollMainList(direction: Direction, percent: Float): Boolean {
     val list = mainList() ?: return false
-    val canScroll = try {
+    val bounds = runCatching { list.visibleBounds }.getOrNull()
+    val before = screenSignature()
+    try {
         list.scroll(direction, percent)
     } catch (_: StaleObjectException) {
-        true // a lista recompôs no meio do gesto; a próxima volta a acha de novo
+        // a lista recompôs no meio do gesto; a comparação abaixo diz se andou
     }
     device.waitForIdle()
-    return canScroll
+    if (screenSignature() != before) return true
+    if (bounds == null || bounds.height() < 4) return false
+    // Arrasto no meio da lista, longe das bordas (barra de abas, FAB, barra do topo).
+    val x = bounds.centerX()
+    val upper = bounds.top + bounds.height() / 4
+    val lower = bounds.bottom - bounds.height() / 4
+    if (direction == Direction.DOWN) device.swipe(x, lower, x, upper, 20) else device.swipe(x, upper, x, lower, 20)
+    device.waitForIdle()
+    return screenSignature() != before
 }
+
+/** O que está visível no app: texto ou descrição de cada nó, com a altura dele na tela. */
+private fun MacrobenchmarkScope.screenSignature(): List<String> =
+    runCatching {
+        device.findObjects(inApp()).mapNotNull { node ->
+            runCatching {
+                val label = node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription?.takeIf { it.isNotBlank() }
+                label?.let { "$it@${node.visibleBounds.top}" }
+            }.getOrNull()
+        }
+    }.getOrDefault(emptyList())
 
 /** Volta a lista principal ao topo (a busca anterior ou o estado salvo a deixa no meio). */
 private fun MacrobenchmarkScope.scrollToTop() {
