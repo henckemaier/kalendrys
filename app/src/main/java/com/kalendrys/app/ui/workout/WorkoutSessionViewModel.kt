@@ -15,7 +15,7 @@ import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.WorkoutRules
-import com.kalendrys.app.reminder.WorkoutRestAlerts
+import com.kalendrys.app.reminder.GatedRestAlerts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +39,8 @@ class WorkoutSessionViewModel(
     private val workouts: WorkoutRepository,
     exercises: ExerciseRepository,
     private val undoOffers: UndoOffers,
-    /** O aviso do fim do descanso com a tela fora (W4, ADR-0004 4.3). */
-    private val restAlerts: WorkoutRestAlerts,
+    /** O aviso do fim do descanso com a tela fora (W4, ADR-0004 4.3), dono da marca de visibilidade. */
+    private val restAlerts: GatedRestAlerts,
     /**
      * O escopo do app: a decisão de agendar ao sair da frente não pode morrer com a tela (sair dela é
      * justamente quando ela é tomada; A1 da revisão da W4).
@@ -132,40 +132,20 @@ class WorkoutSessionViewModel(
         _closed.value = true
     }
 
-    /** Trava das decisões de agendar e cancelar o aviso: nenhuma passa à frente da outra. */
-    private val alertLock = Any()
-
-    /** A tela está fora da frente; [visibility] muda a cada saída e volta (a leitura velha não vale). */
-    private var hidden = false
-    private var visibility = 0
-
     /**
-     * A tela saiu da frente (app fora da tela, outra tela por cima, ou o modo treino fechado). A1 da
-     * revisão da W4: NÃO decide pelo estado da tela, que pode estar velho (marcar e apagar a tela logo
-     * depois). No escopo do app, lê o fim do descanso pelo repositório, sob a trava do treino (espera a
-     * marcação em andamento), e só agenda se a tela CONTINUA fora quando a leitura volta. Descanso vencido
-     * ou ausente, treino encerrado ou tela fechando por concluir/descartar: nada.
+     * A tela saiu da frente (app fora da tela, outra tela por cima, ou o modo treino fechado). A marca de
+     * visibilidade não é desta instância (N1 do Lince na W4): é do dono do aviso ([GatedRestAlerts]), uma
+     * para o app. Ele lê o fim do descanso pelo repositório, sob a trava do treino (A1 da W4), no escopo do
+     * app, e só agenda se a tela continua fora quando a leitura volta. Treino encerrado ou tela fechando
+     * por concluir/descartar: nada.
      */
     fun onScreenHidden() {
         if (_closed.value) return
-        val ticket = synchronized(alertLock) {
-            hidden = true
-            ++visibility
-        }
-        appScope.launch {
-            val endsAt = workouts.runningRestEnd(sessionId) ?: return@launch
-            synchronized(alertLock) {
-                if (hidden && visibility == ticket && !_closed.value) restAlerts.schedule(sessionId, endsAt)
-            }
-        }
+        restAlerts.screenHidden(sessionId, appScope, stillWanted = { !_closed.value }) { workouts.runningRestEnd(sessionId) }
     }
 
-    /** A tela voltou à frente: o descanso é dela de novo; cancela o aviso agendado ou já mostrado. */
-    fun onScreenShown() = synchronized(alertLock) {
-        hidden = false
-        ++visibility
-        restAlerts.cancel()
-    }
+    /** A tela voltou à frente: o descanso é dela de novo; cancela o aviso e invalida a leitura em voo. */
+    fun onScreenShown() = restAlerts.screenShown()
 
     /** Descartar o treino (a tela confirma antes): apaga sessão e séries, não conclui nada; a tela fecha. */
     fun discard() {

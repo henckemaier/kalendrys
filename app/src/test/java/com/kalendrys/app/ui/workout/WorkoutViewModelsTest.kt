@@ -121,9 +121,9 @@ class WorkoutViewModelsTest {
         testDb.track(WorkoutRoutineViewModel(SavedStateHandle(mapOf(WORKOUT_ROUTINE_ID_ARG to routineId)), routines, exercises, workouts, alerts))
             .also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
-    private fun TestScope.sessionVm(sessionId: Long): WorkoutSessionViewModel =
+    private fun TestScope.sessionVm(sessionId: Long, scope: kotlinx.coroutines.CoroutineScope = appScope): WorkoutSessionViewModel =
         testDb.track(
-            WorkoutSessionViewModel(SavedStateHandle(mapOf(WORKOUT_SESSION_ID_ARG to sessionId)), workouts, exercises, undoOffers, alerts, appScope),
+            WorkoutSessionViewModel(SavedStateHandle(mapOf(WORKOUT_SESSION_ID_ARG to sessionId)), workouts, exercises, undoOffers, alerts, scope),
         )
             .also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
@@ -406,6 +406,35 @@ class WorkoutViewModelsTest {
         }
         settle()
 
+        assertNull("nenhum alarme ficou", alerts.active)
+    }
+
+    @Test
+    fun `aviso - instancia A some com descanso, B da mesma sessao aparece antes da leitura de A voltar - sem alarme (N1 da W4)`() = runTest {
+        val routineId = routine("Força")
+        val supino = exercise(routineId, "Supino", sets = 3, rest = 90)
+        val sessionId = workouts.start(routineId)!!.session.id
+        workouts.markSet(sessionId, supino, 1) // descanso correndo
+        // O escopo "do app" num despachante que só anda quando o teste manda: a leitura de A fica em voo.
+        val held = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        val a = sessionVm(sessionId, held)
+        val b = sessionVm(sessionId, held)
+        a.uiState.await { it.isOpen }
+        b.uiState.await { it.isOpen }
+
+        a.onScreenHidden() // A some (girar, outra tela): a leitura dela ainda não rodou
+        b.onScreenShown() // B, da mesma sessão, aparece antes de a leitura de A voltar
+
+        // Deixa a leitura de A ir até o fim (o Room volta por outra thread; anda o despachante até ela acabar).
+        val job = held.coroutineContext[Job]!!
+        var spins = 0
+        while (job.children.any { it.isActive } && spins++ < 1_000) {
+            testScheduler.advanceUntilIdle()
+            Thread.sleep(5)
+        }
+        assertFalse("a leitura de A terminou", job.children.any { it.isActive })
+
+        assertTrue("A não agendou por cima de B", alerts.scheduled.isEmpty())
         assertNull("nenhum alarme ficou", alerts.active)
     }
 

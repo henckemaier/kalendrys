@@ -19,7 +19,6 @@ import com.kalendrys.app.data.repository.TodayRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.reminder.RestAlarms
 import com.kalendrys.app.reminder.RestNotifications
-import com.kalendrys.app.reminder.WorkoutRestAlerts
 import com.kalendrys.app.data.repository.timeOfDay
 import com.kalendrys.app.data.settings.SettingsRepository
 import com.kalendrys.app.data.settings.settingsDataStore
@@ -128,7 +127,8 @@ class KalendrysApp : Application() {
 
     /** Aviso do fim do descanso com o app fora da tela (v1.12.0, ADR-0004 4.3). */
     val restNotifications: RestNotifications by lazy { RestNotifications(this) }
-    val restAlerts: WorkoutRestAlerts by lazy { RestAlarms(this, restNotifications) }
+    /** Um só no app: é também o dono da marca de visibilidade do modo treino (N1 da W4). */
+    val restAlerts: RestAlarms by lazy { RestAlarms(this, restNotifications) }
 
     /** Tarefas + rotinas de hoje, para o resumo e os widgets. */
     val todayRepository: TodayRepository by lazy { TodayRepository(repository, routineRepository, shoppingRepository, clock) }
