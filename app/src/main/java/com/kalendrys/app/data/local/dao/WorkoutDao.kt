@@ -51,6 +51,26 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_session WHERE id = :id")
     suspend fun deleteSession(id: Long)
 
+    // --- Gravações da sessão (W2): por id, só as colunas que mudam ---------------------------------
+
+    /** Descanso em curso: do exercício [exerciseId] até [endsAt]. */
+    @Query("UPDATE workout_session SET restExerciseId = :exerciseId, restEndsAt = :endsAt WHERE id = :id")
+    suspend fun setRest(id: Long, exerciseId: Long, endsAt: Long)
+
+    @Query("UPDATE workout_session SET restExerciseId = NULL, restEndsAt = NULL WHERE id = :id")
+    suspend fun clearRest(id: Long)
+
+    @Query("UPDATE workout_session SET restEndsAt = :endsAt WHERE id = :id")
+    suspend fun setRestEnd(id: Long, endsAt: Long)
+
+    /** Encerra a sessão em [finishedAt] e limpa o descanso em curso (5.1.1). */
+    @Query("UPDATE workout_session SET finishedAt = :finishedAt, restExerciseId = NULL, restEndsAt = NULL WHERE id = :id")
+    suspend fun finish(id: Long, finishedAt: Long)
+
+    /** Desfazer o concluir: a sessão volta a estar em andamento, sem descanso. */
+    @Query("UPDATE workout_session SET finishedAt = NULL WHERE id = :id")
+    suspend fun reopen(id: Long)
+
     // --- Séries ----------------------------------------------------------------------------------
 
     /**
@@ -69,6 +89,10 @@ interface WorkoutDao {
 
     @Query("DELETE FROM workout_set WHERE sessionId = :sessionId")
     suspend fun deleteSetsOf(sessionId: Long)
+
+    /** Desmarca uma série; devolve quantas linhas saíram (0 ou 1). */
+    @Query("DELETE FROM workout_set WHERE sessionId = :sessionId AND exerciseId = :exerciseId AND setNumber = :setNumber")
+    suspend fun deleteSet(sessionId: Long, exerciseId: Long, setNumber: Int): Int
 
     /** Descartar um treino: apaga a sessão e as séries dela, numa transação. */
     @Transaction

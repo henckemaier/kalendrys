@@ -16,6 +16,7 @@ import com.kalendrys.app.data.repository.ShoppingRepository
 import com.kalendrys.app.data.repository.SystemAppClock
 import com.kalendrys.app.data.repository.TaskRepository
 import com.kalendrys.app.data.repository.TodayRepository
+import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.data.repository.timeOfDay
 import com.kalendrys.app.data.settings.SettingsRepository
 import com.kalendrys.app.data.settings.settingsDataStore
@@ -118,6 +119,9 @@ class KalendrysApp : Application() {
     val savedExerciseRepository: SavedExerciseRepository by lazy {
         SavedExerciseRepository(database.savedExerciseDao(), clock)
     }
+
+    /** Treino (v1.12.0, ADR-0004 4.2): sessões e séries, com trava própria; conclui a rotina pelo repositório dela. */
+    val workoutRepository: WorkoutRepository by lazy { WorkoutRepository(database, routineRepository, clock) }
 
     /** Tarefas + rotinas de hoje, para o resumo e os widgets. */
     val todayRepository: TodayRepository by lazy { TodayRepository(repository, routineRepository, shoppingRepository, clock) }
