@@ -149,6 +149,62 @@ object ReminderRecurrence {
         }
     }
 
+    /**
+     * Último dia com ocorrência estritamente antes de [before] e não antes do dia da âncora; `null`
+     * se não há (v1.11.0, ADR-0002 16.4). Espelho por dia do [nextOccurrence]: a hora não conta.
+     */
+    fun previousOccurrence(
+        anchorDate: LocalDate,
+        repeat: ReminderRepeat,
+        before: LocalDate,
+        every: Int = 1,
+        unit: RecurrenceUnit? = null,
+        byWeekdays: Int = 0,
+    ): LocalDate? {
+        val last = before.minusDays(1)
+        if (last.isBefore(anchorDate)) return null
+        // Sem repetição a única ocorrência é a âncora, a qualquer distância.
+        if (repeat == ReminderRepeat.NONE) return anchorDate
+        val anchor = anchorDate.atStartOfDay()
+        fun valid(date: LocalDate): LocalDate? =
+            date.takeIf {
+                !it.isBefore(anchorDate) && !it.isAfter(last) &&
+                    occursOn(it, anchor, repeat, every, unit, byWeekdays)
+            }
+
+        if (repeat == ReminderRepeat.CUSTOM && byWeekdays == 0) {
+            // Aritmético, como o customNextOccurrence: o intervalo pode passar de 62 dias.
+            val e = every.coerceAtLeast(1).toLong()
+            return when (unit) {
+                RecurrenceUnit.DAYS ->
+                    valid(last.minusDays(Math.floorMod(ChronoUnit.DAYS.between(anchorDate, last), e)))
+                RecurrenceUnit.WEEKS -> {
+                    val back = Math.floorMod((last.dayOfWeek.value - anchorDate.dayOfWeek.value).toLong(), 7L)
+                    val onWeekday = last.minusDays(back)
+                    val weeks = ChronoUnit.DAYS.between(anchorDate, onWeekday) / 7
+                    valid(onWeekday.minusWeeks(Math.floorMod(weeks, e)))
+                }
+                RecurrenceUnit.MONTHS -> {
+                    val anchorMonth = anchorDate.withDayOfMonth(1)
+                    val months = ChronoUnit.MONTHS.between(anchorMonth, last.withDayOfMonth(1))
+                    val cycle = months - Math.floorMod(months, e)
+                    // No mês do ciclo o dia pode cair depois de [last]: então vale o ciclo anterior.
+                    sequenceOf(cycle, cycle - e).filter { it >= 0 }.firstNotNullOfOrNull { m ->
+                        val ym = anchorMonth.plusMonths(m)
+                        valid(ym.withDayOfMonth(minOf(anchorDate.dayOfMonth, ym.lengthOfMonth())))
+                    }
+                }
+                null -> null
+            }
+        }
+        // Os outros tipos (e a personalizada por dias da semana) têm no máximo 31 dias entre
+        // ocorrências: varrer para trás é barato.
+        return generateSequence(last) { it.minusDays(1) }
+            .take(MAX_DAYS_TO_SEARCH.toInt())
+            .takeWhile { !it.isBefore(anchorDate) }
+            .firstOrNull { occursOn(it, anchor, repeat, every, unit, byWeekdays) }
+    }
+
     /** Dias com ocorrência entre [start] e [end] (inclusive), em ordem. */
     fun occurrencesBetween(
         anchor: LocalDateTime,
