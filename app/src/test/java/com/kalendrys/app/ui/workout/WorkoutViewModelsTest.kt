@@ -246,6 +246,26 @@ class WorkoutViewModelsTest {
         assertEquals(second, db.workoutDao().sessionById(opened)!!.routineId)
     }
 
+    @Test
+    fun `treino - encerrar o atual rele as series na hora - serie marcada depois da pergunta conclui (O2 da W3)`() = runTest {
+        val first = routine("A")
+        val supino = exercise(first, "Supino")
+        val second = routine("B").also { exercise(it, "Remada") }
+        val firstSession = workouts.start(first)!!.session.id
+        val vm = routineVm(second)
+        vm.uiState.await { it.canStart }
+        vm.start()
+        assertFalse("a pergunta viu o atual sem série", vm.uiState.await { it.conflict != null }.conflict!!.hasSets)
+        workouts.markSet(firstSession, supino, 1) // marcada no modo treino depois da pergunta
+
+        vm.endOtherAndStart()
+
+        vm.openSession.await { it != null }
+        assertNotNull("concluído, não descartado", db.workoutDao().sessionById(firstSession)!!.finishedAt)
+        assertEquals(1, db.workoutDao().setsOf(firstSession).size)
+        assertFalse(vm.uiState.value.endFailed)
+    }
+
     // --- Modo treino ------------------------------------------------------------------------------
 
     @Test

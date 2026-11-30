@@ -46,6 +46,8 @@ class WorkoutRoutineViewModel(
         /** Outro treino em andamento, quando "Iniciar" o encontrou (pergunta da P63). */
         val conflict: Conflict? = null,
         val starting: Boolean = false,
+        /** Encerrar o atual e iniciar este não deu certo: a tela avisa (O2 da revisão da W3). */
+        val endFailed: Boolean = false,
     ) {
         /** Rotina que existe, não está excluída e é do tipo Exercício: dá para treinar (A1 da W2). */
         val isAvailable: Boolean
@@ -95,17 +97,29 @@ class WorkoutRoutineViewModel(
         _openSession.value = conflict.session.id
     }
 
-    /** Na pergunta: encerrar o atual (concluir com série feita, descartar sem) e iniciar este. */
+    /**
+     * Na pergunta: encerrar o atual e iniciar este. As séries do atual são RELIDAS na hora (O2 da revisão
+     * da W3): a pergunta pode estar velha (uma série marcada depois, pelo modo treino). Com série, conclui;
+     * sem, descarta. Se depois disso o treino em andamento ainda não é este, avisa ([UiState.endFailed]).
+     */
     fun endOtherAndStart() {
         val conflict = transient.value.conflict ?: return
         transient.update { it.copy(conflict = null, starting = true) }
         viewModelScope.launch {
-            val ended = if (conflict.hasSets) workouts.finish(conflict.session.id) != null else workouts.discard(conflict.session.id)
+            val otherId = conflict.session.id
+            if (workouts.setsOf(otherId).isNotEmpty()) workouts.finish(otherId) else workouts.discard(otherId)
             val result = workouts.start(routineId)
-            if (ended && result != null && result.session.routineId == routineId) _openSession.value = result.session.id
+            if (result != null && result.session.routineId == routineId) {
+                _openSession.value = result.session.id
+            } else {
+                transient.update { it.copy(endFailed = true) }
+            }
             transient.update { it.copy(starting = false) }
         }
     }
+
+    /** A tela mostrou o aviso de [UiState.endFailed]. */
+    fun onEndFailureShown() = transient.update { it.copy(endFailed = false) }
 
     fun dismissConflict() = transient.update { it.copy(conflict = null) }
 

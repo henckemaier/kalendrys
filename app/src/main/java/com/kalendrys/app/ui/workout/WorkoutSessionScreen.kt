@@ -88,7 +88,8 @@ fun WorkoutSessionScreen(
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(closed) { if (closed) onBack() }
-    KeepScreenOn()
+    // Só com o treino aberto (O1 da revisão da W3): a mensagem de treino encerrado não segura a tela.
+    if (state.isOpen) KeepScreenOn()
 
     val session = state.session
     val clock = LocalAppClock.current
@@ -103,8 +104,9 @@ fun WorkoutSessionScreen(
     }
     val running = RestTimer.isRunning(restEndsAt, now)
     val announcement = rememberRestAnnouncement(
-        // Uma marcação nova muda o total de séries; "+30 s" não (não é um descanso novo).
-        restKey = session?.restExerciseId?.let { "$it-${state.doneSets}" },
+        // O descanso é o do exercício e da série que o abriu: "+30 s" e mexer em OUTRO exercício não
+        // mudam a chave (não é um descanso novo).
+        restKey = session?.restExerciseId?.let { id -> "$id-${state.exercises.firstOrNull { it.item.id == id }?.done?.size}" },
         running = running,
         remainingMillis = restEndsAt?.let { RestTimer.remainingMillis(it, now) } ?: 0L,
     )
@@ -212,19 +214,24 @@ private fun KeepScreenOn() {
 @Composable
 private fun rememberRestAnnouncement(restKey: String?, running: Boolean, remainingMillis: Long): String {
     var text by rememberSaveable { mutableStateOf("") }
+    // O descanso cujo início já foi anunciado e cujo fim ainda não. Sai quando ele acaba (fim anunciado)
+    // ou é cancelado (sem descanso gravado): marcar, desmarcar e marcar de novo a mesma série dá a mesma
+    // chave e tem de anunciar de novo (A1 da revisão da W3).
     var announcedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var endedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val started = stringResource(R.string.workout_rest_started, restDurationLabel((remainingMillis + 999) / 1000))
     val ended = stringResource(R.string.workout_rest_ended)
     LaunchedEffect(restKey, running) {
         when {
-            restKey == null -> text = ""
+            restKey == null -> {
+                announcedKey = null
+                text = ""
+            }
             running && restKey != announcedKey -> {
                 announcedKey = restKey
                 text = started
             }
-            !running && restKey == announcedKey && restKey != endedKey -> {
-                endedKey = restKey
+            !running && restKey == announcedKey -> {
+                announcedKey = null
                 text = ended
             }
         }

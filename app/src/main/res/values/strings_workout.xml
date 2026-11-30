@@ -41,7 +41,9 @@
     <string name="workout_no_exercises_title">Sem exercícios</string>
     <string name="workout_no_exercises_message">Este treino ainda não tem exercícios. Monte a lista no editor da rotina.</string>
     <string name="workout_other_in_progress_title">Treino em andamento</string>
-    <string name="workout_other_in_progress_message">%1$s está em andamento. Continue nele ou encerre para iniciar este.</string>
+    <string name="workout_other_in_progress_message">%1$s está em andamento, sem série feita. Continue nele ou descarte para iniciar este.</string>
+    <string name="workout_other_in_progress_finish_message">%1$s está em andamento. Continue nele ou conclua para iniciar este. Concluir o atual também marca a rotina dele como feita hoje, se ela é de hoje.</string>
+    <string name="workout_other_end_failed">Não deu para encerrar o treino em andamento. Abra-o pela aba Treino.</string>
     <string name="workout_other_continue">Continuar %1$s</string>
     <string name="workout_other_finish_and_start">Concluir o atual e iniciar</string>
     <string name="workout_other_discard_and_start">Descartar o atual e iniciar</string>

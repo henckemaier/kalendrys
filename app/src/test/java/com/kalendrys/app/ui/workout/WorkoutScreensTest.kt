@@ -187,6 +187,23 @@ class WorkoutScreensTest {
     }
 
     @Test
+    fun `marcar, desmarcar e marcar de novo a mesma serie anuncia o descanso de novo (A1 da W3)`() {
+        val (_, supino, _) = showSession()
+        val announcement = compose.onNodeWithTag("workout_rest_announcement")
+        fun text() = announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+
+        setBox(supino, 1).performClick()
+        waitFor { text() == "Descanso de 1 min começou" }
+
+        setBox(supino, 1).performClick() // desmarca: o descanso dela é cancelado
+        waitFor { setBox(supino, 1).state() == "não feita" }
+        waitFor { text() == "" }
+
+        setBox(supino, 1).performClick() // a mesma série de novo: mesmo exercício e mesma contagem
+        waitFor { text() == "Descanso de 1 min começou" }
+    }
+
+    @Test
     fun `descanso vencido e gravado nao aparece como em curso (O2 da W2)`() {
         val (sessionId, supino, _) = showSession()
         setBox(supino, 1).performClick()
