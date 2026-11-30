@@ -63,6 +63,8 @@ import com.kalendrys.app.domain.ReminderRepeat
 import com.kalendrys.app.domain.ShoppingProgress
 import com.kalendrys.app.domain.TaskSchedule
 import com.kalendrys.app.ui.components.AppScaffold
+import com.kalendrys.app.ui.components.MetaItem
+import com.kalendrys.app.ui.components.dateLabel
 import com.kalendrys.app.ui.components.AppTopBar
 import com.kalendrys.app.ui.components.CollapsingFab
 import com.kalendrys.app.ui.components.EmptyState
@@ -513,23 +515,6 @@ private fun TaskMeta(
         if (listProgress != null) {
             ShoppingProgressTag(progress = listProgress, color = muted)
         }
-    }
-}
-
-@Composable
-private fun MetaItem(icon: ImageVector, text: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

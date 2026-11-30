@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.kalendrys.app.ui.today
 
 import androidx.compose.foundation.background
@@ -6,10 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,21 +52,32 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kalendrys.app.R
 import com.kalendrys.app.data.local.entity.Task
+import com.kalendrys.app.domain.AppLocale
 import com.kalendrys.app.domain.DayTimeline
 import com.kalendrys.app.domain.RoutineColor
 import com.kalendrys.app.domain.ShoppingProgress
+import com.kalendrys.app.domain.ReminderRepeat
+import com.kalendrys.app.ui.components.MetaItem
 import com.kalendrys.app.ui.components.SectionHeader
+import com.kalendrys.app.ui.components.dateLabel
 import com.kalendrys.app.ui.routines.minuteOfDayLabel
 import com.kalendrys.app.ui.routines.routineTone
 import com.kalendrys.app.ui.shopping.ShoppingProgressTag
 import com.kalendrys.app.ui.theme.Spacing
 import com.kalendrys.app.ui.today.TodayViewModel.DayTask
 import com.kalendrys.app.ui.today.TodayViewModel.UiState
+import java.time.LocalDate
 
 /** Seções recolhíveis da Hoje; aberta/fechada é estado de tela (sobrevive a girar). */
 internal class SectionsState(
@@ -133,6 +152,7 @@ private fun LazyListScope.taskSection(
     items(items = tasks, key = { "${key}_${it.task.id}" }, contentType = { "section_task" }) { dayTask ->
         DayTaskRow(
             dayTask = dayTask,
+            today = state.today,
             listProgress = state.progressFor(dayTask.task.shoppingListId),
             canComplete = state.canComplete,
             onOpen = { onOpenTask(dayTask.task.id) },
@@ -201,11 +221,13 @@ internal fun TaskRow(
     // Leitura (v1.10.0, 16.10.8 item 6): tipo, hora, título; o estado vem do stateDescription e o
     // progresso da lista, se houver, do próprio selo. O título visível fica fora para não ler duas vezes.
     // Dentro de um bloco (item 7): "..., dentro de <rotina>".
+    // P52 (v1.11.0): "se repete" logo depois do título; "dentro de <rotina>" por último.
     val container = item.container
+    val title = readTitle(task)
     val description = if (container == null) {
-        stringResource(R.string.today_task_row_description, time, task.title)
+        stringResource(R.string.today_task_row_description, time, title)
     } else {
-        stringResource(R.string.today_task_row_description_inside, time, task.title, container.title)
+        stringResource(R.string.today_task_row_description_inside, time, title, container.title)
     }
     // A faixa do bloco que contém a tarefa passa por trás do losango, sem recuo a mais na linha. Sobre a
     // faixa, o losango usa o onFill da rotina (a cor de contraste da paleta, a mesma do ícone da
@@ -260,15 +282,7 @@ internal fun TaskRow(
                 .dashedBorder(accent.copy(alpha = 0.7f))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                textDecoration = if (item.done) TextDecoration.LineThrough else null,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
+            TaskTitle(task = task, done = item.done, modifier = Modifier.clearAndSetSemantics {})
             if (listProgress != null) {
                 ShoppingProgressTag(progress = listProgress)
             }
@@ -281,6 +295,7 @@ internal fun TaskRow(
 @Composable
 internal fun DayTaskRow(
     dayTask: DayTask,
+    today: LocalDate,
     listProgress: ShoppingProgress?,
     canComplete: Boolean,
     onOpen: () -> Unit,
@@ -289,8 +304,17 @@ internal fun DayTaskRow(
     val accent = MaterialTheme.colorScheme.secondary
     val task = dayTask.task
     val toggleLabel = taskToggleLabel(dayTask.done, task.title)
-    // Sem horário: tipo e título (o estado vem do stateDescription).
-    val description = stringResource(R.string.today_task_row_description_untimed, task.title)
+    // Sem horário: tipo e título (o estado vem do stateDescription). Atrasada (P52): de quando é, com a
+    // hora só se a tarefa tem lembrete. "se repete" logo depois do título.
+    val title = readTitle(task)
+    val overdueDay = dayTask.overdueDate?.let { dateLabel(it, today) }
+    val overdueTime = dayTask.overdueTime?.let { minuteOfDayLabel(it.hour * 60 + it.minute) }
+    val description = when {
+        overdueDay != null && overdueTime != null ->
+            stringResource(R.string.today_task_row_description_overdue_timed, overdueDay.lowercase(AppLocale.LOCALE), overdueTime, title)
+        overdueDay != null -> stringResource(R.string.today_task_row_description_overdue, overdueDay.lowercase(AppLocale.LOCALE), title)
+        else -> stringResource(R.string.today_task_row_description_untimed, title)
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -305,24 +329,70 @@ internal fun DayTaskRow(
             .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
     ) {
         Diamond(filled = dayTask.done, color = accent)
-        Text(
-            text = task.title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (dayTask.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            textDecoration = if (dayTask.done) TextDecoration.LineThrough else null,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 12.dp)
                 .clearAndSetSemantics {},
-        )
+        ) {
+            TaskTitle(task = task, done = dayTask.done)
+            if (overdueDay != null) {
+                // P52: a mesma linha de detalhes da aba Tarefas (data relativa e hora, cor de erro); quebra
+                // em 320dp com fonte 2.0. Lida pela descrição da linha.
+                val error = MaterialTheme.colorScheme.error
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MetaItem(Icons.Outlined.Event, overdueDay, error)
+                    if (overdueTime != null) MetaItem(Icons.Outlined.Notifications, overdueTime, error)
+                }
+            }
+        }
         if (listProgress != null) {
             ShoppingProgressTag(progress = listProgress, modifier = Modifier.padding(start = 8.dp))
         }
         TaskCheck(done = dayTask.done, accent = accent, canComplete = canComplete, onToggle = onToggle)
     }
 }
+
+/**
+ * Título da tarefa na Hoje. Repetida (P52, v1.11.0): o ícone de repetição vai DENTRO do texto, antes do
+ * título, na primeira linha: não reserva coluna, então não tira largura do título em 320dp com fonte 2.0,
+ * e a quebra segue o texto. Decorativo (quem lê é a descrição da linha, com "se repete").
+ */
+@Composable
+private fun TaskTitle(task: Task, done: Boolean, modifier: Modifier = Modifier) {
+    val repeats = task.repeat != ReminderRepeat.NONE
+    val color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val text = buildAnnotatedString {
+        if (repeats) {
+            appendInlineContent(REPEAT_ICON_ID)
+            append(" ")
+        }
+        append(task.title)
+    }
+    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text = text,
+        inlineContent = if (!repeats) emptyMap() else mapOf(
+            REPEAT_ICON_ID to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                Icon(Icons.Outlined.Repeat, contentDescription = null, tint = iconColor, modifier = Modifier.fillMaxSize())
+            },
+        ),
+        style = MaterialTheme.typography.bodyLarge,
+        color = color,
+        textDecoration = if (done) TextDecoration.LineThrough else null,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+private const val REPEAT_ICON_ID = "repeat"
+
+/** O título como a linha o lê: com ", se repete" na repetida (P52). */
+@Composable
+private fun readTitle(task: Task): String =
+    if (task.repeat != ReminderRepeat.NONE) stringResource(R.string.today_task_title_repeating, task.title) else task.title
 
 @Composable
 private fun taskToggleLabel(done: Boolean, title: String): String =
