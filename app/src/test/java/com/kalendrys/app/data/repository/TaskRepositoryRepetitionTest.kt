@@ -266,6 +266,68 @@ class TaskRepositoryRepetitionTest {
         assertEquals(1, records(task).size)
     }
 
+    // ---- A3 do Esquadro na E2 (OB1 do Lince): o toque não se perde em silêncio ----
+
+    private suspend fun weeklyAt(time: LocalTime, start: LocalDate = monday): Task =
+        repository.addTask("Semanal", timing = TaskTiming(date = start, time = time, repeat = ReminderRepeat.WEEKLY))
+
+    @Test
+    fun `A3 - fuso trocado Sao Paulo para Lisboa - a notificacao do dia local seguinte conclui a em aberto`() = runTest {
+        // Segunda 22h30 em São Paulo = terça 01h30 em Lisboa: a notificação, tocada em Lisboa, é "de terça".
+        val task = weeklyAt(LocalTime.of(22, 30))
+        val lisbon = ZoneId.of("Europe/Lisbon")
+        val tuesday = monday.plusDays(1)
+        clock.zoneId = lisbon
+        clock.advanceTo(tuesday.atTime(1, 35).atZone(lisbon).toInstant().toEpochMilli())
+
+        assertTrue(repository.completeFromReminder(task.id, tuesday))
+        // Toque duplo: a de segunda já está feita, nada mais grava.
+        assertFalse(repository.completeFromReminder(task.id, tuesday))
+        assertEquals(1, records(task).size)
+        assertNull("a de segunda ficou feita", repository.taskForReminder(task.id, occurrenceDay = monday))
+    }
+
+    @Test
+    fun `A3 - data editada com a notificacao na tela - concluir conclui a em aberto`() = runTest {
+        // Notificação da segunda na tela; a data muda para o domingo anterior: segunda deixa de ser dia dela.
+        val task = weeklyAt(LocalTime.of(9, 0))
+        clock.setLocal(monday.atTime(9, 5))
+        val previousSunday = monday.minusDays(1)
+        repository.edit(
+            task.id,
+            com.kalendrys.app.domain.TaskChange.Timing(TaskTiming(date = previousSunday, time = LocalTime.of(9, 0), repeat = ReminderRepeat.WEEKLY)),
+        )
+
+        assertTrue(repository.completeFromReminder(task.id, monday))
+        assertFalse(repository.completeFromReminder(task.id, monday))
+        assertEquals(1, records(task).size)
+        // A em aberto era a de domingo: feita pelo registro de hoje.
+        assertNull(repository.taskForReminder(task.id, occurrenceDay = previousSunday))
+    }
+
+    @Test
+    fun `A3 - notificacao antiga sem dia tocada fora do dia da tarefa conclui a atrasada`() = runTest {
+        val task = weeklyAt(LocalTime.of(9, 0))
+        clock.setLocal(monday.plusDays(1).atTime(10, 0))
+
+        assertTrue(repository.completeFromReminder(task.id, occurrenceDay = null))
+        assertFalse(repository.completeFromReminder(task.id, occurrenceDay = null))
+        assertEquals(1, records(task).size)
+        assertNull(repository.taskForReminder(task.id, occurrenceDay = monday))
+    }
+
+    @Test
+    fun `A3 N1 - diaria com a tela de ontem tocada depois da meia-noite grava a de hoje`() = runTest {
+        val daily = repository.addTask("Diária", timing = TaskTiming(date = monday, time = LocalTime.of(9, 0), repeat = ReminderRepeat.DAILY))
+        val tuesday = monday.plusDays(1)
+        clock.setLocal(tuesday.atTime(0, 5))
+
+        assertNotNull(repository.logCompletion(daily.id, occurrence = monday))
+        assertNull("toque duplo", repository.logCompletion(daily.id, occurrence = monday))
+        assertEquals(listOf(millis(tuesday.atTime(0, 5))), records(daily).map { it.completedAt })
+        assertNull("a de hoje ficou feita", repository.taskForReminder(daily.id, occurrenceDay = tuesday))
+    }
+
     @Test
     fun `T1 no repositorio - dois registros no mesmo dia consomem a proxima`() = runTest {
         val task = weekly()
