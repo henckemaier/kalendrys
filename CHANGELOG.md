@@ -3,6 +3,76 @@
 Mudanças visíveis do Kalendrys por versão. Regra de versão em `docs/VERSIONING.md`; fluxo de
 publicação em `docs/RELEASING.md`.
 
+## v1.11.0 — Tarefas repetidas (versionCode 11100)
+
+Decisão de arquitetura: `docs/architecture/ADR-0002-design-system-e-roteiro-de-ui.md` (seção 17,
+com a regra das 16.4 e 16.5) e `docs/architecture/ADR-0003-entrega-de-lembretes-por-catch-up.md`
+(seção 9). Sem migração (banco 12, backup versão 7), sem dependência nova e sem permissão nova.
+
+### Novidades
+
+- **Cada repetição conta por si.** Numa tarefa que se repete, cada dia em que ela acontece tem a
+  própria conclusão, e a repetição que passou do dia sem ser feita vai para **Atrasadas**, com a
+  data dela.
+- **Concluir adiantado uma tarefa repetida**, pelo detalhe: concluir de novo uma repetição já
+  feita adianta a **próxima**, e só ela. O lembrete dessa repetição não toca; desfazer a
+  conclusão devolve a repetição e o lembrete (se o horário ainda não passou). O aviso de desfazer
+  diz "Tarefa de `<data>` concluída" quando a conclusão foi de uma repetição futura.
+- **Detalhe da tarefa repetida diz de qual repetição fala**: "Pendente hoje", "Atrasada:
+  `<data>`", "Próxima: `<data>`", "Concluída adiantada: `<data>`" ou "Concluída hoje às
+  `<hora>`".
+- **Hoje** (P52): ícone de repetição antes do título da tarefa que se repete, na trilha (inclusive
+  dentro do bloco de rotina) e nas seções; as atrasadas mostram a data e, com lembrete, a hora.
+  O leitor de tela diz "se repete" e, nas atrasadas, de quando é a tarefa.
+
+### Mudanças de comportamento
+
+- **Uma conclusão por repetição.** Toque duplo, ou notificação e widget concluindo a mesma
+  tarefa, gravam uma conclusão só; antes a segunda podia consumir a próxima repetição.
+- **Concluir pela notificação** conclui a repetição em aberto mesmo quando o dia que a
+  notificação carrega não é dia da tarefa (fuso trocado, data editada com a notificação na tela,
+  notificação antiga); se ela já estava feita, nada é gravado.
+- Concluir pela lista ou pela Hoje nunca adianta; tarefa repetida concluída hoje não oferece
+  adiantar a próxima.
+- O lembrete não toca para uma repetição já feita, nem entra no aviso de lembretes perdidos.
+- "Concluídas hoje" (Hoje, aba Tarefas, widget e resumo) inclui a repetida cuja repetição de hoje
+  foi concluída adiantada.
+
+### Correções
+
+- **Adicionar lista** no detalhe da tarefa usa o título recém-digitado, mesmo antes de ele ser
+  gravado.
+
+### Limitações conhecidas
+
+- Tarefa repetida nova concluída antes do primeiro dia dela não fica concluída; o app não oferece
+  esse toque (P65).
+- Mudar a repetição de diária para semanal com conclusões recentes mostra a próxima repetição
+  como feita adiantada, e o lembrete dela não toca, uma vez; depois se corrige sozinho (P66).
+- Depois que passa o dia de uma repetição concluída adiantada, a seguinte só pode ser adiantada
+  quando chegar o dia dela.
+- Na Hoje de um dia passado, uma repetida já feita por outro dia pode aparecer pendente; o toque
+  não grava nada.
+- Um lembrete perto da meia-noite, depois de troca de fuso, pode tocar numa tarefa já concluída.
+- Em 320dp com fonte 2.0, a primeira palavra do título ao lado do ícone de repetição pode
+  quebrar no meio.
+- No detalhe, o aviso de desfazer cobre por instantes o botão "Desfazer conclusão".
+
+### Interno
+
+- **Regra das repetidas** numa função só no domínio (`domain/TaskRepetition`), que Hoje, aba
+  Tarefas, widgets, resumo, agendador, catch-up e diagnóstico consultam; o repositório grava a
+  conclusão sob a trava só se a repetição ainda não está satisfeita, e o Desfazer apaga
+  exatamente o registro daquela conclusão. No banco, só uma leitura nova das conclusões.
+- **Baseline Profile** regerado no início da versão, com as telas de rotinas (`ui/routines` e
+  `ui/routineeditor`, fora do perfil desde a v1.8.0): 4.907 linhas de `com.kalendrys.app`. A
+  geração do fechamento foi interrompida por falta de memória na máquina de build; ficam de fora
+  a linha da tarefa na Hoje e o estado do detalhe desta versão (para a v1.12.0).
+- **APK de release** com R8: 3.379.531 B (+19.352 B sobre os 3.360.179 B da v1.10.0).
+- **Abertura a frio**: **não medida**.
+- **Acessibilidade**: leitor de tela com fala real não verificado, coberto por testes de
+  semântica.
+
 ## v1.10.0 — Rotinas e tarefas (versionCode 11000)
 
 > **⚠️ Antes de atualizar, exporte o backup na v1.9.1** (Configurações → Dados → Exportar backup). Esta versão

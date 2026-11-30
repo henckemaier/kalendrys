@@ -457,7 +457,9 @@ dados do emulador restaurados e conferidos no fim.
 
 Abertura a frio: continua não medida (ADR-0002, 15.12); esta versão não muda isso.
 
-## 9. Emenda de 2026-11-25 — ocorrência de tarefa repetida já concluída adiantada (v1.10.0)
+## 9. Emenda de 2026-11-25 — ocorrência de tarefa repetida já concluída adiantada (v1.11.0)
+
+> **Versão alvo:** a regra saiu da v1.10.0 e é da **v1.11.0** (ADR-0002, 16.10.2 e seção 17). O desenho não muda; onde o aceite abaixo diz "por cima da v1.9.1", leia-se v1.10.0.
 
 Decisão do usuário (ADR-0002, 16.1, P3): concluir adiantado uma tarefa que se repete vale pela
 próxima ocorrência, e o lembrete daquele dia não toca. Qual ocorrência um registro de conclusão
@@ -465,6 +467,9 @@ satisfaz é regra do domínio (ADR-0002, 16.4); esta seção diz o que ela muda 
 
 - **Uma pergunta só, feita ao domínio:** "esta ocorrência já está satisfeita?". Agendador e
   catch-up não recalculam a janela de registros por conta própria.
+- **A mesma pergunta vale para gravar** (ADR-0002, 17.5, C1): concluir uma tarefa repetida só
+  grava o registro se a ocorrência que se quis concluir ainda não está satisfeita. Um registro
+  duplicado consumiria a próxima ocorrência e calaria o lembrete dela.
 - **Agendador:** o próximo toque de uma tarefa repetida pula a ocorrência satisfeita e vai para a
   seguinte. Só uma ocorrência pode estar consumida, então o pulo é de no máximo uma.
 - **Catch-up:** uma ocorrência satisfeita dentro da janela é descartada como já tratada. Não

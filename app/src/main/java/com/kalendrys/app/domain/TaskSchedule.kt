@@ -143,6 +143,19 @@ object TaskSchedule {
         )?.toLocalDate()
     }
 
+    /** Último dia com a tarefa estritamente antes de [before]; `null` se não há (v1.11.0, 16.4). */
+    fun previousOccurrence(task: Task, before: LocalDate): LocalDate? {
+        val start = dueDate(task) ?: return null
+        return ReminderRecurrence.previousOccurrence(
+            start,
+            task.repeat,
+            before,
+            task.intervalEvery,
+            task.intervalUnit,
+            task.byWeekdays,
+        )
+    }
+
     /**
      * Uma tarefa sem repetição está encerrada se foi concluída no dia dela ou depois (sem data:
      * qualquer conclusão). Assim, mudar a data para frente — ou deixar de repetir — a reabre,

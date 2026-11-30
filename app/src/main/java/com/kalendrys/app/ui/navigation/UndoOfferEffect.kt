@@ -3,12 +3,17 @@ package com.kalendrys.app.ui.navigation
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kalendrys.app.R
 import com.kalendrys.app.UndoOffers
 import com.kalendrys.app.UndoTarget
+import com.kalendrys.app.data.repository.today
+import com.kalendrys.app.domain.AppLocale
+import com.kalendrys.app.ui.components.LocalAppClock
+import com.kalendrys.app.ui.components.dateLabel
 import com.kalendrys.app.ui.components.showUndo
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,6 +51,10 @@ internal fun UndoOfferEffect(offers: UndoOffers, hostState: SnackbarHostState) {
     val taskMessage = stringResource(R.string.task_deleted)
     val routineMessage = stringResource(R.string.routine_deleted)
     val completedMessage = stringResource(R.string.task_completed)
+    // "Tarefa de <data> concluída" (v1.11.0, ADR-0002 17.8): a data pelo dateLabel comum, com o hoje do
+    // relógio do app (rótulo da própria tela, regra do LocalAppClock).
+    val resources = LocalResources.current
+    val clock = LocalAppClock.current
     val routineCompletedMessage = stringResource(R.string.routine_completed)
     val routineSkippedMessage = stringResource(R.string.today_routine_skipped)
     val workoutFinishedMessage = stringResource(R.string.workout_finished)
@@ -69,7 +78,12 @@ internal fun UndoOfferEffect(offers: UndoOffers, hostState: SnackbarHostState) {
                     val message = when (offer.target) {
                         is UndoTarget.DeletedTask -> taskMessage
                         is UndoTarget.DeletedRoutine -> routineMessage
-                        is UndoTarget.CompletedTask -> completedMessage
+                        is UndoTarget.CompletedTask -> offer.target.futureOccurrence?.let { day ->
+                            resources.getString(
+                                R.string.task_completed_on,
+                                resources.dateLabel(day, clock.today()).lowercase(AppLocale.LOCALE),
+                            )
+                        } ?: completedMessage
                         is UndoTarget.CompletedRoutine -> routineCompletedMessage
                         is UndoTarget.SkippedRoutine -> routineSkippedMessage
                         is UndoTarget.FinishedWorkout -> workoutFinishedMessage

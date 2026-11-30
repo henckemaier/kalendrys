@@ -108,7 +108,7 @@ class TaskRepositoryTest {
     @Test
     fun `desfazer conclusao reagenda o alarme`() = runTest {
         val task = repository.addTask("Tarefa", timing = futureTiming())
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         scheduler.reset()
 
         repository.undoCompletion(logId)
@@ -125,7 +125,7 @@ class TaskRepositoryTest {
         val task = failing.addTask("Treino", timing = todayTiming(ReminderRepeat.DAILY))
         failing.edit(task.id, TaskChange.Timing(todayTiming(ReminderRepeat.DAILY).copy(time = LocalTime.of(10, 0))))
         failing.edit(task.id, TaskChange.Title("Treino forte"))
-        val logId = failing.logCompletion(task.id)
+        val logId = failing.logCompletion(task.id)!!
         failing.undoCompletion(logId)
         failing.deleteTask(task.copy(title = "Treino forte"))
         failing.restoreTask(TaskWithList(task.copy(title = "Treino forte"), null, emptyList()))
@@ -213,7 +213,7 @@ class TaskRepositoryTest {
         val task = repository.addTask("Feira", timing = todayTiming(ReminderRepeat.DAILY))
         db.linkList(task.id, listId)
 
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         assertEquals(listOf(false, false), picked(listId))
 
         repository.undoCompletion(logId)
@@ -295,7 +295,7 @@ class TaskRepositoryTest {
         // Vínculo órfão (lista inexistente): só pelo DAO, o edit confere a lista e recusaria.
         db.taskDao().updateShoppingList(task.id, 999)
 
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         repository.undoCompletion(logId)
         assertTrue(db.completionLogDao().all().isEmpty())
     }
@@ -361,7 +361,7 @@ class TaskRepositoryTest {
     @Test
     fun `desfazer conclusao ou exclusao reagenda sem reexibir`() = runTest {
         val task = repository.addTask("Desfazer", timing = TaskTiming(date = LocalDate.now().plusDays(1), time = LocalTime.of(9, 0)))
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         scheduler.reset()
 
         repository.undoCompletion(logId)
@@ -414,7 +414,7 @@ class TaskRepositoryTest {
     fun `desfazer conclusao adiantada devolve data e lembrete e reagenda`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
         val original = db.taskDao().byId(task.id)!!
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         assertEquals(LocalDate.now().toEpochDay(), db.taskDao().byId(task.id)!!.dueDate)
         scheduler.reset()
 
@@ -429,7 +429,7 @@ class TaskRepositoryTest {
     @Test
     fun `usuario editou a data entre concluir e desfazer e a edicao vence`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         val edited = LocalDate.now().plusDays(5).toEpochDay()
         repository.edit(task.id, TaskChange.Timing(TaskTiming(date = LocalDate.ofEpochDay(edited))))
 
@@ -445,7 +445,7 @@ class TaskRepositoryTest {
         // Condição "sem lembrete" do desfazer adiantado: a data continua a da conclusão, mas o usuário
         // pôs um lembrete novo. A edição dele vence e a data/lembrete originais não voltam.
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         val completed = db.taskDao().byId(task.id)!!
         val newReminder = LocalDate.now().atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         repository.edit(task.id, TaskChange.Timing(TaskTiming(date = LocalDate.ofEpochDay(completed.dueDate!!), time = LocalTime.of(23, 59))))
@@ -463,7 +463,7 @@ class TaskRepositoryTest {
         val task = repository.addTask("Mercado amanhã", timing = tomorrowAtNine()).also { db.linkList(it.id, listId) }
         val original = db.taskDao().byId(task.id)!!
 
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         assertEquals(listOf(true, true), picked(listId))
 
         repository.undoCompletion(logId)
@@ -478,7 +478,7 @@ class TaskRepositoryTest {
     fun `processo novo ainda desfaz a conclusao adiantada com data e lembrete de volta`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
         val original = db.taskDao().byId(task.id)!!
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         val log = db.completionLogDao().byId(logId)!!
         assertEquals(original.dueDate, log.previousDueDate)
         assertEquals(original.reminderAt, log.previousReminderAt)
@@ -498,10 +498,11 @@ class TaskRepositoryTest {
 
     @Test
     fun `tarefa repetida e tarefa de hoje nao guardam data anterior no registro`() = runTest {
-        val daily = repository.addTask("Diária", timing = TaskTiming(date = LocalDate.now().plusDays(1), time = LocalTime.of(9, 0), repeat = ReminderRepeat.DAILY))
+        // v1.11.0 (L1): a repetida começa hoje; antes da primeira ocorrência não se conclui.
+        val daily = repository.addTask("Diária", timing = TaskTiming(date = LocalDate.now(), time = LocalTime.of(9, 0), repeat = ReminderRepeat.DAILY))
         val today = repository.addTask("Hoje", timing = todayTiming())
         val logs = listOf(repository.logCompletion(daily.id), repository.logCompletion(today.id))
-            .map { db.completionLogDao().byId(it)!! }
+            .map { db.completionLogDao().byId(it!!)!! }
         assertTrue(logs.all { it.previousDueDate == null && it.previousReminderAt == null && it.rewrittenDueDate == null })
     }
 
@@ -509,7 +510,7 @@ class TaskRepositoryTest {
     @Test
     fun `falha depois de apagar o registro nao deixa a tarefa com a data reescrita`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         val rewritten = db.taskDao().byId(task.id)!!
         // Falha simulada na gravação da tarefa, que vem DEPOIS de apagar o registro na transação.
         db.openHelper.writableDatabase.execSQL(
@@ -543,7 +544,7 @@ class TaskRepositoryTest {
         scheduler.reset()
 
         // Concluída no próprio dia, antes das 10h: o alarme desse dia sai, vale o do dia seguinte.
-        val logId = repository.logCompletion(task.id, completedAt = at(day, 7))
+        val logId = repository.logCompletion(task.id, completedAt = at(day, 7))!!
         assertEquals(listOf(at(day.plusDays(1), 10)), scheduler.scheduled.map { it.triggerAt })
         scheduler.reset()
 
@@ -574,7 +575,8 @@ class TaskRepositoryTest {
         val day = LocalDate.now().plusDays(2)
         val task = repository.addTask("Remédio", timing = TaskTiming(date = day, time = LocalTime.of(10, 0), repeat = ReminderRepeat.DAILY))
         assertEquals(listOf(task.id), scheduler.scheduled.map { it.task.id })
-        (0L..40L).forEach { n ->
+        // Do dia seguinte em diante (v1.11.0, C1: o dia [day] precisa estar em aberto para a conclusão gravar).
+        (1L..40L).forEach { n ->
             db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = at(day.plusDays(n), 7)))
         }
         scheduler.reset()
@@ -603,7 +605,7 @@ class TaskRepositoryTest {
         scheduler.reset()
 
         // Depois das 10h de hoje: a notificação na tela é a de HOJE, e concluir ontem não a tira (NB-E4-A).
-        val logId = repository.logCompletion(daily.id, completedAt = yesterdayAt(11), now = now)
+        val logId = repository.logCompletion(daily.id, completedAt = yesterdayAt(11), now = now)!!
 
         assertTrue("alarme não mexido", scheduler.scheduled.isEmpty() && scheduler.cancelled.isEmpty())
         assertTrue("notificação da tela não tirada", scheduler.dismissed.isEmpty())
@@ -680,7 +682,7 @@ class TaskRepositoryTest {
         val task = repository.addTask("Pagar conta", timing = TaskTiming(date = yesterday, time = LocalTime.of(9, 0)))
         scheduler.reset()
 
-        val logId = repository.logCompletion(task.id, completedAt = yesterdayAt(11))
+        val logId = repository.logCompletion(task.id, completedAt = yesterdayAt(11))!!
         // A notificação do lembrete atrasado (na tela) sai: a única encerra e não tem ocorrência de hoje.
         assertEquals(listOf(task.id), scheduler.dismissed)
 
@@ -796,8 +798,8 @@ class TaskRepositoryTest {
     @Test
     fun `toque duplo em tarefa unica gera um registro so`() = runTest {
         val task = repository.addTask("Ligar", timing = todayTiming())
-        val first = repository.logCompletion(task.id)
-        val second = repository.logCompletion(task.id)
+        val first = repository.logCompletion(task.id)!!
+        val second = repository.logCompletion(task.id)!!
 
         assertEquals(first, second)
         assertEquals(1, db.completionLogDao().all().size)
@@ -811,16 +813,17 @@ class TaskRepositoryTest {
         assertEquals(ids[0], ids[1])
         assertEquals(1, db.completionLogDao().all().size)
         // A conclusão adiantada continua desfazível com data e lembrete de volta.
-        repository.undoCompletion(ids[0])
+        repository.undoCompletion(ids[0]!!)
         assertEquals(LocalDate.now().plusDays(1).toEpochDay(), db.taskDao().byId(task.id)!!.dueDate)
     }
 
     @Test
-    fun `tarefa repetida concluida duas vezes continua gerando dois registros`() = runTest {
+    fun `tarefa repetida concluida duas vezes na mesma ocorrencia grava um registro so`() = runTest {
+        // v1.11.0, C1 do Esquadro: idempotente por ocorrência (antes gravava dois).
         val daily = repository.addTask("Diária", timing = TaskTiming(date = LocalDate.now(), time = LocalTime.of(9, 0), repeat = ReminderRepeat.DAILY))
-        repository.logCompletion(daily.id)
-        repository.logCompletion(daily.id)
-        assertEquals(2, db.completionLogDao().all().size)
+        assertNotNull(repository.logCompletion(daily.id))
+        assertNull(repository.logCompletion(daily.id))
+        assertEquals(1, db.completionLogDao().all().size)
     }
 
     @Test
@@ -839,9 +842,9 @@ class TaskRepositoryTest {
     fun `toque duplo na conclusao adiantada e Desfazer pelo id do segundo toque devolve data e lembrete`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
         val original = db.taskDao().byId(task.id)!!
-        val first = repository.logCompletion(task.id)
+        val first = repository.logCompletion(task.id)!!
         // O segundo toque (ou o widget/notificação) devolve o MESMO registro: a snackbar dele desfaz a conclusão.
-        val second = repository.logCompletion(task.id)
+        val second = repository.logCompletion(task.id)!!
         assertEquals(first, second)
 
         repository.undoCompletion(second)
@@ -862,7 +865,7 @@ class TaskRepositoryTest {
         repeat(15) { round ->
             val task = repository.addTask("Corrida $round", timing = tomorrowAtNine())
             val original = db.taskDao().byId(task.id)!!
-            val logId = repository.logCompletion(task.id)
+            val logId = repository.logCompletion(task.id)!!
 
             listOf(
                 async(Dispatchers.Default) { repository.undoCompletion(logId) },
@@ -892,7 +895,7 @@ class TaskRepositoryTest {
     @Test
     fun `desfazer a conclusao de uma tarefa ja excluida so apaga o registro e nao agenda nada`() = runTest {
         val task = repository.addTask("Amanhã", timing = tomorrowAtNine())
-        val logId = repository.logCompletion(task.id)
+        val logId = repository.logCompletion(task.id)!!
         repository.deleteTask(db.taskDao().byId(task.id)!!)
         scheduler.reset()
 
@@ -929,7 +932,7 @@ class TaskRepositoryTest {
         val repo = TaskRepository(db.taskDao(), db.completionLogDao(), racing, db.shoppingItemDao(), clock = SystemAppClock)
         val day = LocalDate.now().plusDays(2)
         val task = repo.addTask("Remédio", timing = TaskTiming(date = day, time = LocalTime.of(10, 0), repeat = ReminderRepeat.DAILY))
-        val logId = repo.logCompletion(task.id, completedAt = at(day, 7))
+        val logId = repo.logCompletion(task.id, completedAt = at(day, 7))!!
         assertEquals(at(day.plusDays(1), 10), marked[task.id])
 
         // O desfazer entra em paralelo no meio do reagendamento (com a trava, espera ele terminar; um
@@ -971,7 +974,7 @@ class TaskRepositoryTest {
                 listOf(async(Dispatchers.Default) { first() }, async(Dispatchers.Default) { second() }).awaitAll()
             }
             var logId = 0L
-            race { logId = repo.logCompletion(task.id, completedAt = at(day, 7)) }
+            race { logId = repo.logCompletion(task.id, completedAt = at(day, 7))!! }
             assertEquals("rodada $round: concluída, vale o dia seguinte", at(day.plusDays(1), 10), racing.marked[task.id])
             race { repo.undoCompletion(logId) }
             assertEquals("rodada $round: desfeita, volta o dia", at(day, 10), racing.marked[task.id])

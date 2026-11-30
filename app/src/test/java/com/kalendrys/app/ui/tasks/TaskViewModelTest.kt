@@ -133,7 +133,7 @@ class TaskViewModelTest {
         val task = taskRepository.addTask("Pagar conta")
         val vm = viewModel()
 
-        vm.complete(task)
+        vm.complete(TaskViewModel.Item(task, date = null, reminderTime = null))
 
         val offer = awaitOffer()!!
         val logId = (offer.target as UndoTarget.CompletedTask).logId
@@ -166,7 +166,7 @@ class TaskViewModelTest {
         val task = taskRepository.addTask("Pagar conta")
         val vm = viewModel()
 
-        vm.complete(task)
+        vm.complete(TaskViewModel.Item(task, date = null, reminderTime = null))
         vm.viewModelScope.cancel()
 
         val logId = (awaitOffer()!!.target as UndoTarget.CompletedTask).logId
@@ -193,7 +193,7 @@ class TaskViewModelTest {
 
         vm.delete(deleted)
         val deleteOffer = awaitOffer()!!
-        vm.complete(done)
+        vm.complete(TaskViewModel.Item(done, date = null, reminderTime = null))
         val completeOffer = withContext(Dispatchers.Default) {
             withTimeoutOrNull(5_000) { undoOffers.pending.first { it != null && it != deleteOffer } }
         }!!
@@ -210,19 +210,35 @@ class TaskViewModelTest {
     // --- C-1 (v1.8.0): repetida nunca fica atrasada na lista ---
 
     @Test
-    fun `repetida com data no passado nunca vai para Atrasadas - a fora do dia vai para Proximas com a proxima data`() = runTest {
+    fun `repetida com a anterior em aberto vai para Atrasadas com a data dela - a diaria fica em Hoje`() = runTest {
+        // v1.11.0 (ADR-0002 16.4): antes a repetida nunca ficava atrasada.
         val today = LocalDate.now()
         // 10 dias atrás: a semanal não cai hoje (10 não é múltiplo de 7); a diária cai todo dia.
-        taskRepository.addTask("Semanal", timing = TaskTiming(date = today.minusDays(10), repeat = ReminderRepeat.WEEKLY))
+        val weekly = taskRepository.addTask("Semanal", timing = TaskTiming(date = today.minusDays(10), repeat = ReminderRepeat.WEEKLY))
         taskRepository.addTask("Diária", timing = TaskTiming(date = today.minusDays(10), repeat = ReminderRepeat.DAILY))
 
         viewModel().uiState.test {
-            val state = awaitState { it.isLoaded && it.upcoming.size + it.dueToday.size == 2 }
+            val state = awaitState { it.isLoaded && it.overdue.size + it.dueToday.size == 2 }
 
-            assertTrue("nenhuma repetida em Atrasadas", state.overdue.isEmpty())
-            val weekly = state.upcoming.single { it.task.title == "Semanal" }
-            assertTrue("data de Próximas depois de hoje: ${weekly.date}", weekly.date!!.isAfter(today))
+            val overdue = state.overdue.single()
+            assertEquals(weekly.id, overdue.task.id)
+            assertEquals("a ocorrência em aberto", today.minusDays(3), overdue.date)
+            assertEquals("concluir conclui a atrasada", today.minusDays(3), overdue.occurrence)
             assertEquals(listOf("Diária"), state.dueToday.map { it.task.title })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `repetida feita na janela fica em Proximas com a proxima data`() = runTest {
+        val today = LocalDate.now()
+        val weekly = taskRepository.addTask("Semanal", timing = TaskTiming(date = today.minusDays(10), repeat = ReminderRepeat.WEEKLY))
+        taskRepository.logCompletion(weekly.id, occurrence = today.minusDays(3))
+
+        viewModel().uiState.test {
+            val state = awaitState { it.isLoaded && it.upcoming.isNotEmpty() }
+            assertTrue(state.overdue.isEmpty())
+            assertEquals(today.plusDays(4), state.upcoming.single { it.task.id == weekly.id }.date)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -232,14 +248,19 @@ class TaskViewModelTest {
     @Test
     fun `repetida concluida adiantada aparece em Concluidas hoje e em Proximas com a proxima data`() = runTest {
         val today = LocalDate.now()
-        val weekly = taskRepository.addTask("Semanal", timing = TaskTiming(date = today.plusDays(2), repeat = ReminderRepeat.WEEKLY))
-        taskRepository.logCompletion(weekly.id)
+        // v1.11.0 (P3): a atual (há 3 dias) feita no dia dela; hoje conclui a próxima adiantada (em 4 dias).
+        val start = today.minusDays(3)
+        val weekly = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        taskRepository.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
+        assertTrue(taskRepository.logCompletion(weekly.id, occurrence = start.plusDays(7)) != null)
 
         viewModel().uiState.test {
             val state = awaitState { it.isLoaded && it.doneToday.isNotEmpty() }
             assertEquals(listOf("Semanal"), state.doneToday.map { it.task.title })
             val upcoming = state.upcoming.single { it.task.id == weekly.id }
-            assertTrue("próxima data depois de hoje: ${upcoming.date}", upcoming.date!!.isAfter(today))
+            // A de daqui a 4 dias está consumida: a próxima em aberto é a de daqui a 11.
+            assertEquals(today.plusDays(11), upcoming.date)
             cancelAndIgnoreRemainingEvents()
         }
     }

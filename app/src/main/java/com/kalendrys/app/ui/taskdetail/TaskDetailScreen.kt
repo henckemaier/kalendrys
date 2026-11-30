@@ -60,6 +60,7 @@ import com.kalendrys.app.data.repository.today
 import com.kalendrys.app.domain.TaskTiming
 import com.kalendrys.app.ui.components.AppScaffold
 import com.kalendrys.app.ui.components.AppTopBar
+import com.kalendrys.app.ui.components.dateLabel
 import com.kalendrys.app.ui.components.EmptyState
 import com.kalendrys.app.ui.components.LocalAppClock
 import com.kalendrys.app.ui.components.TopBarAction
@@ -287,7 +288,11 @@ private fun TaskDetailContent(
         item(key = "status") {
             StatusCard(
                 doneAt = state.doneAt,
+                repeatStatus = state.repeatStatus,
+                statusDate = state.statusDate,
+                today = state.today,
                 repeats = state.repeats,
+                canComplete = state.canComplete,
                 zone = zone,
                 onComplete = onComplete,
                 onUndoCompletion = onUndoCompletion,
@@ -354,7 +359,11 @@ private fun TaskDetailContent(
 @Composable
 private fun StatusCard(
     doneAt: Long?,
+    repeatStatus: RepeatStatus?,
+    statusDate: LocalDate?,
+    today: LocalDate?,
     repeats: Boolean,
+    canComplete: Boolean,
     zone: ZoneId,
     onComplete: () -> Unit,
     onUndoCompletion: () -> Unit,
@@ -379,11 +388,9 @@ private fun StatusCard(
             Spacer(Modifier.width(16.dp))
             Text(
                 text = when {
+                    // Repetida (ADR-0002 17.8): o estado e a data vêm do ViewModel (domínio); aqui só o texto.
+                    repeats && repeatStatus != null -> repeatStatusText(repeatStatus, statusDate, today, doneAt, zone)
                     doneAt == null -> stringResource(if (repeats) R.string.status_pending_today else R.string.status_pending)
-                    repeats -> stringResource(
-                        R.string.status_done_today_at,
-                        Instant.ofEpochMilli(doneAt).atZone(zone).format(TIME),
-                    )
                     else -> {
                         val at = Instant.ofEpochMilli(doneAt).atZone(zone)
                         stringResource(R.string.status_done_on, historyDayLabel(at.toLocalDate()), at.format(TIME))
@@ -396,12 +403,28 @@ private fun StatusCard(
                 OutlinedButton(onClick = onUndoCompletion) {
                     Text(stringResource(R.string.task_undo_completion))
                 }
-            } else {
+            } else if (canComplete) {
+                // Sem o que concluir agora (v1.11.0, C1/L1) não há botão: um Concluir que não grava enganaria.
                 FilledTonalButton(onClick = onComplete) {
                     Text(stringResource(R.string.complete_today))
                 }
             }
         }
+    }
+}
+
+/** Texto do cartão de uma repetida (ADR-0002 17.8); a data pelo dateLabel comum. */
+@Composable
+internal fun repeatStatusText(status: RepeatStatus, date: LocalDate?, today: LocalDate?, doneAt: Long?, zone: ZoneId): String {
+    val label = if (date != null && today != null) dateLabel(date, today) else null
+    return when (status) {
+        RepeatStatus.PENDING_TODAY -> stringResource(R.string.status_pending_today)
+        RepeatStatus.OVERDUE -> label?.let { stringResource(R.string.status_overdue_on, it) } ?: stringResource(R.string.status_pending)
+        RepeatStatus.NEXT -> label?.let { stringResource(R.string.status_next_on, it) } ?: stringResource(R.string.status_pending)
+        RepeatStatus.DONE_AHEAD -> label?.let { stringResource(R.string.status_done_ahead_on, it) } ?: stringResource(R.string.status_pending)
+        RepeatStatus.DONE_TODAY -> doneAt?.let {
+            stringResource(R.string.status_done_today_at, Instant.ofEpochMilli(it).atZone(zone).format(TIME))
+        } ?: stringResource(R.string.status_pending_today)
     }
 }
 

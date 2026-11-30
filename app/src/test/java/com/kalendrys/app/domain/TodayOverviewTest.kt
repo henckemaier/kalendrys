@@ -97,7 +97,11 @@ class TodayOverviewTest {
         val overview = TodayOverview.build(tasks, emptyList(), now, zone)
 
         assertEquals(LocalTime.of(21, 0), overview.pending.first { it.taskId == 1L }.reminderToday)
-        assertTrue(overview.pending.none { it.taskId == 2L })
+        // Dias úteis no sábado: não toca hoje. Desde a v1.11.0 (16.4) a de sexta, sem conclusão, fica
+        // atrasada até segunda: pendente, mas não como lembrete de hoje.
+        val weekdays = overview.pending.single { it.taskId == 2L }
+        assertEquals(null, weekdays.reminderToday)
+        assertTrue(weekdays.overdue)
     }
 
     @Test

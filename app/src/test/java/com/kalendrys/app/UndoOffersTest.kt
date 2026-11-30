@@ -154,7 +154,7 @@ class UndoOffersTest {
     fun `excluir mantem o historico e restaurar o reconecta, com a lista e os itens`() = runTest {
         val offers = offers(this)
         val id = tomorrowWithList()
-        val logId = repository.logCompletion(id)
+        val logId = repository.logCompletion(id)!!
         val task = repository.observeTask(id).first()!!
         val listId = checkNotNull(task.shoppingListId)
         val list = testDb.db.shoppingListDao().byId(listId)!!
@@ -504,6 +504,26 @@ class UndoOffersTest {
         assertEquals(yesterday, testDb.db.completionLogDao().byId(logId)?.completedAt)
         offers.undo(offers.pending.value!!).join()
         assertNull(testDb.db.completionLogDao().byId(logId))
+    }
+
+    @Test
+    fun `17_8 - concluir a ocorrencia futura leva a data na oferta, a de hoje nao`() = runTest {
+        val offers = offers(this)
+        val today = java.time.LocalDate.now()
+        val start = today.minusDays(3)
+        val weekly = repository.addTask(
+            "Semanal",
+            timing = com.kalendrys.app.domain.TaskTiming(date = start, repeat = com.kalendrys.app.domain.ReminderRepeat.WEEKLY),
+        )
+        val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repository.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
+
+        offers.completeTask(weekly, occurrence = start.plusDays(7)).join()
+        assertEquals(start.plusDays(7), (offers.pending.value!!.target as UndoTarget.CompletedTask).futureOccurrence)
+
+        val single = repository.addTask("Pagar conta")
+        offers.completeTask(single).join()
+        assertEquals(null, (offers.pending.value!!.target as UndoTarget.CompletedTask).futureOccurrence)
     }
 
     @Test

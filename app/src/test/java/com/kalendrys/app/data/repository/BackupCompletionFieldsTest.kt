@@ -138,7 +138,7 @@ class BackupCompletionFieldsTest {
         val source = TaskRepository(sourceDb.taskDao(), sourceDb.completionLogDao(), FakeReminderScheduler(context), sourceDb.shoppingItemDao(), clock = SystemAppClock)
         val task = source.addTask("Amanhã", timing = TaskTiming(date = LocalDate.now().plusDays(1), time = LocalTime.of(9, 0)))
         val original = sourceDb.taskDao().byId(task.id)!!
-        val logId = source.logCompletion(task.id)
+        val logId = source.logCompletion(task.id)!!
         assertEquals(LocalDate.now().toEpochDay(), sourceDb.taskDao().byId(task.id)!!.dueDate)
 
         val (json, _) = BackupManager(sourceDb, context.contentResolver, settings("src"), clock = SystemAppClock).serialize()

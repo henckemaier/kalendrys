@@ -62,6 +62,7 @@ import com.kalendrys.app.domain.TaskTiming
 import com.kalendrys.app.ui.components.LocalAppClock
 import com.kalendrys.app.ui.components.TimePickerDialog
 import com.kalendrys.app.ui.components.WeekdayToggleRow
+import com.kalendrys.app.ui.components.dateLabel
 import com.kalendrys.app.ui.components.weekdayNumericDateLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -346,18 +347,7 @@ private fun TaskDatePickerDialog(
     }
 }
 
-private val FULL_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", AppLocale.LOCALE)
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-/** "Hoje", "Amanhã", "Ontem", "Qua, 30/10" (dia da semana pela tabela pt-BR) ou, em outro ano, "30/10/2027". */
-@Composable
-fun dateLabel(date: LocalDate, today: LocalDate): String = when {
-    date == today -> stringResource(R.string.reminder_today)
-    date == today.plusDays(1) -> stringResource(R.string.reminder_tomorrow)
-    date == today.minusDays(1) -> stringResource(R.string.yesterday)
-    date.year == today.year -> LocalResources.current.weekdayNumericDateLabel(date)
-    else -> date.format(FULL_DATE)
-}
 
 /** "Não repete", "Todo dia", "Dias úteis", "Toda segunda", "Todo dia 24" — relativo à data da tarefa. */
 @Composable
