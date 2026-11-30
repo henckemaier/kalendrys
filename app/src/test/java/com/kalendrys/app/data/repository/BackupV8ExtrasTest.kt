@@ -15,6 +15,7 @@ import com.kalendrys.app.data.settings.SettingsRepository
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.testutil.TEST_CREATED_AT
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -257,7 +258,8 @@ class BackupV8ExtrasTest {
         val error = runCatching { backup(destDb, "dest-dup").restore(root.toString()) }.exceptionOrNull()
 
         // A transação do restauro desfaz tudo: nem as tabelas já limpas ficam vazias.
-        assertNotNull("sessão repetida não pode entrar em silêncio", error)
+        // Desde o 8c0907b (O3 da W1) a falha sobe como IOException, que a tela trata como "falhou".
+        assertTrue("esperava IOException, veio $error", error is IOException)
         assertEquals(before, deviceState())
     }
 }
