@@ -31,6 +31,7 @@ import com.kalendrys.app.ui.components.firstDayOfWeek
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +75,17 @@ class TodayViewModel(
     data class WeekDay(val date: LocalDate, val dots: List<DayDot>, val total: Int, val done: Int)
 
     /** Uma tarefa de uma das seções (fora da trilha), com o estado de feita no dia mostrado. */
-    data class DayTask(val task: Task, val done: Boolean)
+    /**
+     * Uma tarefa de seção. Atrasada (P52, v1.11.0): [overdueDate] é a ocorrência que o retrato traz
+     * ([TodayOverview.PendingTask.occurrence], repetida) ou a data da tarefa; [overdueTime] é o horário do
+     * lembrete, só se a tarefa tem lembrete. A tela não recalcula nada.
+     */
+    data class DayTask(
+        val task: Task,
+        val done: Boolean,
+        val overdueDate: LocalDate? = null,
+        val overdueTime: LocalTime? = null,
+    )
 
     data class UiState(
         val isLoaded: Boolean = false,
@@ -425,8 +436,17 @@ class TodayViewModel(
      */
     private fun pendingSections(overview: TodayOverview, byId: Map<Long, Task>): PendingSections {
         fun List<TodayOverview.PendingTask>.rows() = mapNotNull { byId[it.taskId] }.map { DayTask(it, done = false) }
+        val zone = clock.zone()
         return PendingSections(
-            overdue = overview.pending.filter { it.overdue }.rows(),
+            overdue = overview.pending.filter { it.overdue }.mapNotNull { pending ->
+                val task = byId[pending.taskId] ?: return@mapNotNull null
+                DayTask(
+                    task = task,
+                    done = false,
+                    overdueDate = pending.occurrence ?: TaskSchedule.dueDate(task),
+                    overdueTime = task.reminderAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() },
+                )
+            },
             day = overview.pending.filter { it.dated && !it.overdue && it.reminderToday == null }.rows(),
             noDate = overview.pending.filter { !it.dated }.rows(),
         )

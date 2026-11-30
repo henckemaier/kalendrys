@@ -136,7 +136,8 @@ class TaskRepository(
      *
      * Guardada pela ocorrência ([taskForReminder]) e, dentro da trava, pelo [logCompletion] (C1): já
      * satisfeita, única encerrada ou excluída não grava de novo. A ocorrência concluída é a da
-     * notificação ([occurrenceDay]; sem ele, a de hoje). Devolve se gravou.
+     * notificação ([occurrenceDay]); se ela já não pode ser concluída por este toque (fuso trocado, data
+     * editada), ou sem o dia (notificação antiga), vale a em aberto (A3 do Esquadro na E2). Devolve se gravou.
      */
     suspend fun completeFromReminder(taskId: Long, occurrenceDay: LocalDate?, now: Long = clock.nowMillis()): Boolean {
         val task = taskForReminder(taskId, now, occurrenceDay) ?: return false
@@ -147,8 +148,8 @@ class TaskRepository(
         } else {
             now
         }
-        val occurrence = occurrenceDay ?: Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return logCompletion(taskId, completedAt, now, occurrence) != null
+        // Notificação antiga, sem o dia: vai SEM ocorrência (a em aberto; A3 do Esquadro na E2).
+        return logCompletion(taskId, completedAt, now, occurrenceDay) != null
     }
 
     /**
@@ -277,7 +278,17 @@ class TaskRepository(
             // na E2): sem ela, nunca se adianta. Registros desde a anterior à ocorrência em jogo (C3).
             val since = minOf(TaskRepetition.recordsSince(repeating, day), occurrence?.let { TaskRepetition.recordsSince(repeating, it) } ?: day)
             val done = completionLogDao.completedAtSince(taskId, since.atStartOfDay(zone).toInstant().toEpochMilli())
-            val target = occurrence ?: TaskRepetition.openOccurrence(repeating, day, completedAt, done, zone)
+            val open by lazy { TaskRepetition.openOccurrence(repeating, day, completedAt, done, zone) }
+            val target = when {
+                occurrence == null -> open
+                TaskRepetition.completes(repeating, occurrence, completedAt, done, zone) -> occurrence
+                // A3 do Esquadro na E2 (OB1 do Lince): a ocorrência informada NÃO futura que este registro não
+                // conclui (fuso trocado, data editada com a notificação na tela, tela de ontem tocada depois
+                // da meia-noite) não perde o toque em silêncio: vale a EM ABERTO no dia do registro, o mesmo
+                // caminho do nulo. A FUTURA nunca cai aqui (tela velha pedindo a próxima segue sem gravar).
+                !occurrence.isAfter(day) -> open
+                else -> null
+            }
             if (target == null || !TaskRepetition.completes(repeating, target, completedAt, done, zone)) return@withLock null
         }
         // Conclusão RETROATIVA (num dia anterior a hoje, pela Hoje): não tem efeito de hoje, a mesma regra
