@@ -14,6 +14,11 @@
     <string name="today_task_row_description_untimed">Tarefa, %1$s</string>
     <!-- Tarefa dentro de um bloco de rotina (v1.10.0, 16.10.8 item 7). -->
     <string name="today_task_row_description_inside">Tarefa, %1$s, %2$s, dentro de %3$s</string>
+    <!-- P52 (v1.11.0, ADR-0002 17.2): "se repete" logo depois do título; "dentro de <rotina>" por último. -->
+    <string name="today_task_title_repeating">%1$s, se repete</string>
+    <!-- P52: a linha das atrasadas diz de quando é (data relativa e, com lembrete, a hora). -->
+    <string name="today_task_row_description_overdue">Tarefa atrasada de %1$s, %2$s</string>
+    <string name="today_task_row_description_overdue_timed">Tarefa atrasada de %1$s às %2$s, %3$s</string>
     <string name="today_block_exception">Pular ou remarcar este dia</string>
     <!-- Conteúdo da Hoje (ADR-0002, 14.4; v1.8.0, E3). -->
     <string name="today_skip_day">Pular este dia</string>
@@ -74,6 +79,8 @@
     <string name="done_today">Concluída hoje</string>
     <string name="delete_task">Excluir tarefa</string>
     <string name="task_completed">Tarefa concluída</string>
+    <!-- Ocorrência FUTURA concluída adiantada (v1.11.0, ADR-0002 17.8): "Tarefa de amanhã concluída". -->
+    <string name="task_completed_on">Tarefa de %1$s concluída</string>
     <string name="task_deleted">Tarefa excluída</string>
     <string name="routine_deleted">Rotina excluída</string>
     <string name="empty_tasks_title">Nenhuma tarefa</string>
@@ -89,6 +96,10 @@
     <string name="status_pending">Pendente</string>
     <string name="status_done_on">Concluída: %1$s, %2$s</string>
     <string name="status_done_today_at">Concluída hoje às %1$s</string>
+    <!-- Repetida (v1.11.0, ADR-0002 17.8): a ocorrência de que o estado fala, com a data (dateLabel). -->
+    <string name="status_overdue_on">Atrasada: %1$s</string>
+    <string name="status_next_on">Próxima: %1$s</string>
+    <string name="status_done_ahead_on">Concluída adiantada: %1$s</string>
     <string name="complete_today">Concluir</string>
     <string name="task_undo_completion">Desfazer conclusão</string>
     <string name="task_created_on">Criada em %1$s</string>

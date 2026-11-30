@@ -16,7 +16,10 @@ data class TodayOverview(
     val date: LocalDate,
     /** Tarefas para hoje (atrasadas, do dia e sem data): primeiro as com lembrete hoje, por horário. */
     val pending: List<PendingTask>,
-    /** Tarefas feitas hoje, pelo registro de conclusão de hoje ([doneTodayIds]). */
+    /**
+     * Tarefas feitas hoje ([doneTodayIds]): com registro de conclusão de hoje, ou repetida com a ocorrência
+     * de hoje consumida adiantada (v1.11.0, P3). É o tamanho de [doneTaskIds].
+     */
     val doneCount: Int,
     /** Blocos de rotina de hoje, em ordem de horário, feitos ou não. */
     val routines: List<RoutineBlock> = emptyList(),
@@ -25,6 +28,11 @@ data class TodayOverview(
      * que seja em outro dia. É também quando este retrato muda só pela passagem do tempo.
      */
     val nextUp: Upcoming? = null,
+    /**
+     * As tarefas feitas hoje ([doneTodayIds]): registro de hoje ou repetida com a ocorrência de hoje
+     * consumida adiantada (v1.11.0, P3). A trilha da Hoje risca por este conjunto.
+     */
+    val doneTaskIds: Set<Long> = emptySet(),
 ) {
     data class PendingTask(
         val taskId: Long,
@@ -32,12 +40,17 @@ data class TodayOverview(
         /** Horário em que o lembrete toca hoje; null se não toca hoje. */
         val reminderToday: LocalTime?,
         val recurring: Boolean,
-        /** Sem repetição e com a data já passada. */
+        /** Atrasada: sem repetição com a data já passada, ou repetida com a ocorrência anterior em aberto (v1.11.0, 16.4). */
         val overdue: Boolean = false,
         /** Tem data (é de hoje ou atrasada); as sem data também aparecem como pendentes. */
         val dated: Boolean = true,
         /** Progresso da lista de compras anexada (ADR-0001, P8); null sem lista ou com vínculo órfão. */
         val listProgress: ShoppingProgress? = null,
+        /**
+         * Repetida (v1.11.0, 16.4): a ocorrência de que a linha fala (a atrasada ou a de hoje), que o
+         * círculo conclui (C1) e cuja data a linha das atrasadas mostra (P52). `null` sem repetição.
+         */
+        val occurrence: LocalDate? = null,
     )
 
     data class RoutineBlock(
@@ -77,19 +90,26 @@ data class TodayOverview(
              * vínculo para lista ausente deste mapa (órfão) fica sem progresso.
              */
             listProgress: Map<Long, ShoppingProgress> = emptyMap(),
+            /**
+             * Conclusões de cada tarefa que se repete desde [TaskRepetition.recordsSince] dela (taskId →
+             * instantes; v1.11.0, 16.4/16.5): a regra das repetidas decide o estado delas.
+             */
+            repeatCompletions: Map<Long, List<Long>> = emptyMap(),
         ): TodayOverview {
             val today = now.toLocalDate()
-            val doneToday = doneTodayIds(tasks, completions, today, zone)
+            val doneToday = doneTodayIds(tasks, completions, today, zone, repeatCompletions)
             val routinesDoneToday = routineCompletions
                 .filter { it.epochDay == today.toEpochDay() }
                 .mapTo(HashSet()) { it.routineId }
 
             val statuses = tasks.associate { task ->
-                task.id to TaskSchedule.status(
+                task.id to TaskRepetition.statusOf(
                     task = task,
                     today = today,
                     doneEver = TaskSchedule.isFinished(task, lastCompletions[task.id], zone),
                     doneToday = task.id in doneToday,
+                    completedAt = repeatCompletions[task.id].orEmpty(),
+                    zone = zone,
                 )
             }
             // Pendentes de hoje: atrasadas, as de hoje e as sem data (as futuras ficam de fora).
@@ -104,6 +124,7 @@ data class TodayOverview(
                         overdue = statuses[task.id] == TaskSchedule.Status.OVERDUE,
                         dated = task.dueDate != null,
                         listProgress = task.shoppingListId?.let(listProgress::get),
+                        occurrence = TaskRepetition.state(task, today, repeatCompletions[task.id].orEmpty(), zone)?.occurrence,
                     )
                 }
                 // Primeiro as com horário hoje (em ordem), depois atrasadas, as de hoje e as sem data.
@@ -140,6 +161,15 @@ data class TodayOverview(
                         anchor, task.repeat, now, task.intervalEvery, task.intervalUnit, task.byWeekdays,
                     ) ?: return@mapNotNull null
                     val at = when {
+                        // Repetida: pula a ocorrência já satisfeita (feita ou consumida adiantada, P3), a
+                        // mesma pergunta do agendador (ADR-0003, seção 9); no máximo uma é consumida.
+                        TaskRepetition.applies(task) -> {
+                            val done = repeatCompletions[task.id].orEmpty()
+                            generateSequence(next) {
+                                ReminderRecurrence.nextOccurrence(anchor, task.repeat, it, task.intervalEvery, task.intervalUnit, task.byWeekdays)
+                            }.take(3).firstOrNull { !TaskRepetition.isSatisfied(task, it.toLocalDate(), done, zone) }
+                                ?: return@mapNotNull null
+                        }
                         next.toLocalDate() != today || task.id !in doneToday -> next
                         task.repeat == ReminderRepeat.NONE -> return@mapNotNull null
                         else -> ReminderRecurrence.nextOccurrence(
@@ -167,6 +197,7 @@ data class TodayOverview(
                 pending = pending,
                 // Pelo REGISTRO de hoje, não pelo estado (NB-E3-A): a mesma conta das Concluídas da Hoje.
                 doneCount = doneToday.size,
+                doneTaskIds = doneToday,
                 routines = routineBlocks,
                 nextUp = listOfNotNull(nextTaskReminder, nextRoutine).minByOrNull { it.at },
             )
@@ -178,12 +209,27 @@ data class TodayOverview(
          * uma contada uma vez. Vale qualquer tarefa concluída hoje, mesmo uma repetida de outro dia
          * ou uma reaberta para outra data; excluída não conta (não está em [tasks]); duas conclusões
          * no dia contam uma; registro gravado em outro dia (conclusão retroativa) não conta hoje.
+         *
+         * Mais (v1.11.0, P3; ADR-0002 16.5): a repetida cuja ocorrência de HOJE foi consumida adiantada
+         * ("no dia dela a tarefa aparece concluída"), pela regra das repetidas com [repeatCompletions]
+         * (conclusões desde [TaskRepetition.recordsSince]). Sem ele, só o registro de hoje.
          */
-        fun doneTodayIds(tasks: List<Task>, completions: List<CompletionLog>, today: LocalDate, zone: ZoneId): Set<Long> {
+        fun doneTodayIds(
+            tasks: List<Task>,
+            completions: List<CompletionLog>,
+            today: LocalDate,
+            zone: ZoneId,
+            repeatCompletions: Map<Long, List<Long>> = emptyMap(),
+        ): Set<Long> {
             val existing = tasks.mapTo(HashSet()) { it.id }
-            return completions
+            val byRecord = completions
                 .filter { it.taskId in existing && Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate() == today }
                 .mapTo(HashSet()) { it.taskId }
+            val consumedToday = tasks.filter { task ->
+                task.id !in byRecord && task.id in repeatCompletions &&
+                    TaskRepetition.state(task, today, repeatCompletions.getValue(task.id), zone)?.status == TaskSchedule.Status.DONE_TODAY
+            }
+            return byRecord + consumedToday.map { it.id }
         }
 
         private val PENDING_TODAY = listOf(

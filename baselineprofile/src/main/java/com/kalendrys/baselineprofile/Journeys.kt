@@ -198,17 +198,46 @@ private fun MacrobenchmarkScope.mainList(): UiObject2? =
         .maxByOrNull { runCatching { it.visibleBounds.height() }.getOrDefault(0) }
         ?.also { it.setGestureMargin(device.displayWidth / 5) }
 
-/** Rola a lista principal uma vez; true se ela ainda pode rolar nessa direção. */
+/**
+ * Rola a lista principal uma vez; true se a tela MUDOU (a lista andou).
+ *
+ * v1.11.0: não confia no "ainda rola" do UiObject2.scroll. Na T4 da v1.10.0 e na 1ª geração da v1.11.0
+ * o editor de rotina ficou parado no meio (Dias...Aparência) com a jornada achando que rolava ou que a
+ * lista tinha acabado: o título e o "Mais opções" nunca apareciam. Agora o critério é a tela: compara o
+ * que está visível antes e depois; se o scroll da lista não mexeu em nada, tenta um arrasto de verdade
+ * no meio da lista; se nem assim mudou, a lista acabou nessa direção. Sem lista rolável, false.
+ */
 private fun MacrobenchmarkScope.scrollMainList(direction: Direction, percent: Float): Boolean {
     val list = mainList() ?: return false
-    val canScroll = try {
+    val bounds = runCatching { list.visibleBounds }.getOrNull()
+    val before = screenSignature()
+    try {
         list.scroll(direction, percent)
     } catch (_: StaleObjectException) {
-        true // a lista recompôs no meio do gesto; a próxima volta a acha de novo
+        // a lista recompôs no meio do gesto; a comparação abaixo diz se andou
     }
     device.waitForIdle()
-    return canScroll
+    if (screenSignature() != before) return true
+    if (bounds == null || bounds.height() < 4) return false
+    // Arrasto no meio da lista, longe das bordas (barra de abas, FAB, barra do topo).
+    val x = bounds.centerX()
+    val upper = bounds.top + bounds.height() / 4
+    val lower = bounds.bottom - bounds.height() / 4
+    if (direction == Direction.DOWN) device.swipe(x, lower, x, upper, 20) else device.swipe(x, upper, x, lower, 20)
+    device.waitForIdle()
+    return screenSignature() != before
 }
+
+/** O que está visível no app: texto ou descrição de cada nó, com a altura dele na tela. */
+private fun MacrobenchmarkScope.screenSignature(): List<String> =
+    runCatching {
+        device.findObjects(inApp()).mapNotNull { node ->
+            runCatching {
+                val label = node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription?.takeIf { it.isNotBlank() }
+                label?.let { "$it@${node.visibleBounds.top}" }
+            }.getOrNull()
+        }
+    }.getOrDefault(emptyList())
 
 /** Volta a lista principal ao topo (a busca anterior ou o estado salvo a deixa no meio). */
 private fun MacrobenchmarkScope.scrollToTop() {
@@ -293,8 +322,24 @@ private fun MacrobenchmarkScope.actOnFresh(selector: BySelector, action: (UiObje
 /** O primeiro campo de texto da tela, painel ou diálogo aberto (o título, nos editores). */
 private val FIRST_FIELD: BySelector = inApp().clazz("android.widget.EditText")
 
+/**
+ * Rola a lista principal para cima até o campo de texto APARECER (v1.11.0). Não confia no "ainda rola"
+ * do UiAutomator: na T4 da v1.10.0, depois de abrir e recolher "Mais opções" no editor de rotina, o
+ * scrollToTop parou no meio (Dias...Aparência), o título ficou fora da tela e a geração caiu em
+ * "sem campo de texto". Aqui o critério é o próprio campo; sem ele depois de [MAX_SCROLLS] voltas,
+ * quem chamou derruba alto.
+ */
+private fun MacrobenchmarkScope.bringFirstFieldIntoView() {
+    if (device.wait(Until.hasObject(FIRST_FIELD), 1_000)) return
+    repeat(MAX_SCROLLS) {
+        scrollMainList(Direction.UP, 1f)
+        if (device.hasObject(FIRST_FIELD)) return
+    }
+}
+
 /** Escreve [text] no primeiro campo de texto da tela; derruba em [step] se não houver campo. */
 private fun MacrobenchmarkScope.requireTypeInFirstField(text: String, step: String) {
+    bringFirstFieldIntoView()
     requireShown(FIRST_FIELD, "$step: sem campo de texto")
     device.waitForIdle()
     if (!actOnFresh(FIRST_FIELD) { it.text = text }) fail("$step: o campo de texto não recebeu o texto")
@@ -458,6 +503,8 @@ fun MacrobenchmarkScope.browseRoutines() {
     if (!clickInList(SAMPLE_ROUTINE)) fail("browseRoutines: sem a rotina '$SAMPLE_ROUTINE' na lista")
     requireShown(inApp().text("Editar rotina"), "browseRoutines: o editor da rotina não abriu")
     toggleMoreOptions()
+    // O título é o primeiro campo, no topo; o requireTypeInFirstField ainda rola até ele aparecer.
+    scrollToTop()
     editAndLeave(SAMPLE_ROUTINE, ALL_ROUTINES_MARKER, "browseRoutines: editor")
 
     backTo(Tab.TODAY.markers, "browseRoutines: o Voltar de 'Todas as rotinas' não voltou à Hoje")

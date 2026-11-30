@@ -208,7 +208,7 @@ class TaskRepositoryEditTest {
     fun `nova data sobre concluida adiantada por fora - vale a edicao e o Desfazer nao devolve data errada`() = runTest {
         // N3 do Esquadro.
         val saved = repository.addTask("Tarefa", timing = futureTiming(2))
-        val logId = repository.logCompletion(saved.id)
+        val logId = repository.logCompletion(saved.id)!!
         val edited = futureTiming(5)
 
         assertTrue(repository.edit(saved.id, TaskChange.Timing(edited)))
@@ -241,7 +241,7 @@ class TaskRepositoryEditTest {
     @Test
     fun `concluir adiantado e desfazer nao regravam o titulo editado no meio`() = runTest {
         val saved = repository.addTask("Antes", notes = "obs", timing = futureTiming(2))
-        val logId = repository.logCompletion(saved.id)
+        val logId = repository.logCompletion(saved.id)!!
         repository.edit(saved.id, TaskChange.Title("Depois"))
         repository.edit(saved.id, TaskChange.Notes("obs nova"))
 

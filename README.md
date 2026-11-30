@@ -99,6 +99,14 @@ repetição, a tarefa é feita uma vez: concluída, sai das pendentes de vez. Co
 em que ela acontece tem a própria conclusão. A lista separa *Atrasadas*, *Hoje*, *Próximas*,
 *Sem data* e *Concluídas hoje* (`domain/TaskSchedule.kt`).
 
+- **Tarefa repetida** (desde a v1.11.0, regra única em `domain/TaskRepetition.kt`, ADR-0002
+  seção 17): cada repetição conta por si, e a que passou do dia sem ser feita vai para
+  *Atrasadas* com a data dela. Concluir de novo, pelo detalhe, uma repetição já feita adianta a
+  **próxima**, e só ela; o lembrete dela não toca, e o "Desfazer" devolve a repetição e o
+  lembrete. Toque duplo, notificação e widget gravam uma conclusão por repetição; concluir pela
+  notificação conclui a repetição em aberto. O detalhe diz de qual repetição fala ("Atrasada:",
+  "Próxima:", "Concluída adiantada:" com a data).
+
 - **Lista de compras** (uma por tarefa, desde a v1.10.0): **Adicionar lista**, no detalhe ou no
   painel de nova tarefa, cria a lista na hora com o nome da tarefa; não há escolha de lista
   existente. **Excluir lista** apaga a lista e os itens, com confirmação. Excluir a tarefa apaga a
@@ -129,8 +137,9 @@ continua abrindo a Hoje na data):
 
 - **Tela Hoje**: progresso do dia, próximo item, linha do tempo e as tarefas do dia em
   *Atrasadas*, *Hoje* e *Sem data*, mais **Concluídas (n)** no fim, recolhível e com desmarcar;
-  os números são os mesmos do widget Resumo (`TodayOverview`). A tela inteira rola e acompanha a
-  virada do dia. O "+" cria tarefa; "Nova rotina" fica no menu.
+  os números são os mesmos do widget Resumo (`TodayOverview`). A tarefa que se repete tem o ícone
+  de repetição antes do título, e as atrasadas mostram a data e, com lembrete, a hora (desde a
+  v1.11.0). A tela inteira rola e acompanha a virada do dia. O "+" cria tarefa; "Nova rotina" fica no menu.
 - **Todas as rotinas** (menu da Hoje): ativas e pausadas, editar, pausar, retomar e excluir com
   Desfazer.
 - **Pular com Desfazer** (segurar o bloco: "Pular este dia", "Remarcar este dia"): o bloco
@@ -296,8 +305,9 @@ Macrobenchmark (mesmo build): 2.583 ms sem compilação → 2.049 ms com o Basel
   uma chave de upload própria.
 - **Baseline Profile** (`baselineprofile/`): percorre lista, detalhe, rotinas (criando um
   bloco pelo editor), listas pela tarefa, calendário e configurações; toda jornada falha quando
-  não acha o caminho. O perfil em uso ainda é o da v1.9.0, que não cobre as telas de rotinas
-  (lacuna conhecida, ADR-0002 15.12; regeração para a v1.11.0). Regerar após mudanças grandes de UI, com um emulador ou aparelho Android 13+
+  não acha o caminho. O perfil em uso é o da v1.11.0 (ADR-0002 17.9), que cobre as telas de
+  rotinas; ficam de fora a linha da tarefa na Hoje e o estado do detalhe da v1.11.0 (regeração
+  no fechamento da v1.12.0). Regerar após mudanças grandes de UI, com um emulador ou aparelho Android 13+
   conectado: `./gradlew :app:generateReleaseBaselineProfile`. Medir a abertura:
   `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest`. Requer benchmark 1.4.1+
   (a 1.3.x não entende o `pm dump-profiles` do Android 16+). Com o plugin 1.5.0 e o AGP 9.5.1

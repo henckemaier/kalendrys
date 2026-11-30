@@ -7,6 +7,7 @@ import com.kalendrys.app.data.local.entity.Task
 import com.kalendrys.app.data.repository.AppClock
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.TaskRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +38,14 @@ sealed interface UndoTarget {
      * Tarefa concluída pelo círculo da lista de Tarefas (v1.8.0, E5): [logId] é o registro de conclusão
      * que o Desfazer apaga (pelo registro, regra da E0).
      */
-    data class CompletedTask(val logId: Long) : UndoTarget
+    data class CompletedTask(
+        val logId: Long,
+        /**
+         * Repetida concluída ADIANTADA (v1.11.0, ADR-0002 17.8): o dia da ocorrência FUTURA concluída, para a
+         * mensagem "Tarefa de <data> concluída". `null` nas demais ("Tarefa concluída").
+         */
+        val futureOccurrence: LocalDate? = null,
+    ) : UndoTarget
 
     /**
      * Rotina concluída pela Hoje (v1.9.0, E4) na ocorrência do dia [epochDay]. O Desfazer é o
@@ -126,16 +134,24 @@ class UndoOffers(
     /**
      * CONCLUIR E OFERECER a tarefa numa operação só, no [scope] do app (E5): o círculo da lista de
      * Tarefas só pede. Girar a tela ou fechar a lista logo depois de pedir não perde nem a conclusão
-     * nem a oferta; o Desfazer apaga o registro criado aqui.
+     * nem a oferta; o Desfazer apaga o registro criado aqui, e só ele (C2 do Esquadro, v1.11.0).
+     *
+     * Repetida (v1.11.0, C1): [occurrence] é a ocorrência que a superfície conclui (a atrasada, a de
+     * hoje, a próxima adiantada ou a do dia passado mostrado); `null` = só a EM ABERTO (a atrasada ou a de hoje; adiantar exige a ocorrência). Se
+     * o repositório não gravar nada (ocorrência já satisfeita: toque duplo, tela desatualizada), não há
+     * oferta: um Desfazer ali apagaria a conclusão de outro caminho.
      */
     fun completeTask(
         task: Task,
         /** Instante da conclusão; a Hoje passa o do dia mostrado (conclusão retroativa, 14.4). */
         completedAt: Long = clock.nowMillis(),
         now: Long = clock.nowMillis(),
+        occurrence: LocalDate? = null,
     ): Job = scope.launch {
-        val logId = tasks.logCompletion(task.id, completedAt, now)
-        offer(UndoTarget.CompletedTask(logId))
+        val logId = tasks.logCompletion(task.id, completedAt, now, occurrence) ?: return@launch
+        // A pedida futura nunca cai na reserva do A3: gravou, foi ela.
+        val today = Instant.ofEpochMilli(now).atZone(clock.zone()).toLocalDate()
+        offer(UndoTarget.CompletedTask(logId, futureOccurrence = occurrence?.takeIf { it.isAfter(today) }))
     }
 
     /**
@@ -173,7 +189,7 @@ class UndoOffers(
      */
     fun discardTaskCompletion(logId: Long) {
         _pending.value?.let { offer ->
-            if (offer.target == UndoTarget.CompletedTask(logId)) finish(offer)
+            if ((offer.target as? UndoTarget.CompletedTask)?.logId == logId) finish(offer)
         }
     }
 

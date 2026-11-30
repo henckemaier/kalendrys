@@ -314,7 +314,7 @@ class AlarmDiagnosticsViewModelTest {
         disableSummary()
         val id = insertDaily()
         val tasks = taskRepository()
-        val logId = runBlocking { tasks.logCompletion(id, completedAt = at(16, 7, 30)) }
+        val logId = runBlocking { tasks.logCompletion(id, completedAt = at(16, 7, 30))!! }
         assertEquals(NextAppAlarm(at(17, 10), AppAlarmKind.TASK), nextAlarm(tasks = tasks))
 
         runBlocking { tasks.undoCompletion(logId) }

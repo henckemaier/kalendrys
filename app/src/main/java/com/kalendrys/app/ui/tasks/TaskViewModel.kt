@@ -15,6 +15,7 @@ import com.kalendrys.app.data.repository.TaskRepository
 import com.kalendrys.app.data.repository.today
 import com.kalendrys.app.domain.ShoppingProgress
 import com.kalendrys.app.domain.TaskFiltering
+import com.kalendrys.app.domain.TaskRepetition
 import com.kalendrys.app.domain.TaskSchedule
 import com.kalendrys.app.domain.TaskSchedule.Status
 import com.kalendrys.app.domain.TodayOverview
@@ -49,6 +50,16 @@ class TaskViewModel(
         val date: LocalDate?,
         val reminderTime: LocalTime?,
         val listProgress: ShoppingProgress? = null,
+        /**
+         * Repetida (v1.11.0, C1 do Esquadro): a ocorrência que "concluir" conclui (a atrasada, a de hoje
+         * ou a próxima, adiantada). `null` em tarefa sem repetição (conclui como sempre).
+         */
+        val occurrence: LocalDate? = null,
+        /**
+         * Se a lista oferece concluir: falso na repetida em que um registro agora não concluiria nada
+         * ([TaskRepetition.occurrenceToComplete] nulo: próxima já consumida ou antes da primeira, L1).
+         */
+        val canComplete: Boolean = true,
     )
 
     /** Seções que os chips de filtro ligam/desligam. "Concluídas hoje" fica de fora (não é pendente). */
@@ -96,31 +107,46 @@ class TaskViewModel(
             repository.observeCompletionsBetween(today, today.plusDays(1)),
             repository.lastCompletions,
             shoppingRepository.observeProgressByList(),
-        ) { tasks, logsToday, last, progressByList ->
+            repository.observeRepeatCompletions(today),
+        ) { tasks, logsToday, last, progressByList, repeat ->
             val zone = clock.zone()
-            val doneTodayIds = TodayOverview.doneTodayIds(tasks, logsToday, today, zone)
+            val now = clock.nowMillis()
+            val doneTodayIds = TodayOverview.doneTodayIds(tasks, logsToday, today, zone, repeat)
+            // Repetidas pela regra das repetidas (v1.11.0, 16.4/16.5): a mesma função da Hoje e do widget.
+            val repetition = tasks.mapNotNull { task ->
+                TaskRepetition.state(task, today, repeat[task.id].orEmpty(), zone)?.let { task.id to it }
+            }.toMap()
             val byStatus = tasks.groupBy { task ->
-                TaskSchedule.status(
+                repetition[task.id]?.status ?: TaskSchedule.status(
                     task = task,
                     today = today,
                     doneEver = TaskSchedule.isFinished(task, last[task.id], zone),
                     doneToday = task.id in doneTodayIds,
                 )
             }
-            fun items(status: Status, dateOf: (Task) -> LocalDate?) =
-                byStatus[status].orEmpty().map {
-                    Item(
-                        task = it,
-                        date = dateOf(it),
-                        reminderTime = TaskSchedule.reminderOn(it, dateOf(it) ?: today, zone),
-                        listProgress = progressByList.visibleProgressFor(it.shoppingListId),
-                    )
+            fun item(task: Task, date: LocalDate?): Item {
+                val target = repetition[task.id]?.let {
+                    TaskRepetition.occurrenceToComplete(task, today, now, repeat[task.id].orEmpty(), zone)
                 }
+                return Item(
+                    task = task,
+                    date = date,
+                    reminderTime = TaskSchedule.reminderOn(task, date ?: today, zone),
+                    listProgress = progressByList.visibleProgressFor(task.shoppingListId),
+                    occurrence = target,
+                    canComplete = task.id !in repetition || target != null,
+                )
+            }
+            fun items(status: Status, dateOf: (Task) -> LocalDate?) =
+                byStatus[status].orEmpty().map { item(it, dateOf(it)) }
+            // A data da linha da repetida é a ocorrência de que o estado fala (a atrasada ou a próxima em aberto).
+            fun overdueDate(task: Task) = repetition[task.id]?.occurrence ?: TaskSchedule.dueDate(task)
+            fun upcomingDate(task: Task) = repetition[task.id]?.occurrence ?: TaskSchedule.nextOccurrence(task, today.plusDays(1))
             UiState(
                 today = today,
-                overdue = items(Status.OVERDUE, TaskSchedule::dueDate).sortedBy { it.date },
+                overdue = items(Status.OVERDUE, ::overdueDate).sortedBy { it.date },
                 dueToday = items(Status.TODAY) { today }.sortedWith(compareBy(nullsLast()) { it.reminderTime }),
-                upcoming = items(Status.UPCOMING) { TaskSchedule.nextOccurrence(it, today.plusDays(1)) }
+                upcoming = items(Status.UPCOMING, ::upcomingDate)
                     .sortedWith(compareBy<Item, LocalDate?>(nullsLast()) { it.date }.thenBy(nullsLast()) { it.reminderTime }),
                 noDate = items(Status.NO_DATE) { null },
                 doneToday = tasks.filter { it.id in doneTodayIds }.map {
@@ -129,6 +155,7 @@ class TaskViewModel(
                         date = today,
                         reminderTime = TaskSchedule.reminderOn(it, today, zone),
                         listProgress = progressByList.visibleProgressFor(it.shoppingListId),
+                        canComplete = false,
                     )
                 },
                 isLoaded = true,
@@ -154,8 +181,10 @@ class TaskViewModel(
      * Círculo de concluir: concluir e oferecer o Desfazer é UMA operação do app (E5), no escopo dele,
      * para a mensagem sobreviver a girar a tela; quem mostra é o coletor do `KalendrysNavHost`.
      */
-    fun complete(task: Task) {
-        undoOffers.completeTask(task)
+    fun complete(item: Item) {
+        // Repetida sem o que concluir agora (L1, próxima já consumida): a linha nem oferece; guarda aqui.
+        if (!item.canComplete) return
+        undoOffers.completeTask(item.task, occurrence = item.occurrence)
     }
 
     /** Deslize de excluir: o MESMO caminho do detalhe e do editor (NB-E3-C), oferta do app. */

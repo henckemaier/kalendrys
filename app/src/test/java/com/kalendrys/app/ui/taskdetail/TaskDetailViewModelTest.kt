@@ -373,8 +373,8 @@ class TaskDetailViewModelTest {
             timing = TaskTiming(date = today.minusDays(3), time = LocalTime.of(7, 0), repeat = ReminderRepeat.DAILY),
         ).id
         val yesterday = today.minusDays(1).atTime(7, 30).atZone(zone).toInstant().toEpochMilli()
-        val old = taskRepository.logCompletion(id, completedAt = yesterday)
-        val todays = taskRepository.logCompletion(id)
+        val old = taskRepository.logCompletion(id, completedAt = yesterday)!!
+        val todays = taskRepository.logCompletion(id)!!
         val vm = viewModel(id)
         assertEquals(todays, vm.awaitUi { it.doneLogId != null }.doneLogId)
 
@@ -632,7 +632,7 @@ class TaskDetailViewModelTest {
         val opened = vm.awaitUi { it.timing != null }
         vm.updateTiming(opened.timing!!.copy(date = LocalDate.now().plusDays(3)))
         vm.awaitPendingWrites()
-        val logId = taskRepository.logCompletion(id)
+        val logId = taskRepository.logCompletion(id)!!
         taskRepository.undoCompletion(logId) // a data volta a ser a que o editor enviou
 
         vm.revert()
@@ -659,5 +659,135 @@ class TaskDetailViewModelTest {
         val after = awaitStored(id) { it.title == "Levar o carro" }
         assertEquals(LocalDate.now().toEpochDay(), after.dueDate)
         Unit
+    }
+
+    // --- v1.11.0, ajustes do Esquadro na E2 ---
+
+    private fun noon(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun `A1 - adiantar pelo detalhe passa a ocorrencia e duas vezes grava um registro`() = runBlocking {
+        // Semanal de 3 dias atrás, feita no dia dela: "Concluir" adianta a de daqui a 4 dias (P3).
+        val start = LocalDate.now().minusDays(3)
+        val task = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(start)))
+        val vm = viewModel(task.id)
+        val ui = vm.awaitUi { it.completeOccurrence != null }
+        assertEquals(start.plusDays(7), ui.completeOccurrence)
+        assertTrue(ui.canComplete)
+
+        vm.complete()
+        vm.complete()
+        vm.awaitPendingWrites()
+
+        assertEquals(2, db.completionLogDao().all().size)
+    }
+
+    @Test
+    fun `A2 - adiantada ontem com a proxima consumida - o detalhe mostra feita e desfaz o registro mais recente`() = runBlocking {
+        val start = LocalDate.now().minusDays(3)
+        val task = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(start)))
+        val ahead = db.completionLogDao().insert(
+            com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(LocalDate.now().minusDays(1))),
+        )
+        val vm = viewModel(task.id)
+        val ui = vm.awaitUi { it.doneLogId != null }
+        assertEquals(ahead, ui.doneLogId)
+        assertEquals(RepeatStatus.DONE_AHEAD, ui.repeatStatus)
+        assertEquals("a ocorrência consumida", start.plusDays(7), ui.statusDate)
+
+        vm.undoCompletion()
+        vm.awaitPendingWrites()
+
+        assertEquals(listOf(noon(start)), db.completionLogDao().all().map { it.completedAt })
+    }
+
+    // --- v1.11.0, ADR-0002 17.8: o cartão de estado da repetida pelo domínio ---
+
+    private suspend fun weeklyFrom(start: LocalDate) =
+        taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+
+    private fun record(taskId: Long, day: LocalDate) =
+        runBlocking { db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = taskId, completedAt = noon(day))) }
+
+    @Test
+    fun `17_8 - pendente de hoje`() = runBlocking {
+        val task = weeklyFrom(LocalDate.now())
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus != null }
+        assertEquals(RepeatStatus.PENDING_TODAY, ui.repeatStatus)
+        assertTrue(ui.canComplete)
+    }
+
+    @Test
+    fun `17_8 - pendente de dia anterior e Atrasada com a data dela`() = runBlocking {
+        val start = LocalDate.now().minusDays(3)
+        val task = weeklyFrom(start)
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus != null }
+        assertEquals(RepeatStatus.OVERDUE, ui.repeatStatus)
+        assertEquals(start, ui.statusDate)
+        assertEquals(LocalDate.now(), ui.today)
+    }
+
+    @Test
+    fun `17_8 - antes da primeira ocorrencia e Proxima com a data dela`() = runBlocking {
+        val start = LocalDate.now().plusDays(2)
+        val task = weeklyFrom(start)
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus != null }
+        assertEquals(RepeatStatus.NEXT, ui.repeatStatus)
+        assertEquals(start, ui.statusDate)
+    }
+
+    @Test
+    fun `17_8 - atual feita em outro dia e Proxima com a data da seguinte`() = runBlocking {
+        val start = LocalDate.now().minusDays(3)
+        val task = weeklyFrom(start)
+        record(task.id, start)
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus != null }
+        assertEquals(RepeatStatus.NEXT, ui.repeatStatus)
+        assertEquals(start.plusDays(7), ui.statusDate)
+    }
+
+    @Test
+    fun `17_8 - adiantada hoje e Concluida adiantada com a data da ocorrencia`() = runBlocking {
+        val start = LocalDate.now().minusDays(3)
+        val task = weeklyFrom(start)
+        record(task.id, start)
+        record(task.id, LocalDate.now())
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus != null }
+        assertEquals(RepeatStatus.DONE_AHEAD, ui.repeatStatus)
+        assertEquals(start.plusDays(7), ui.statusDate)
+    }
+
+    @Test
+    fun `17_8 - a de hoje concluida e Concluida hoje`() = runBlocking {
+        val task = weeklyFrom(LocalDate.now())
+        val logId = taskRepository.logCompletion(task.id)!!
+        val ui = viewModel(task.id).awaitUi { it.repeatStatus == RepeatStatus.DONE_TODAY }
+        assertEquals(logId, ui.doneLogId)
+    }
+
+    @Test
+    fun `17_8 - tarefa sem repeticao nao tem estado de repetida`() = runBlocking {
+        val id = tomorrowTask()
+        val ui = viewModel(id).awaitUi { it.task != null }
+        assertEquals(null, ui.repeatStatus)
+    }
+
+    @Test
+    fun `17_8 A1 - atrasada concluida hoje e Concluida hoje com a hora, desfeita volta a Atrasada`() = runBlocking {
+        // Semanal de 3 dias atrás (a ocorrência dela está atrasada), concluída hoje.
+        val start = LocalDate.now().minusDays(3)
+        val task = weeklyFrom(start)
+        val logId = taskRepository.logCompletion(task.id)!!
+        val vm = viewModel(task.id)
+        val done = vm.awaitUi { it.repeatStatus == RepeatStatus.DONE_TODAY }
+        assertEquals(logId, done.doneLogId)
+        assertTrue("o Desfazer apaga o registro de hoje", done.doneAt != null)
+
+        vm.undoCompletion()
+        vm.awaitPendingWrites()
+        val back = vm.awaitUi { it.repeatStatus == RepeatStatus.OVERDUE }
+        assertEquals(start, back.statusDate)
     }
 }

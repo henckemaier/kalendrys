@@ -1853,7 +1853,7 @@ Base: `main` em d67327d (v1.9.1 publicada). As decisões P1 a P12 são do usuár
 
 ### 16.2 Divisão (P1)
 
-> **Substituída pela 16.10.2:** são três versões; a v1.10.0 é "Rotinas e tarefas".
+> **Substituída pela 16.10.2 e pela seção 17:** a v1.10.0 é "Rotinas e tarefas"; o adaptativo, o calendário, a busca e o target 36 (P4, P5, P6 e P11 da 16.1) são da **v1.13.0**.
 
 | Versão | Nome | Conteúdo |
 |--------|------|----------|
@@ -1901,7 +1901,7 @@ título cortado do editor em paisagem, leia-se **v1.11.0**.
 
 ### 16.4 Tarefa repetida: qual ocorrência um registro satisfaz
 
-> **Movida pela 16.10.2:** esta regra e a 16.5 passam para a **v1.11.0**. O desenho não muda.
+> **Movida pela 16.10.2:** esta regra e a 16.5 passam para a **v1.11.0**. O desenho não muda; o escopo da v1.11.0 está na seção 17.
 
 Até a v1.9.1 a tarefa que se repete nunca ficava atrasada: o estado era só "hoje" ou "próxima".
 E concluir num dia que não é dia dela só gravava o registro daquele dia (15.6).
@@ -1965,7 +1965,7 @@ Ordem de corte: primeiro a P3 (a regra do atraso fica); depois nada mais da E0 �
 
 ### 16.8 Fora da v1.10.0
 
-- **v1.11.0:** o que a 16.2 lista.
+- **v1.11.0:** o que a 16.2 lista (v1.13.0 pela seção 17).
 - **Sem versão marcada:** lista e detalhe lado a lado; adiamento que sobrevive a reinício e
   aparece no diagnóstico; alarme próprio do widget Resumo; Material 3 Expressive.
 - **Com parecer próprio no ADR-0003, quando pedido:** reaviso de bloco em troca de fuso para
@@ -2004,6 +2004,8 @@ a 16.6 e a 16.7. Corrige também o ADR-0001 (seção 9 de lá). As decisões sã
   já existia, sem a quarta aba).
 
 #### 16.10.2 Divisão das versões
+
+> **Renumerada pela seção 17:** a v1.12.0 passou a ser o Treino (ADR-0004); o adaptativo, o calendário e a busca foram para a **v1.13.0**.
 
 | Versão | Nome | Conteúdo |
 |--------|------|----------|
@@ -2115,7 +2117,7 @@ T2 corre em paralelo com T1 e T3. Ordem de corte: primeiro a tarefa aninhada no 
 | Índice único falhando na migração e travando a abertura do app | Criado por último, depois da limpeza; teste com listas compartilhadas e vínculos órfãos; pode sair na revisão da T1 |
 | Regras da migração e do restauro divergindo | Funções puras únicas e teste cruzado |
 | Lista de tarefa concluída e escondida fica fora de alcance | Aceito; não é dado perdido, a tarefa a mantém |
-| Barra mexida agora e de novo na v1.12.0 | Aceito pelo usuário ao tirar a aba agora |
+| Barra mexida agora e de novo na v1.12.0 (aba Treino) e na v1.13.0 (seção 17) | Aceito pelo usuário ao tirar a aba agora |
 | Dado parado no banco (coluna e tabela sem uso) | Registrado; limpeza só com parecer próprio |
 
 **Confirmado pelo usuário em 2026-11-25**, depois da primeira redação desta subseção: a cópia da
@@ -2183,7 +2185,7 @@ qual rotina está dentro. É a mesma classe do horário escondido da 15.7.
 
 Outros achados da conferência, fora desta versão: indicador de repetição na tarefa da trilha e
 data e hora na linha das atrasadas vão para a v1.11.0, junto com a regra das repetidas; trilha
-curta em paisagem com fonte 2.0 é da v1.12.0; o widget não intercala tarefas e rotinas, o que não
+curta em paisagem com fonte 2.0 é da v1.12.0 (v1.13.0 pela seção 17); o widget não intercala tarefas e rotinas, o que não
 é defeito e fica sem versão. Não são defeitos: a mensagem de Desfazer cobrir a linha de baixo, o
 botão flutuante cobrir o círculo de uma linha que passa por baixo ao rolar, e a quebra de palavra
 em 320dp com fonte 2.0 (limite aceito na 14.13).
@@ -2257,6 +2259,8 @@ rotinas, com autorização dele, e não tem volta sem o backup. O CHANGELOG avis
 
 **Registrado para depois:**
 
+> **Renumerado pela seção 17:** a v1.12.0 passou a ser o Treino (ADR-0004); o que está abaixo como v1.12.0 é da **v1.13.0**.
+
 - **v1.11.0:** perfil (acima); regra das tarefas repetidas (16.4, 16.5; ADR-0003, seção 9);
   indicador de repetição na tarefa da trilha e data e hora na linha das atrasadas (P52).
 - **v1.12.0:** adaptativo, calendário, busca e target 36 (16.2); trilha curta em paisagem com
@@ -2279,3 +2283,298 @@ restaurados e conferidos no fim.
   backup exportado **antes** de atualizar, que é o da P43.
 - Atalho antigo fixado abre a aba Tarefas; a aba Listas aberta antes da atualização reabre na
   Hoje, sem erro.
+
+## 17. Emenda de 2026-11-30 — escopo da v1.11.0 e renumeração das versões
+
+Base: `main` em 1f59736 (v1.10.0), banco 12, backup versão 7. Branch `feat/repetidas-v1.11.0`.
+
+### 17.1 Versões
+
+O usuário pediu a aba Treino (ADR-0004) e aceitou que ela seja uma versão própria (P64).
+
+| Versão | Nome | Conteúdo | Branch |
+|--------|------|----------|--------|
+| **v1.11.0** | Tarefas repetidas | Esta seção | `feat/repetidas-v1.11.0` |
+| **v1.12.0** | Treino | ADR-0004 | `feat/treino-v1.12.0` |
+| **v1.13.0** | Adaptativo, calendário e busca | O que a 16.2 lista, com o target 36, e o que a 16.10.9 registrava para a v1.12.0 |  |
+
+Onde este ADR diz "v1.12.0" para o adaptativo, o calendário, a busca, o target 36, a trilha curta
+em paisagem e os dois apertos em 320dp com fonte 2.0, leia-se **v1.13.0**. As passagens antigas
+receberam nota.
+
+### 17.2 O que entra na v1.11.0, nesta ordem
+
+1. **Baseline Profile com as rotinas.** Primeiro item, não o último: `ui/routines` e
+   `ui/routineeditor` estão fora do perfil há três versões (16.10.9), e deixar para o fechamento
+   foi o que falhou nas três. Aceite por linhas por pacote (15.12), com esses dois pacotes
+   presentes. A jornada das rotinas volta ao topo da lista antes de procurar o item. Se as
+   telas da versão mudarem depois, o perfil é gerado de novo no fechamento; se essa segunda
+   geração falhar, fica o do início, que já cobre as rotinas.
+2. **Regra das tarefas repetidas:** 16.4 e 16.5, sem mudança de desenho, e o lembrete da
+   ocorrência concluída adiantada (ADR-0003, seção 9).
+3. **P52:** indicador de repetição na tarefa da trilha da Hoje, e data e hora na linha das
+   atrasadas. Vem depois do item 2 porque é a regra nova que põe tarefa repetida em "Atrasadas",
+   e a data na linha é o que diz de qual ocorrência se trata.
+
+**Sem migração.** Banco continua 12 e backup na versão 7; onde a 16.4 diz 11 e 6, valia para a
+base da época. Nenhuma dependência nova, nenhuma permissão nova.
+
+### 17.3 Etapas
+
+| Etapa | Conteúdo | Aceite |
+|-------|----------|--------|
+| E0 | Perfil (item 1) | Linhas de `ui/routines` e `ui/routineeditor` no perfil; suíte verde |
+| E1 | Regra no domínio (16.4), sem tela | O da 16.7. Revisão do arquiteto linha a linha antes dos testes |
+| E2 | Leitores da regra e lembrete (16.5; ADR-0003, seção 9), depois da E1 | O da 16.7, com a atualização feita por cima da **v1.10.0** |
+| E3 | P52 | Leitor de tela diz que a tarefa se repete; linha das atrasadas legível em 320dp com fonte 2.0 |
+| E4 | Fechamento | Tamanho do APK; matriz manual no release com R8; atualização por cima da v1.10.0 |
+
+Ordem de corte: primeiro a conclusão adiantada (P3), ficando a regra do atraso; depois a P52. O
+perfil não é corte.
+
+### 17.4 Riscos
+
+| Risco | Mitigação |
+|-------|-----------|
+| Regra de estado lida por cinco superfícies dando números diferentes | Uma função só no domínio (16.5); teste que compara as superfícies com os mesmos dados |
+| Lembrete que não toca quando devia, ou toca em ocorrência já feita | Commit próprio; teste do agendador e do catch-up com ocorrência consumida; caso de emulador em soneca |
+| Lembrete pendente na atualização por cima da v1.10.0 | Caso da matriz: não duplica nem perde aviso |
+| Perfil falhar de novo | É o primeiro item; as regras de jornada da 15.12 e da 16.10.9 valem |
+| Trabalho em paralelo com a v1.12.0 | As duas branches saem de 1f59736. A v1.12.0 é a única que mexe em banco e backup; a v1.11.0 sai primeiro e a do Treino é atualizada sobre ela. Pontos de encontro esperados: navegação, `KalendrysApp`, CHANGELOG e número de versão |
+
+**Abertura a frio:** segue não medida. Só com o aparelho do usuário liberado por ele, com backup
+exportado antes; no emulador não se tenta.
+
+### 17.5 Revisão da E1: bordas, condições da E2 e limites (2026-11-30)
+
+A regra da 16.4 está em `domain/TaskRepetition` (estado da tarefa, "esta ocorrência está
+satisfeita?" e a data a partir da qual os registros são lidos), com a ocorrência anterior em
+`ReminderRecurrence` e `TaskSchedule`. Lida linha a linha no commit 0a50d2d: **aprovada.**
+
+**Leitura da janela.** A janela é de **cada ocorrência**: do dia dela (inclusive) ao dia da
+próxima (exclusive). Uma ocorrência está satisfeita se a janela dela tem registro, ou se a janela
+da anterior tem dois ou mais. Cada janela só olha a anterior, então só uma ocorrência fica
+consumida. É a tabela da 16.4, dita por ocorrência.
+
+**Bordas fechadas** (as que a 16.4 deixou para esta revisão):
+
+1. Registro no próprio dia da ocorrência é da janela dela.
+2. Registro anterior à primeira ocorrência (a data da tarefa) não satisfaz nada. A alternativa,
+   valer como adiantada da primeira, faria uma tarefa antiga com a data mudada para frente nascer
+   concluída e com o lembrete calado. Errar para o lado de não contar custa um toque; para o
+   outro, um aviso perdido.
+3. Tarefa sem data ou sem repetição não passa pela regra: segue o estado de sempre. Cobre a
+   tarefa que deixou de repetir.
+4. Repetição personalizada sem dia utilizável nunca ocorre: fica "próxima", sem data.
+5. O dia de um registro é o do fuso em uso, como no resto do app.
+6. Os registros são lidos a partir da ocorrência anterior à mais recente até hoje. Isso basta
+   também para a pergunta do lembrete sobre a próxima ocorrência.
+
+**Condições para a E2,** antes do código:
+
+- **C1. Concluir é idempotente por ocorrência.** Como a regra conta registros, um registro
+  duplicado deixa de ser só sujeira no histórico: consome a próxima ocorrência e cala o lembrete
+  dela. Notificação e widget concluindo a mesma tarefa, ou um toque duplo, bastam. Cada
+  superfície diz **qual** ocorrência está concluindo (a de hoje, a atrasada ou a próxima), e o
+  repositório, sob a trava dele, só grava se essa ocorrência ainda não está satisfeita. Vale para
+  Hoje, aba Tarefas, widgets, ação da notificação e a oferta de concluir pela lista.
+  Quando a superfície não informa a ocorrência, vale a regra da 17.6 (A1): nunca adianta.
+- **C2. Desfazer** remove exatamente o registro que aquela conclusão gravou, não o último da
+  tarefa.
+- **C3. Leitores** pedem os registros pela data que o domínio dá, por tarefa, e nenhum refaz a
+  janela por conta própria (16.5).
+
+**Limites da regra.** Sem coluna nova não há como evitá-los, e a versão é sem migração. Foram ao
+usuário como perguntas, com recomendação de aceitar; **ainda sem resposta**, e o desenvolvimento
+segue assumindo o aceite.
+
+| # | Limite | Recomendação |
+|---|--------|--------------|
+| P65 | Tarefa repetida nova, concluída antes do primeiro dia dela: o registro não conta (borda 2) | Aceitar; a E2 não oferece concluir adiantado antes da primeira ocorrência, para o toque não parecer defeito |
+| P66 | Mudar a repetição de frequente para espaçada (diária para semanal) com registros recentes: a próxima ocorrência aparece feita adiantada e o lembrete dela não toca, uma vez; depois se corrige sozinho | Aceitar. Reancorar a data na mudança não serve: estraga a mensal de dia 31 e a fase do "a cada N" |
+
+Há teste afirmando o comportamento da P66 e o de dois registros no mesmo dia numa tarefa semanal
+(commit 04a25fa), para nenhum dos dois mudar sem decisão.
+
+### 17.6 Revisão da E2: leitores, lembrete e concluir (2026-11-30)
+
+Lida linha a linha em `dev/forja` (commits 31e3324 e e03c659): **aprovada com dois ajustes,** os
+dois sobre o que acontece quando ninguém diz qual ocorrência. Os ajustes entraram nos commits
+15c2520 e d27eae9 e foram **conferidos contra esta nota: conformes.**
+
+**As condições da 17.5.** C1: Hoje, aba Tarefas, widget e notificação informam a ocorrência; o
+caminho sem ocorrência é o ajuste A1. C2: o Desfazer apaga o registro devolvido por aquela
+conclusão, e conclusão que não gravou nada não oferece Desfazer. C3: uma consulta para a lista
+inteira, cortada por tarefa pela data que o domínio dá; agendador, catch-up, diagnóstico, o
+"próximo" da Hoje e a oferta da lista fazem a mesma pergunta ao domínio. O conjunto das tarefas
+feitas hoje é um só para Hoje, aba Tarefas, widget e resumo, e passa a incluir a repetida cuja
+ocorrência de hoje foi consumida adiantada.
+
+**A1. Sem ocorrência informada, o repositório nunca adianta.** Como estava, a ocorrência ausente
+era resolvida sob a trava para "a que o estado oferece", e no estado "próxima" isso é adiantar.
+Dois toques em Concluir numa tarefa atrasada: o primeiro concluía a atrasada, o segundo consumia
+a próxima e calava o lembrete dela. Regra: ocorrência ausente só resolve para a ocorrência **em
+aberto** (a atrasada ou a de hoje); se não há, nada é gravado. Adiantar exige a ocorrência
+explícita, e o detalhe, que é onde se adianta, passa a que ele mostrou.
+
+**A2. Desfazer o adiantado depois que o dia vira.** O detalhe só oferecia desfazer com registro
+de hoje, e a Hoje procurava um registro do dia mostrado: quem adiantou ontem não tinha como
+voltar, e no dia da ocorrência consumida a tarefa aparecia riscada sem ação. Regra: havendo
+ocorrência consumida adiantada (a próxima, ou a de hoje satisfeita sem registro de hoje), detalhe
+e Hoje oferecem desfazer, e o registro apagado é o **mais recente** da tarefa, que nesses dois
+casos é sempre o que adiantou. A ocorrência e o lembrete voltam (16.5; ADR-0003, seção 9).
+
+**A3. Ocorrência informada que o registro não pode concluir** (achado nos testes da E2;
+entregue no commit 9ac668f e **conferido contra esta nota: conforme**). "Concluir" na notificação podia não gravar nada, em
+silêncio, e a notificação sumia: acontece quando o dia que ela carrega não é dia da tarefa (fuso
+trocado, data editada com a notificação na tela, notificação antiga sem dia). Antes da E2
+gravava. Regra, num lugar só, o concluir do repositório, sob a trava: se a ocorrência informada
+não pode ser concluída por aquele registro e **não é futura**, tenta-se a ocorrência em aberto no
+dia do registro, a mesma do A1; se não há, nada é gravado, porque já estava feita. Ocorrência
+informada futura nunca usa essa reserva: a tela velha que pede a próxima com a atual aberta
+continua sem gravar. A reserva só resolve para a atrasada ou a de hoje, então nunca adianta, e
+num toque duplo a segunda chamada não encontra nada em aberto. A notificação antiga sem dia passa
+a ir sem ocorrência. A mesma regra resolve o widget ou a tela de ontem tocados depois da
+meia-noite numa tarefa diária: grava a de hoje.
+
+**Decisões sobre as propostas do desenvolvedor:**
+
+- A oferta de concluir pela lista não informa a ocorrência: aceito, com a regra do A1 (ela só
+  aparece com a tarefa pendente). O detalhe informa.
+- **Tarefa concluída hoje não oferece adiantar a próxima.** Uma diária não se adianta pela tela.
+  Fecha a porta do segundo registro no mesmo dia. Adiantar é pelo detalhe, não pela lista.
+
+**Limite novo, aceito (L3).** Depois que o dia de uma ocorrência consumida adiantada passa, não
+dá para adiantar a seguinte até ela chegar: um registro só confirmaria a atual. A tela não
+oferece, então não engana.
+
+**Limite aceito nesta versão.** Na Hoje de um dia passado, a tarefa repetida já satisfeita por
+um registro de outro dia aparece pendente, e o toque não grava. Não perde dado nem lembrete; só
+mostra o passado errado. O conserto é a linha do dia passado fazer a mesma pergunta ao domínio.
+
+**Troca de fuso.** A pergunta "satisfeita?" exige que o dia do toque seja dia da tarefa pela data
+dela. Um lembrete perto da meia-noite, depois de uma troca de fuso, pode tocar num dia local que
+não é dia da tarefa, e então toca mesmo com a tarefa concluída. Borda rara; há teste afirmando o
+comportamento, para ele não mudar sem decisão.
+
+**Escopo conferido:** nada de banco, migração ou backup; no banco só uma leitura nova das
+conclusões de uma tarefa a partir de uma data.
+
+### 17.7 Desenho da E3: repetição e data na Hoje (P52)
+
+A aba Tarefas já cumpre a P52 desde a E2 (a repetida atrasada aparece em "Atrasadas" com a data
+da ocorrência em aberto). Falta a Hoje.
+
+- **Ícone de repetição,** decorativo, ao lado do título nas duas linhas da Hoje: a da trilha
+  (inclusive a tarefa aninhada num bloco de rotina, 16.10.8) e a das seções (atrasadas, hoje sem
+  horário, sem data). O ícone não tira largura do título em 320dp com fonte 2.0: se o título
+  quebra, o ícone fica na primeira linha.
+- **Atrasadas na Hoje:** segunda linha sob o título, no mesmo formato da aba Tarefas (data
+  relativa; horário do lembrete, só se a tarefa tem lembrete; cor de erro; quebra de linha em
+  tela estreita). A data é a da ocorrência em aberto que o retrato já traz, ou a data da tarefa;
+  **a tela não recalcula a ocorrência.**
+- **Peças comuns** (o item de data e hora e o rótulo de data) vão para `ui/components`, movidas
+  sem mudança: os testes da aba Tarefas passam sem edição.
+- **Leitor de tela:** trilha, "Tarefa às 09:00, título, se repete", com "dentro de <rotina>" por
+  último; seção, "Tarefa, título, se repete"; atrasada, "Tarefa atrasada de ontem às 09:00,
+  título, se repete", sem o horário quando não há lembrete. Ícone e segunda linha ficam fora da
+  árvore, para não ler duas vezes.
+- **Widget e resumo não mudam.**
+- **Alcance:** só `ui/today`, `ui/components` e textos. Nada de domínio, repositório ou retrato;
+  campo novo no retrato pede consulta antes.
+
+Testes: semântica das leituras (trilha, seção, atrasada com e sem lembrete, com e sem repetição);
+no emulador, a linha das atrasadas em 320dp com fonte 2.0.
+
+**Revisão da E3 (2026-11-30).** Lida linha a linha em `dev/forja`, commit 3150da6: **aprovada,**
+sem ajuste. O ícone vai dentro do texto do título, antes dele, com o tamanho da letra: fica na
+primeira linha, acompanha a fonte e não reserva coluna. A data e a hora das atrasadas são
+montadas no ViewModel da Hoje a partir do que o retrato traz; nada mudou no retrato, no domínio
+nem no repositório. As peças comuns foram movidas sem mudança e nenhum teste da aba Tarefas foi
+editado. Observação, sem pedido: a tela decide "se repete" pelo tipo de repetição gravado; uma
+personalizada antiga sem dia utilizável, que o resto do app lê como "não repete", ganharia o
+ícone se chegasse à Hoje, o que hoje não acontece porque ela nunca ocorre.
+
+### 17.8 Achados do emulador no fechamento: textos do detalhe e quebra do ícone (2026-11-30)
+
+A versão foi aprovada no emulador com dois achados. Os dois entram na v1.11.0: são texto e
+quebra de linha, sem regra nova.
+
+**Textos do detalhe.** O estado da tarefa repetida dizia "Pendente hoje" mesmo quando a
+ocorrência que o botão conclui não é a de hoje, e depois de adiantar dizia "Concluída hoje",
+sem dizer qual ocorrência foi consumida. Regra, pela data que o domínio dá (a ocorrência do
+estado da repetição e a ocorrência consumida adiantada); **a tela não calcula a data:**
+
+| Situação | Texto |
+|---|---|
+| Pendente, ocorrência de hoje | Pendente hoje |
+| Pendente, ocorrência de um dia anterior | Atrasada: `<data>` |
+| Sem registro que valha e ocorrência em dia futuro (inclui os limites L1 e L3) | Próxima: `<data>` |
+| Ocorrência consumida adiantada, feita hoje ou em outro dia (A2) | Concluída adiantada: `<data da ocorrência>` |
+| Há registro de hoje que não adiantou: a de hoje, ou a atrasada concluída hoje | Concluída hoje às `<hora>` (como está) |
+
+A data usa o rótulo comum de `ui/components` (hoje, amanhã, ontem, ou dia da semana e data). O
+botão continua "Concluir". O aviso de desfazer, quando a conclusão foi de ocorrência futura, diz
+"Tarefa de `<data>` concluída"; nos outros casos continua "Tarefa concluída". A tarefa sem
+repetição não muda.
+
+**Ícone de repetição na Hoje.** Em 320dp com fonte 2.0 o ícone ficava sozinho na primeira linha
+e o título caía inteiro para a segunda, cortado. Regra que completa a 17.7: **não há quebra de
+linha entre o ícone e a primeira palavra** (espaço não separável no lugar do espaço comum). Se a
+primeira palavra não cabe ao lado do ícone, ela quebra por dentro e o título segue usando as
+duas linhas. Conferência no emulador em 320dp com fonte 2.0, com título de uma palavra longa e
+com título de várias palavras.
+
+Testes: os cinco textos pelo estado da tela do detalhe; o aviso de desfazer com e sem ocorrência
+futura; a leitura do leitor de tela da Hoje não muda.
+
+**Conferência da entrega (2026-11-30).** Lida em `dev/forja`, commit c51db70: **conforme, com um
+ajuste.** O estado e a data saem do domínio, o ViewModel expõe e a tela só escolhe o texto; o
+aviso de desfazer leva a data só quando a ocorrência concluída é futura; o espaço depois do
+ícone é o não separável. O ajuste: a tarefa atrasada concluída hoje caía em "Próxima: `<data>`"
+com o círculo marcado e o botão de desfazer, porque o estado do domínio já fala da ocorrência
+seguinte. A última linha da tabela foi reescrita para dizer isso sem ambiguidade (a primeira
+redação falava só da ocorrência de hoje): registro de hoje que não adiantou é "Concluída hoje".
+O ajuste entrou no commit a76185b e foi **conferido: conforme.**
+
+### 17.9 Fechamento da v1.11.0 (2026-11-30)
+
+Commit final `e89fa0f` (versionCode 11100). CI verde nesse commit: 172 suítes, 1384 testes, 0
+falhas; lint sem erro. Banco 12 e backup versão 7, os mesmos da v1.10.0: a versão não tem
+migração nem mudança de backup.
+
+**O que entrou.** E0 (perfil com as rotinas), E1 (regra das repetidas no domínio), E2 (leitores,
+lembrete e concluir) e E3 (P52: repetição e data na Hoje), todas aprovadas na revisão, com os
+ajustes entregues e conferidos (17.5 a 17.8). Nada foi cortado. Também entrou a correção de uma
+fragilidade que vinha da v1.10.0: o "Adicionar lista" da tarefa usava o título do estado
+derivado do banco, e não o do campo (commit 3c35ea1).
+
+**Testes.** Os dois testadores aprovaram, o segundo no emulador; o reteste final foi no commit
+3d9a3f8, sem falha fatal nem aplicativo sem resposta.
+
+**Baseline Profile: fica o da E0** (commit 50dc15d), como a 17.2 previa para este caso. A geração
+do fechamento foi interrompida pela vigia de memória da máquina de build, não por falha de
+jornada. O perfil cobre `ui/routines` e `ui/routineeditor`, que era a dívida de três versões.
+Fica de fora o que mudou depois dele: a linha da tarefa na Hoje (P52) e o cartão de estado do
+detalhe. **Primeiro item da v1.12.0, quando chegar o fechamento dela:** gerar o perfil de novo,
+com folga de memória na máquina.
+
+**APK de release com R8.** 3.379.531 B, contra 3.360.179 B da v1.10.0: 19.352 B a mais (0,58%).
+Verificação do R8 sem erro.
+
+**Abertura a frio: NÃO MEDIDA,** pela quarta versão seguida (14.14, 15.12, 16.9, 16.10.9). O
+aparelho do usuário não foi liberado e no emulador não se tenta.
+
+**Limites conhecidos, com que a versão sai:**
+
+- **P65 (L1)** e **P66 (L2)** da 17.5: a pergunta foi feita ao usuário com recomendação de
+  aceitar e **ainda não tem resposta.** A versão foi construída supondo o aceite; se a resposta
+  for outra, é mudança de regra, não correção.
+- **L3** (17.6): depois que o dia de uma ocorrência consumida adiantada passa, a seguinte só pode
+  ser adiantada quando chegar.
+- **N2** (17.6): a Hoje de um dia passado mostra pendente a repetida que foi satisfeita por
+  registro de outro dia.
+- **Trilha da Hoje em 320dp com fonte 2.0:** a primeira palavra do título de uma repetida pode
+  quebrar no meio, colada ao ícone. É a consequência escolhida na 17.8, no lugar do ícone sozinho
+  na linha.
+- **Detalhe:** o aviso de desfazer cobre por instantes o botão "Desfazer conclusão".

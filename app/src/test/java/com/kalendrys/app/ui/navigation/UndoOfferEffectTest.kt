@@ -399,7 +399,7 @@ class UndoOfferEffectTest {
     @Test
     fun `tarefa concluida mostra Tarefa concluida e Desfazer apaga o registro`() {
         val task = runBlocking { repository.addTask("Pagar conta") }
-        val logId = runBlocking { repository.logCompletion(task.id) }
+        val logId = runBlocking { repository.logCompletion(task.id)!! }
 
         offers.offer(UndoTarget.CompletedTask(logId))
         advance()
@@ -412,6 +412,17 @@ class UndoOfferEffectTest {
             runBlocking { testDb.db.completionLogDao().byId(logId) } == null
         }
         assertNull(offers.pending.value)
+    }
+
+    @Test
+    fun `17_8 - ocorrencia futura concluida adiantada mostra Tarefa de amanha concluida`() {
+        val task = runBlocking { repository.addTask("Pagar conta") }
+        val logId = runBlocking { repository.logCompletion(task.id)!! }
+
+        offers.offer(UndoTarget.CompletedTask(logId, futureOccurrence = java.time.LocalDate.now().plusDays(1)))
+        advance()
+
+        compose.onNodeWithText("Tarefa de amanhã concluída").assertIsDisplayed()
     }
 
     @Test
