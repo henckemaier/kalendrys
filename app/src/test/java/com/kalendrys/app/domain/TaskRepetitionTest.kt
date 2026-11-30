@@ -119,6 +119,27 @@ class TaskRepetitionTest {
         assertEquals(monday.plusDays(14), s.occurrence)
     }
 
+    @Test
+    fun `T1 - dois registros no mesmo dia numa semanal consomem a proxima`() {
+        val s = state(weekly, monday, monday, monday)
+        assertEquals(Status.DONE_TODAY, s.status)
+        assertEquals(monday.plusDays(7), s.consumedAhead)
+        assertEquals(Status.DONE_TODAY, state(weekly, monday.plusDays(7), monday, monday).status)
+        assertTrue(TaskRepetition.isSatisfied(weekly, monday.plusDays(7), listOf(at(monday), at(monday)), zone))
+    }
+
+    @Test
+    fun `T2 - diaria com um registro por dia que passa a semanal consome a proxima semanal (limite L2)`() {
+        // Diária concluída todo dia de 02/11 a 12/11 (quinta); hoje vira semanal de segunda.
+        val today = monday.plusDays(10)
+        val history = (0L..10L).map { monday.plusDays(it) }.toTypedArray()
+        val s = state(weekly, today, *history)
+        // Janela da segunda 09/11 tem 4 registros (09 a 12): a de 09 feita e a de 16/11 consumida.
+        assertEquals(Status.UPCOMING, s.status)
+        assertEquals(monday.plusDays(14), s.consumedAhead)
+        assertEquals(monday.plusDays(21), s.occurrence)
+    }
+
     // ---- Diária: nunca atrasa ----
 
     @Test
