@@ -7,6 +7,7 @@ import com.kalendrys.app.data.local.entity.Task
 import com.kalendrys.app.data.repository.AppClock
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.TaskRepository
+import com.kalendrys.app.data.repository.WorkoutRepository
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,12 @@ sealed interface UndoTarget {
      * [RoutineRepository.restoreOccurrenceException], que só age se o dia ainda está pulado.
      */
     data class SkippedRoutine(val routineId: Long, val epochDay: Long, val previous: RoutineOverride?) : UndoTarget
+
+    /**
+     * Treino concluído pelo modo treino (v1.12.0, ADR-0004 3): o Desfazer é o
+     * [WorkoutRepository.undoFinish], que reabre a sessão e só tira a conclusão da rotina que [finish] gravou.
+     */
+    data class FinishedWorkout(val finish: WorkoutRepository.Finish) : UndoTarget
 }
 
 /**
@@ -91,6 +98,8 @@ class UndoOffers(
     private val scope: CoroutineScope,
     /** O relógio do app (v1.10.0, 16.3): validade das ofertas e instante das conclusões. */
     private val clock: AppClock,
+    /** O treino (v1.12.0): concluir pelo modo treino com Desfazer. Nulo nos testes que não o usam. */
+    private val workouts: WorkoutRepository? = null,
 ) {
     private val nextId = AtomicLong()
     private val _pending = MutableStateFlow<UndoOffer?>(null)
@@ -144,6 +153,15 @@ class UndoOffers(
      */
     fun completeRoutine(routineId: Long, date: LocalDate, today: LocalDate): Job = scope.launch {
         if (routines.complete(routineId, date, today)) offer(UndoTarget.CompletedRoutine(routineId, date.toEpochDay()))
+    }
+
+    /**
+     * CONCLUIR O TREINO E OFERECER (v1.12.0, ADR-0004 3): o modo treino só pede e fecha. Concluir recusado
+     * (sem série feita, ou já encerrado) não oferece nada.
+     */
+    fun finishWorkout(sessionId: Long): Job = scope.launch {
+        val finish = workouts?.finish(sessionId) ?: return@launch
+        offer(UndoTarget.FinishedWorkout(finish))
     }
 
     /** PULAR E OFERECER a ocorrência de [routineId] em [date] (v1.9.0, E4: a Hoje só pede). */
@@ -210,6 +228,7 @@ class UndoOffers(
                 is UndoTarget.CompletedTask -> tasks.undoCompletion(target.logId)
                 is UndoTarget.CompletedRoutine -> routines.uncomplete(target.routineId, LocalDate.ofEpochDay(target.epochDay))
                 is UndoTarget.SkippedRoutine -> routines.restoreOccurrenceException(target.routineId, target.epochDay, target.previous)
+                is UndoTarget.FinishedWorkout -> workouts?.undoFinish(target.finish)
             }
         }
         finish(offer)

@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
@@ -79,6 +81,12 @@ import com.kalendrys.app.ui.tasks.TaskListScreen
 import com.kalendrys.app.ui.today.TodayScreen
 import com.kalendrys.app.ui.routines.ALL_ROUTINES_ROUTE
 import com.kalendrys.app.ui.routines.AllRoutinesScreen
+import com.kalendrys.app.ui.workout.WORKOUT_SAVED_ROUTE
+import com.kalendrys.app.ui.workout.WORKOUT_TAB_ROUTE
+import com.kalendrys.app.ui.workout.WorkoutTabScreen
+import com.kalendrys.app.ui.workout.workoutDestinations
+import com.kalendrys.app.ui.workout.workoutRoutineRoute
+import com.kalendrys.app.ui.workout.workoutSessionRoute
 import java.time.LocalDate
 
 enum class AppTab(
@@ -96,6 +104,9 @@ enum class AppTab(
     Today("routines", R.string.tab_today, Icons.Filled.Today, Icons.Outlined.Today),
     Tasks("tasks", R.string.tab_tasks, Icons.Filled.TaskAlt, Icons.Outlined.TaskAlt),
     Calendar("calendar", R.string.tab_calendar, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+
+    /** Treino (v1.12.0, ADR-0004 4.4): quarta aba, depois de Calendário; rota nova, sem estado antigo. */
+    Workout(WORKOUT_TAB_ROUTE, R.string.tab_workout, Icons.Filled.FitnessCenter, Icons.Outlined.FitnessCenter),
 }
 
 /**
@@ -202,6 +213,16 @@ fun KalendrysNavHost(
                         onNewTask = openNewTask,
                     )
                 }
+                composable(AppTab.Workout.route) {
+                    WorkoutTabScreen(
+                        onOpenRoutine = { navController.navigate(workoutRoutineRoute(it)) },
+                        onOpenSession = { navController.navigate(workoutSessionRoute(it)) },
+                        onOpenSaved = { navController.navigate(WORKOUT_SAVED_ROUTE) { launchSingleTop = true } },
+                        onOpenSettings = openSettings,
+                        onNewRoutine = { navController.navigate(routineEditorRoute()) },
+                    )
+                }
+                workoutDestinations(navController, onOpenRoutineEditor = openRoutine)
                 composable(LEGACY_LISTS_ROUTE) {
                     LaunchedEffect(Unit) { navController.openTab(AppTab.Tasks) }
                 }

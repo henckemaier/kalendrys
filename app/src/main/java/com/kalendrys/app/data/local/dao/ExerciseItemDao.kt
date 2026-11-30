@@ -15,6 +15,10 @@ interface ExerciseItemDao {
     @Query("SELECT * FROM exercise_item WHERE routineId = :routineId ORDER BY position, id")
     fun observeByRoutine(routineId: Long): Flow<List<ExerciseItem>>
 
+    /** Todos os exercícios, reativo (a aba Treino conta os de cada rotina; v1.12.0). */
+    @Query("SELECT * FROM exercise_item ORDER BY routineId, position, id")
+    fun observeAll(): Flow<List<ExerciseItem>>
+
     /** A lista de uma rotina, leitura única (sem Flow). */
     @Query("SELECT * FROM exercise_item WHERE routineId = :routineId ORDER BY position, id")
     suspend fun byRoutine(routineId: Long): List<ExerciseItem>

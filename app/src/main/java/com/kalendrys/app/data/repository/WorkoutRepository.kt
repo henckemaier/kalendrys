@@ -55,8 +55,14 @@ class WorkoutRepository(
     val lastFinishedByRoutine: Flow<Map<Long, WorkoutSession>> =
         dao.observeLastFinishedByRoutine().map { sessions -> sessions.associateBy { it.routineId } }
 
+    /** A sessão [sessionId] como está no banco (null se descartada); o modo treino não guarda cópia. */
+    fun observeSession(sessionId: Long): Flow<WorkoutSession?> = dao.observeSession(sessionId)
+
     /** As séries feitas na sessão [sessionId], na ordem em que foram feitas. */
     fun observeSets(sessionId: Long): Flow<List<WorkoutSet>> = dao.observeSetsOf(sessionId)
+
+    /** As séries feitas na sessão [sessionId], leitura única. */
+    suspend fun setsOf(sessionId: Long): List<WorkoutSet> = dao.setsOf(sessionId)
 
     /** O resultado de [start]: a [session] em andamento, e se ela foi criada agora ([created]). */
     data class Start(val session: WorkoutSession, val created: Boolean)

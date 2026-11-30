@@ -24,6 +24,10 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_session WHERE id = :id")
     suspend fun sessionById(id: Long): WorkoutSession?
 
+    /** A sessão [id], reativa (o modo treino mostra o banco; v1.12.0, W3). */
+    @Query("SELECT * FROM workout_session WHERE id = :id")
+    fun observeSession(id: Long): Flow<WorkoutSession?>
+
     /** A sessão em andamento (sem fim); a mais recente, se por defeito houver mais de uma. */
     @Query("SELECT * FROM workout_session WHERE finishedAt IS NULL ORDER BY startedAt DESC, id DESC LIMIT 1")
     suspend fun inProgress(): WorkoutSession?

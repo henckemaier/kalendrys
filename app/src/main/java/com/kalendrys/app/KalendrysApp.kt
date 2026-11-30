@@ -137,7 +137,7 @@ class KalendrysApp : Application() {
     val newTaskPanel: NewTaskPanel by lazy { NewTaskPanel(repository, appScope) }
 
     /** Desfazer das exclusões que fecham a tela (tarefa e rotina), na origem; só em memória (E0-D, P8). */
-    val undoOffers: UndoOffers by lazy { UndoOffers(repository, routineRepository, appScope, clock) }
+    val undoOffers: UndoOffers by lazy { UndoOffers(repository, routineRepository, appScope, clock, workoutRepository) }
 
     /**
      * Backup/restauro completo. Depois de restaurar (substitui tudo), reagenda os alarmes e

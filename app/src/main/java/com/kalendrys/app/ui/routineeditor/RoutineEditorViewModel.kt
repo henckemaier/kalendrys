@@ -482,24 +482,28 @@ class RoutineEditorViewModel(
         reps: Int,
         load: String?,
         restSeconds: Int?,
+        /** O guia que o diálogo mostrou e a pessoa confirmou (O2 da revisão da W1). */
+        guide: String,
         saveForReuse: Boolean = false,
     ) {
         if (name.isBlank()) return
-        // O diálogo ainda não tem o guia (W3): editar PRESERVA o do exercício, e o salvo copia esse guia.
-        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds, item.guide))
+        if (saveForReuse) saveForReuse(ExerciseFields(name, sets, reps, load, restSeconds, guide))
         if (isNew) {
-            val fields = ExerciseFields(name, sets, reps, load, restSeconds).normalized()
+            val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide).normalized()
             newExercises.update { list ->
                 list.map {
                     if (it.id != item.id) {
                         it
                     } else {
-                        it.copy(name = fields.name, sets = fields.sets, reps = fields.reps, load = fields.load, restSeconds = fields.restSeconds)
+                        it.copy(
+                            name = fields.name, sets = fields.sets, reps = fields.reps, load = fields.load,
+                            restSeconds = fields.restSeconds, guide = fields.guide,
+                        )
                     }
                 }
             }
         } else {
-            enqueueAction { exerciseRepository.update(item, name, sets, reps, load, restSeconds) }
+            enqueueAction { exerciseRepository.update(item, name, sets, reps, load, restSeconds, guide) }
         }
     }
 
@@ -531,10 +535,9 @@ class RoutineEditorViewModel(
         addExerciseItem(saved.name, saved.sets, saved.reps, saved.load, saved.restSeconds, guide = saved.guide)
 
     /** Edita o salvo no painel; as rotinas que já o copiaram não mudam. */
-    fun updateSavedExercise(saved: SavedExercise, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?) {
+    fun updateSavedExercise(saved: SavedExercise, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String) {
         if (name.isBlank()) return
-        // O diálogo ainda não tem o guia (W3): editar o salvo PRESERVA o guia dele.
-        launchSavedWrite { savedExerciseRepository.update(saved.id, ExerciseFields(name, sets, reps, load, restSeconds, saved.guide)) }
+        launchSavedWrite { savedExerciseRepository.update(saved.id, ExerciseFields(name, sets, reps, load, restSeconds, guide)) }
     }
 
     /** Exclui o salvo (a tela confirma antes, B2 do Esquadro); as cópias nas rotinas ficam. */
