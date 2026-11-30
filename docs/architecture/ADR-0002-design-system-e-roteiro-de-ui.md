@@ -2424,6 +2424,19 @@ ocorrência consumida adiantada (a próxima, ou a de hoje satisfeita sem registr
 e Hoje oferecem desfazer, e o registro apagado é o **mais recente** da tarefa, que nesses dois
 casos é sempre o que adiantou. A ocorrência e o lembrete voltam (16.5; ADR-0003, seção 9).
 
+**A3. Ocorrência informada que o registro não pode concluir** (achado nos testes da E2; **a
+entrar** quando esta nota foi escrita). "Concluir" na notificação podia não gravar nada, em
+silêncio, e a notificação sumia: acontece quando o dia que ela carrega não é dia da tarefa (fuso
+trocado, data editada com a notificação na tela, notificação antiga sem dia). Antes da E2
+gravava. Regra, num lugar só, o concluir do repositório, sob a trava: se a ocorrência informada
+não pode ser concluída por aquele registro e **não é futura**, tenta-se a ocorrência em aberto no
+dia do registro, a mesma do A1; se não há, nada é gravado, porque já estava feita. Ocorrência
+informada futura nunca usa essa reserva: a tela velha que pede a próxima com a atual aberta
+continua sem gravar. A reserva só resolve para a atrasada ou a de hoje, então nunca adianta, e
+num toque duplo a segunda chamada não encontra nada em aberto. A notificação antiga sem dia passa
+a ir sem ocorrência. A mesma regra resolve o widget ou a tela de ontem tocados depois da
+meia-noite numa tarefa diária: grava a de hoje.
+
 **Decisões sobre as propostas do desenvolvedor:**
 
 - A oferta de concluir pela lista não informa a ocorrência: aceito, com a regra do A1 (ela só
@@ -2434,6 +2447,10 @@ casos é sempre o que adiantou. A ocorrência e o lembrete voltam (16.5; ADR-000
 **Limite novo, aceito (L3).** Depois que o dia de uma ocorrência consumida adiantada passa, não
 dá para adiantar a seguinte até ela chegar: um registro só confirmaria a atual. A tela não
 oferece, então não engana.
+
+**Limite aceito nesta versão.** Na Hoje de um dia passado, a tarefa repetida já satisfeita por
+um registro de outro dia aparece pendente, e o toque não grava. Não perde dado nem lembrete; só
+mostra o passado errado. O conserto é a linha do dia passado fazer a mesma pergunta ao domínio.
 
 **Troca de fuso.** A pergunta "satisfeita?" exige que o dia do toque seja dia da tarefa pela data
 dela. Um lembrete perto da meia-noite, depois de uma troca de fuso, pode tocar num dia local que
