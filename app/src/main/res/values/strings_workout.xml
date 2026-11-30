@@ -21,7 +21,11 @@
     <string name="workout_discard">Descartar treino</string>
     <string name="workout_discard_title">Descartar o treino?</string>
     <string name="workout_discard_message">As séries marcadas de %1$s serão apagadas. Nada é concluído.</string>
-    <string name="workout_in_progress_sets">%1$d de %2$d séries feitas</string>
+    <!-- Plural pelo total de séries (%2$d). -->
+    <plurals name="workout_in_progress_sets">
+        <item quantity="one">%1$d de %2$d série feita</item>
+        <item quantity="other">%1$d de %2$d séries feitas</item>
+    </plurals>
     <plurals name="workout_exercise_count">
         <item quantity="one">%d exercício</item>
         <item quantity="other">%d exercícios</item>
@@ -53,15 +57,23 @@
     <string name="workout_finish">Concluir treino</string>
     <string name="workout_finished">Treino concluído</string>
     <string name="workout_closed">Este treino já foi encerrado.</string>
-    <string name="workout_exercise_progress">%1$d de %2$d séries</string>
+    <!-- Plural pelo total de séries do exercício (%2$d). -->
+    <plurals name="workout_exercise_progress">
+        <item quantity="one">%1$d de %2$d série</item>
+        <item quantity="other">%1$d de %2$d séries</item>
+    </plurals>
     <string name="workout_exercise_done">Exercício feito</string>
-    <string name="workout_set_label">Série %1$d</string>
-    <string name="workout_set_description">%1$s, série %2$d de %3$d, %4$d repetições</string>
-    <string name="workout_set_description_load">%1$s, série %2$d de %3$d, %4$d repetições, %5$s</string>
+    <!-- Plural pelas repetições (%4$d). -->
+    <plurals name="workout_set_description">
+        <item quantity="one">%1$s, série %2$d de %3$d, %4$d repetição</item>
+        <item quantity="other">%1$s, série %2$d de %3$d, %4$d repetições</item>
+    </plurals>
+    <plurals name="workout_set_description_load">
+        <item quantity="one">%1$s, série %2$d de %3$d, %4$d repetição, %5$s</item>
+        <item quantity="other">%1$s, série %2$d de %3$d, %4$d repetições, %5$s</item>
+    </plurals>
     <string name="workout_set_done">feita</string>
     <string name="workout_set_not_done">não feita</string>
-    <string name="workout_set_mark">Marcar</string>
-    <string name="workout_set_unmark">Desmarcar</string>
     <string name="workout_rest_title">Descanso · %1$s</string>
     <string name="workout_rest_remaining">Faltam %1$s de descanso</string>
     <string name="workout_rest_started">Descanso de %1$s começou</string>

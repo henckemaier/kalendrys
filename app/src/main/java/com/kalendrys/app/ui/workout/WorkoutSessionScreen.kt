@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -330,7 +331,7 @@ private fun ExerciseBlock(
     val progress = if (exercise.next == null) {
         stringResource(R.string.workout_exercise_done)
     } else {
-        stringResource(R.string.workout_exercise_progress, exercise.doneCount, item.sets)
+        pluralStringResource(R.plurals.workout_exercise_progress, item.sets, exercise.doneCount, item.sets)
     }
     Column(modifier = Modifier.padding(vertical = Spacing.s)) {
         Column(
@@ -360,9 +361,9 @@ private fun ExerciseBlock(
         ) {
             for (number in 1..item.sets) {
                 val description = if (item.load != null) {
-                    stringResource(R.string.workout_set_description_load, item.name, number, item.sets, item.reps, item.load)
+                    pluralStringResource(R.plurals.workout_set_description_load, item.reps, item.name, number, item.sets, item.reps, item.load)
                 } else {
-                    stringResource(R.string.workout_set_description, item.name, number, item.sets, item.reps)
+                    pluralStringResource(R.plurals.workout_set_description, item.reps, item.name, number, item.sets, item.reps)
                 }
                 SetBox(
                     number = number,

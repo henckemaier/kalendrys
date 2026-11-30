@@ -208,7 +208,7 @@ private fun InProgressCard(inProgress: WorkoutTabViewModel.InProgress, onContinu
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = stringResource(R.string.workout_in_progress_sets, inProgress.doneSets, inProgress.totalSets),
+                text = pluralStringResource(R.plurals.workout_in_progress_sets, inProgress.totalSets, inProgress.doneSets, inProgress.totalSets),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(
