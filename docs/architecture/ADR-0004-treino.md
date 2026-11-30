@@ -395,8 +395,9 @@ achados menores. Decisão:
   falso, passar um minuto sem descanso, marcar uma série com descanso de 25 s e conferir "25 s".
 - **Painel do descanso em 320dp com fonte 2.0:** o rótulo e o tempo ficavam numa coluna de um
   caractere e o painel escondia as séries. Regra: quando os dois botões não cabem ao lado do
-  texto, **eles descem para a linha de baixo;** o texto nunca fica com menos largura que os
-  botões. O nome do exercício ocupa uma linha, com reticências.
+  texto, **eles descem para a linha de baixo.** Ficam ao lado só se sobra para o texto a largura
+  inteira do tempo e a do botão mais largo (exigir a soma dos dois botões fazia o painel crescer
+  já num aparelho comum com fonte normal). O nome do exercício ocupa uma linha, com reticências.
 - **Painel do descanso com pouca altura (paisagem):** painel e "Concluir" tomavam dois terços da
   tela. Regra: com altura compacta, **painel e "Concluir" cabem numa faixa só** (tempo em letra
   menor, sem a linha do nome do exercício, que continua na leitura do leitor de tela; os três
@@ -405,6 +406,11 @@ achados menores. Decisão:
   linha de séries, fica visível e marcável, em 320dp com fonte 2.0 e em paisagem.
 - **Contorno do "+30 s" no tema escuro:** quase sumia sobre o fundo do painel. O contorno passa a
   usar a cor de conteúdo do painel. Entra junto porque o painel já está sendo mexido.
+
+Entregue em `dev/brasa`, commit 95da845, só na tela do modo treino, e **conferido: conforme.**
+Há teste de layout em 320dp com fonte 2.0, em 411dp com fonte normal e em paisagem. Fica sem
+cobertura a janela ao mesmo tempo baixa e estreita (tela dividida) com fonte grande, onde a
+faixa única pode apertar o tempo; o tempo é cortado, não empilhado.
 
 **Viram limite conhecido da v1.12.0** (aparência, nada fica ilegível nem inalcançável):
 
