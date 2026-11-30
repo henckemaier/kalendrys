@@ -51,7 +51,8 @@ import org.robolectric.annotation.Config
  *   que lê TODOS os registros: o que grava, o alarme marcado, o catch-up e a pergunta da notificação.
  *
  * Inclui os ajustes da revisão da E2: sem ocorrência informada nunca se adianta (A1) e o desfazer do
- * adiantado depois que o dia vira ([TaskRepository.undoAheadCompletion], A2).
+ * adiantado depois que o dia vira ([TaskRepository.undoAheadCompletion], A2); e a ocorrência informada
+ * NÃO futura que o registro não conclui cai na em aberto do dia do registro, a futura nunca (A3, ADR-0002 17.6).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -190,6 +191,20 @@ class TaskRepositoryRepetitionExtrasTest {
         fun completes(occurrence: LocalDate, at: Long, records: List<Long>): Boolean =
             !satisfied(occurrence, records) && satisfied(occurrence, records + at)
 
+        /**
+         * O que o repositório grava quando a superfície informa [occurrence] (A3, ADR-0002 17.6): se o
+         * registro em [at] a conclui, é ela; senão, sendo ela NÃO futura para o dia do registro, a
+         * reserva é a ocorrência EM ABERTO nesse dia (a mais recente até ele, ainda não satisfeita); a
+         * futura que o registro não conclui não grava nada.
+         */
+        fun writes(occurrence: LocalDate, at: Long, records: List<Long>): Boolean {
+            if (completes(occurrence, at, records)) return true
+            val day = dayOf(at)
+            if (occurrence.isAfter(day)) return false
+            val open = current(day) ?: return false
+            return completes(open, at, records)
+        }
+
         fun current(today: LocalDate): LocalDate? = occurrences.lastOrNull { !it.isAfter(today) }
 
         fun next(today: LocalDate): LocalDate = occurrences.first { it.isAfter(today) }
@@ -327,16 +342,20 @@ class TaskRepositoryRepetitionExtrasTest {
     // ---- C1: virada do dia ----
 
     @Test
-    fun `diaria na virada - a de ontem e a de hoje sao ocorrencias diferentes, uma gravacao cada`() = runBlocking {
+    fun `diaria na virada - a de ontem ja feita e a de hoje sao ocorrencias diferentes, uma gravacao cada`() = runBlocking {
         val task = add(daily)
         clock.setLocal(tuesday.atTime(23, 59, 59, 999_000_000))
         assertNotNull(repository.logCompletion(task.id, occurrence = tuesday))
+        assertNull(repository.logCompletion(task.id, occurrence = tuesday))
 
         clock.setLocal(wednesday.atStartOfDay())
-        // Widget que ainda mostra a linha de ontem e a notificação de ontem: já feita, nada grava.
-        assertNull(repository.logCompletion(task.id, occurrence = tuesday))
+        // A notificação de ontem, já feita, só dispensa o aviso.
         assertFalse(repository.completeFromReminder(task.id, tuesday))
-        assertNotNull(repository.logCompletion(task.id, occurrence = wednesday))
+        assertEquals(1, logs(task).size)
+        // Tela que ainda mostra a linha de ontem, tocada depois da meia-noite: o toque não se perde,
+        // conclui a em aberto de hoje (A3), uma vez só.
+        assertNotNull(repository.logCompletion(task.id, occurrence = tuesday))
+        assertNull(repository.logCompletion(task.id, occurrence = tuesday))
         assertNull(repository.logCompletion(task.id, occurrence = wednesday))
 
         assertEquals(listOf(tuesday, wednesday), logs(task).map { dayOf(it.completedAt) })
@@ -344,17 +363,52 @@ class TaskRepositoryRepetitionExtrasTest {
     }
 
     @Test
-    fun `diaria na virada - tela de ontem tocada hoje nao conclui a de hoje no lugar da de ontem`() = runBlocking {
+    fun `diaria na virada - tela de ontem tocada hoje conclui a em aberto de hoje, e o registro e de hoje`() = runBlocking {
         val task = add(daily)
         clock.setLocal(wednesday.atStartOfDay())
         repository.rescheduleReminders()
 
-        // A linha mostrava a ocorrência de terça; um registro agora (quarta) não a satisfaz.
-        assertNull(repository.logCompletion(task.id, occurrence = tuesday))
+        // A linha mostrava a ocorrência de terça; um registro agora (quarta) não a satisfaz: vale a de hoje (A3).
+        assertNotNull(repository.logCompletion(task.id, occurrence = tuesday))
 
-        assertTrue(logs(task).isEmpty())
-        assertEquals("o lembrete de hoje continua marcado", millis(wednesday.atTime(nine)), alarm(task))
-        assertNotNull("a de hoje continua em aberto", repository.taskForReminder(task.id, occurrenceDay = wednesday))
+        assertEquals(listOf(clock.nowMillis()), logs(task).map { it.completedAt })
+        assertNull("a de hoje ficou feita", repository.taskForReminder(task.id, occurrenceDay = wednesday))
+        assertNotNull("a de terça não foi feita por esse registro", repository.taskForReminder(task.id, occurrenceDay = tuesday))
+        assertEquals("o lembrete de hoje sai; o de amanhã fica", millis(thursday.atTime(nine)), alarm(task))
+    }
+
+    @Test
+    fun `ocorrencia futura que o registro nao conclui nunca cai na em aberto`() = runBlocking {
+        for (kind in kinds) {
+            val task = add(kind)
+            val model = Model(task)
+            // Dia da primeira ocorrência, em aberto: pedir a seguinte não grava nada, nem a de hoje.
+            assertNull(kind.name, repository.logCompletion(task.id, occurrence = model.next(kind.start)))
+            assertFalse(kind.name, repository.completeFromReminder(task.id, model.next(kind.start)))
+            assertTrue(kind.name, logs(task).isEmpty())
+            repository.deleteTask(task)
+        }
+    }
+
+    @Test
+    fun `notificacao cujo dia nao e dia da tarefa conclui a em aberto - sem dia, data editada e dia qualquer`() = runBlocking {
+        // Notificação antiga, sem o dia, tocada na quinta: a atrasada de segunda.
+        val noDay = add(weekly)
+        clock.setLocal(thursday.atTime(10, 0))
+        assertTrue(repository.completeFromReminder(noDay.id, null))
+        assertFalse(repository.completeFromReminder(noDay.id, null))
+        assertEquals(listOf(clock.nowMillis()), logs(noDay).map { it.completedAt })
+        assertNull(repository.taskForReminder(noDay.id, occurrenceDay = monday))
+        repository.deleteTask(noDay)
+
+        // Notificação de quarta (não é dia da tarefa), tocada na quinta: grava na quarta, na janela da de segunda.
+        val otherDay = add(weekly)
+        clock.setLocal(thursday.atTime(10, 0))
+        assertTrue(repository.completeFromReminder(otherDay.id, wednesday))
+        assertFalse(repository.completeFromReminder(otherDay.id, wednesday))
+        assertEquals(listOf(millis(wednesday.atTime(10, 0))), logs(otherDay).map { it.completedAt })
+        assertNull(repository.taskForReminder(otherDay.id, occurrenceDay = monday))
+        assertNotNull("a seguinte não foi consumida", repository.taskForReminder(otherDay.id, occurrenceDay = nextMonday))
     }
 
     @Test
@@ -658,7 +712,7 @@ class TaskRepositoryRepetitionExtrasTest {
             0 -> {
                 val target = target(random, model, today)
                 val id = repository.logCompletion(task.id, occurrence = target)
-                assertWrote("$where, concluir $target", model.completes(target, now, records), id != null, id, now, before, task)
+                assertWrote("$where, concluir $target", model.writes(target, now, records), id != null, id, now, before, task)
                 assertNull("$where, repetir $target", repository.logCompletion(task.id, occurrence = target))
             }
             // Notificação: o dia em que ela tocou; dia passado grava naquele dia, na hora de agora.
@@ -666,7 +720,9 @@ class TaskRepositoryRepetitionExtrasTest {
                 val day = target(random, model, today)
                 val at = if (day.isBefore(today)) millis(day.atTime(timeOf(now))) else now
                 val wrote = repository.completeFromReminder(task.id, day)
-                assertWrote("$where, notificação de $day", model.completes(day, at, records), wrote, null, at, before, task)
+                // A ocorrência da notificação já satisfeita só dispensa o aviso; senão vale a regra de sempre (com a reserva).
+                val expected = !model.satisfied(day, records) && model.writes(day, at, records)
+                assertWrote("$where, notificação de $day", expected, wrote, null, at, before, task)
                 assertFalse("$where, repetir a notificação de $day", repository.completeFromReminder(task.id, day))
             }
             // Hoje, linha de um dia passado: grava naquele dia.
@@ -674,7 +730,7 @@ class TaskRepositoryRepetitionExtrasTest {
                 val day = today.minusDays(random.nextLong(1, 9))
                 val at = millis(day.atTime(timeOf(now)))
                 val id = repository.logCompletion(task.id, completedAt = at, now = now, occurrence = day)
-                assertWrote("$where, Hoje no dia $day", model.completes(day, at, records), id != null, id, at, before, task)
+                assertWrote("$where, Hoje no dia $day", model.writes(day, at, records), id != null, id, at, before, task)
                 assertNull("$where, repetir a Hoje no dia $day", repository.logCompletion(task.id, completedAt = at, now = now, occurrence = day))
             }
             // Detalhe e oferta da lista: sem ocorrência. Com a ocorrência em aberto por fazer, é ela.
