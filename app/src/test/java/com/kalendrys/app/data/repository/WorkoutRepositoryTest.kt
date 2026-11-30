@@ -140,6 +140,115 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun `iniciar rotina excluida ou que nao e do tipo Exercicio nao abre sessao (A1)`() = runBlocking {
+        val archived = routine("Excluída", archivedAt = clock.nowMillis() - 1_000)
+        val plain = db.routineDao().insert(Routine(title = "Leitura", startMinute = 600, kind = RoutineKind.NONE.name, createdAt = TEST_CREATED_AT))
+
+        assertNull(workouts.start(archived))
+        assertNull(workouts.start(plain))
+        assertTrue(db.workoutDao().allSessions().isEmpty())
+
+        // Com treino em andamento a resposta é sempre o que existe (como para a inexistente); nada é criado.
+        val open = workouts.start(routine("Força"))!!.session
+        assertEquals(WorkoutRepository.Start(open, created = false), workouts.start(archived))
+        assertEquals(WorkoutRepository.Start(open, created = false), workouts.start(plain))
+        assertEquals(listOf(open.id), db.workoutDao().allSessions().map { it.id })
+    }
+
+    @Test
+    fun `rotina pausada pode treinar (P55)`() = runBlocking {
+        val paused = routine("Pausada", pausedAt = clock.nowMillis() - 1_000)
+
+        val result = workouts.start(paused)
+
+        assertNotNull(result)
+        assertTrue(result!!.created)
+    }
+
+    // --- A2 da revisão da W2 (ADR-0004 5.2.1): a ficha do concluir ----------------------------------
+
+    @Test
+    fun `A2 - a ficha guarda o fim gravado e a linha de conclusao que este concluir gravou`() = runBlocking {
+        val (routineId, exerciseId, sessionId) = started()
+        workouts.markSet(sessionId, exerciseId, 1)
+
+        val finish = workouts.finish(sessionId)!!
+
+        val row = db.routineCompletionDao().on(routineId, today.toEpochDay())!!
+        assertEquals(sessionId, finish.sessionId)
+        assertEquals(session(sessionId).finishedAt, finish.finishedAt)
+        assertEquals(today.toEpochDay(), finish.completedEpochDay)
+        assertEquals(row.id, finish.completionId)
+        assertEquals(today, finish.completedDay)
+    }
+
+    @Test
+    fun `A2 - desfeita e refeita na Hoje antes do desfazer do treino - o treino reabre e a conclusao manual fica`() = runBlocking {
+        // Roteiro 1 do Lince (OB1): o desfazer do treino olhava só o dia e apagava a conclusão manual.
+        val (routineId, exerciseId, sessionId) = started()
+        workouts.markSet(sessionId, exerciseId, 1)
+        val finish = workouts.finish(sessionId)!!
+        routines.uncomplete(routineId, today) // desfaz na Hoje
+        routines.complete(routineId, today) // e conclui de novo, à mão: outra linha
+        val manual = db.routineCompletionDao().on(routineId, today.toEpochDay())!!
+
+        assertTrue(workouts.undoFinish(finish))
+
+        assertNull("o treino reabre", session(sessionId).finishedAt)
+        assertEquals("a conclusão manual fica", manual, db.routineCompletionDao().on(routineId, today.toEpochDay()))
+    }
+
+    @Test
+    fun `A2 - ficha velha - depois do desfazer a mesma ficha nao desfaz de novo nem toca a rotina`() = runBlocking {
+        // Roteiro 2 do Lince: a ficha sobrevive ao desfazer e é usada de novo.
+        val (routineId, exerciseId, sessionId) = started()
+        workouts.markSet(sessionId, exerciseId, 1)
+        val finish = workouts.finish(sessionId)!!
+        assertTrue(workouts.undoFinish(finish))
+        routines.complete(routineId, today) // concluída à mão com o treino reaberto
+
+        assertFalse(workouts.undoFinish(finish))
+
+        assertNull(session(sessionId).finishedAt)
+        assertTrue("a conclusão manual fica", completedToday(routineId))
+    }
+
+    @Test
+    fun `A2 - sessao reaberta e encerrada de novo - a ficha do primeiro concluir nao vale, a do segundo vale`() = runBlocking {
+        val (routineId, exerciseId, sessionId) = started(sets = 3)
+        workouts.markSet(sessionId, exerciseId, 1)
+        val first = workouts.finish(sessionId)!!
+        assertTrue(workouts.undoFinish(first))
+        workouts.markSet(sessionId, exerciseId, 2)
+        clock.advanceBy(Duration.ofMinutes(1))
+        val second = workouts.finish(sessionId)!!
+
+        assertFalse("outro fim gravado: a ficha velha não vale", workouts.undoFinish(first))
+        assertNotNull(session(sessionId).finishedAt)
+        assertTrue(completedToday(routineId))
+
+        assertTrue(workouts.undoFinish(second))
+        assertNull(session(sessionId).finishedAt)
+        assertFalse(completedToday(routineId))
+    }
+
+    @Test
+    fun `A2 - desfazer usa a rotina da sessao lida do banco (absorve o O1)`() = runBlocking {
+        val (routineId, exerciseId, sessionId) = started()
+        val other = routine("Outra")
+        routines.complete(other, today)
+        workouts.markSet(sessionId, exerciseId, 1)
+        val finish = workouts.finish(sessionId)!!
+        // A ficha não leva rotina; mesmo com o id da linha de OUTRA rotina, só a da sessão é conferida.
+        val otherRow = db.routineCompletionDao().on(other, today.toEpochDay())!!
+
+        assertTrue(workouts.undoFinish(finish.copy(completionId = otherRow.id)))
+
+        assertTrue("a linha da sessão não é a da ficha: fica", completedToday(routineId))
+        assertTrue("a outra rotina não é tocada", completedToday(other))
+    }
+
+    @Test
     fun `iniciar rotina inexistente nao cria nada`() = runBlocking {
         assertNull(workouts.start(404))
         assertTrue(db.workoutDao().allSessions().isEmpty())
@@ -362,7 +471,8 @@ class WorkoutRepositoryTest {
     @Test
     fun `rotina pausada, excluida (arquivada), apagada ou que nao ocorre hoje nao e concluida`() = runBlocking {
         val paused = routine("Pausada", pausedAt = clock.nowMillis() - 1_000)
-        val archived = routine("Excluída", archivedAt = clock.nowMillis() - 1_000)
+        // Excluída no meio do treino (iniciar uma excluída é recusado, A1 da W2).
+        val archived = routine("Excluída")
         val ended = routine("Fora da vigência", endEpochDay = today.minusDays(1).toEpochDay())
         val gone = routine("Apagada")
         for (routineId in listOf(paused, archived, ended, gone)) {
@@ -371,6 +481,9 @@ class WorkoutRepositoryTest {
             workouts.markSet(sessionId, exerciseId, 1)
             // Apagada de verdade (linha fora do banco): o app só arquiva, mas o treino não pode quebrar.
             if (routineId == gone) db.openHelper.writableDatabase.execSQL("DELETE FROM routines WHERE id = ?", arrayOf<Any>(gone))
+            if (routineId == archived) {
+                db.openHelper.writableDatabase.execSQL("UPDATE routines SET archivedAt = ? WHERE id = ?", arrayOf<Any>(clock.nowMillis() - 1_000, archived))
+            }
 
             val finish = workouts.finish(sessionId)!!
 

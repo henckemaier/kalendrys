@@ -3,9 +3,11 @@ package com.kalendrys.app.data.repository
 import androidx.room.withTransaction
 import com.kalendrys.app.data.local.AppDatabase
 import com.kalendrys.app.data.local.entity.ExerciseItem
+import com.kalendrys.app.data.local.entity.Routine
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
 import com.kalendrys.app.domain.RestTimer
+import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.domain.RoutineSchedule
 import com.kalendrys.app.domain.WorkoutRules
 import java.time.Instant
@@ -62,11 +64,14 @@ class WorkoutRepository(
     /**
      * Inicia o treino da rotina [routineId], em qualquer dia e hora (P55). Com um treino já em andamento
      * (desta ou de outra rotina) NÃO cria outro: devolve o que existe, com [Start.created] falso, e a tela
-     * pergunta se encerra o atual (P63). Rotina inexistente: null.
+     * pergunta se encerra o atual (P63). Sem treino em andamento, rotina inexistente, excluída
+     * ([Routine.archivedAt]) ou que não é do tipo Exercício não abre sessão: null (A1 da revisão da W2).
+     * Pausada pode treinar (P55: qualquer dia e hora).
      */
     suspend fun start(routineId: Long): Start? = locked {
         dao.inProgress()?.let { return@locked Start(it, created = false) }
         val routine = database.routineDao().byId(routineId) ?: return@locked null
+        if (routine.archivedAt != null || RoutineKind.fromKey(routine.kind) != RoutineKind.EXERCISE) return@locked null
         val session = WorkoutSession(routineId = routine.id, routineName = routine.title, startedAt = clock.nowMillis())
         val id = database.withTransaction { dao.insertSession(session) }
         Start(session.copy(id = id), created = true)
@@ -142,10 +147,20 @@ class WorkoutRepository(
     }
 
     /**
-     * O resultado de [finish]: a sessão encerrada e o dia em que a rotina foi concluída POR ESTE
-     * concluir ([completedDay]; null se a rotina não foi tocada). É o que o [undoFinish] desfaz.
+     * A ficha de [finish], o que o [undoFinish] desfaz (A2 da revisão da W2, ADR-0004 5.2.1): a sessão,
+     * o [finishedAt] gravado nela e, se ESTE concluir concluiu a rotina, o dia ([completedEpochDay]) e
+     * o id da linha de conclusão gravada ([completionId]); nulos se a rotina não foi tocada. A rotina não
+     * vai na ficha: o desfazer usa a da sessão lida do banco.
      */
-    data class Finish(val sessionId: Long, val routineId: Long, val completedDay: LocalDate?)
+    data class Finish(
+        val sessionId: Long,
+        val finishedAt: Long,
+        val completedEpochDay: Long?,
+        val completionId: Long?,
+    ) {
+        /** O dia em que este concluir concluiu a rotina, ou null. */
+        val completedDay: LocalDate? get() = completedEpochDay?.let(LocalDate::ofEpochDay)
+    }
 
     /**
      * Conclui o treino: grava o fim da sessão e limpa o descanso em curso. Se a rotina existe, não está
@@ -162,20 +177,29 @@ class WorkoutRepository(
         database.withTransaction { dao.finish(sessionId, now) }
         val completed = shouldCompleteToday(session.routineId, today) &&
             routines.complete(session.routineId, today, today = today)
-        Finish(sessionId, session.routineId, completedDay = today.takeIf { completed })
+        // A linha que ESTE concluir gravou: o desfazer só a tira se ainda for ela (A2 da W2).
+        val completion = if (completed) database.routineCompletionDao().on(session.routineId, today.toEpochDay()) else null
+        Finish(sessionId, finishedAt = now, completedEpochDay = completion?.epochDay, completionId = completion?.id)
     }
 
     /**
-     * Desfaz o [finish]: a sessão volta a estar em andamento e, se aquele concluir gravou a conclusão
-     * da rotina, ela sai ([RoutineRepository.uncomplete]); conclusão que já existia fica. Não reabre se
-     * a sessão não está mais encerrada ou se outro treino já começou (um por vez). Devolve se desfez.
+     * Desfaz o [finish] (A2 da revisão da W2, ADR-0004 5.2.1). Só vale para ESTE encerramento: a sessão
+     * tem de estar encerrada no mesmo [Finish.finishedAt] da ficha (reaberta e encerrada de novo, a
+     * ficha velha não vale) e nenhum treino pode estar em andamento (um por vez). Reabre a sessão e,
+     * se a ficha tem conclusão da rotina, só a tira se a linha do dia, para a rotina DA SESSÃO, ainda for
+     * a mesma (mesmo id): desfeita e refeita na Hoje, ou concluída por outro caminho, a conclusão fica e
+     * só o treino reabre. Devolve se desfez.
      */
     suspend fun undoFinish(finish: Finish): Boolean = locked {
         val session = dao.sessionById(finish.sessionId) ?: return@locked false
-        if (session.finishedAt == null) return@locked false
+        if (session.finishedAt == null || session.finishedAt != finish.finishedAt) return@locked false
         if (dao.inProgress() != null) return@locked false
         database.withTransaction { dao.reopen(session.id) }
-        finish.completedDay?.let { routines.uncomplete(finish.routineId, it) }
+        val day = finish.completedEpochDay
+        if (finish.completionId != null && day != null) {
+            val current = database.routineCompletionDao().on(session.routineId, day)
+            if (current != null && current.id == finish.completionId) routines.uncomplete(session.routineId, LocalDate.ofEpochDay(day))
+        }
         true
     }
 
