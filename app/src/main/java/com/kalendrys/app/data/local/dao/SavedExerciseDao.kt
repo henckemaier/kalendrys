@@ -28,12 +28,12 @@ interface SavedExerciseDao {
     @Insert
     suspend fun insertAll(exercises: List<SavedExercise>)
 
-    /** Edita os campos de um salvo; id e criação ficam. */
+    /** Edita os campos de um salvo, guia inclusive; id e criação ficam. */
     @Query(
         "UPDATE saved_exercise SET name = :name, sets = :sets, reps = :reps, load = :load, " +
-            "restSeconds = :restSeconds WHERE id = :id",
+            "restSeconds = :restSeconds, guide = :guide WHERE id = :id",
     )
-    suspend fun updateFields(id: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?)
+    suspend fun updateFields(id: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String)
 
     @Query("DELETE FROM saved_exercise WHERE id = :id")
     suspend fun delete(id: Long)

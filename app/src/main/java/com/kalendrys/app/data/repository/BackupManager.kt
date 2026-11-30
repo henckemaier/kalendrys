@@ -15,6 +15,8 @@ import com.kalendrys.app.data.local.entity.SavedExercise
 import com.kalendrys.app.data.local.entity.ShoppingItem
 import com.kalendrys.app.data.local.entity.ShoppingList
 import com.kalendrys.app.data.local.entity.Task
+import com.kalendrys.app.data.local.entity.WorkoutSession
+import com.kalendrys.app.data.local.entity.WorkoutSet
 import com.kalendrys.app.data.settings.AppSettings
 import com.kalendrys.app.data.settings.SettingsRepository
 import com.kalendrys.app.data.settings.ThemeMode
@@ -26,6 +28,7 @@ import com.kalendrys.app.domain.ReminderRepeat
 import com.kalendrys.app.domain.RoutineCategoryKind
 import com.kalendrys.app.domain.RoutineColor
 import com.kalendrys.app.domain.RoutineKind
+import com.kalendrys.app.domain.WorkoutRestore
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -69,10 +72,13 @@ class BackupManager(
         val exerciseItems: Int = 0,
         val shoppingLists: Int = 0,
         val savedExercises: Int = 0,
+        val workoutSessions: Int = 0,
+        val workoutSets: Int = 0,
     ) {
         val total: Int
             get() = tasks + completionLogs + routines + routineCompletions +
-                routineCategories + routineOverrides + shoppingItems + exerciseItems + shoppingLists + savedExercises
+                routineCategories + routineOverrides + shoppingItems + exerciseItems + shoppingLists + savedExercises +
+                workoutSessions + workoutSets
     }
 
     /** Grava o backup no arquivo escolhido; devolve o que foi exportado. Lança [IOException] se não abrir. */
@@ -112,6 +118,8 @@ class BackupManager(
         lateinit var exerciseItems: List<ExerciseItem>
         lateinit var shoppingLists: List<ShoppingList>
         lateinit var savedExercises: List<SavedExercise>
+        lateinit var workoutSessions: List<WorkoutSession>
+        lateinit var workoutSets: List<WorkoutSet>
         // Snapshot consistente mesmo com o app gravando no meio da exportação.
         database.withTransaction {
             shoppingLists = database.shoppingListDao().all()
@@ -124,6 +132,8 @@ class BackupManager(
             shoppingItems = database.shoppingItemDao().all()
             exerciseItems = database.exerciseItemDao().all()
             savedExercises = database.savedExerciseDao().all()
+            workoutSessions = database.workoutDao().allSessions()
+            workoutSets = database.workoutDao().allSets()
         }
 
         val root = JSONObject().apply {
@@ -141,6 +151,8 @@ class BackupManager(
             put("shoppingItems", shoppingItems.toJsonArray(ShoppingItem::toJson))
             put("exerciseItems", exerciseItems.toJsonArray(ExerciseItem::toJson))
             put("savedExercises", savedExercises.toJsonArray(SavedExercise::toJson))
+            put("workoutSessions", workoutSessions.toJsonArray(WorkoutSession::toJson))
+            put("workoutSets", workoutSets.toJsonArray(WorkoutSet::toJson))
             put("settings", current.toJson())
         }
         val stats = Stats(
@@ -154,6 +166,8 @@ class BackupManager(
             exerciseItems = exerciseItems.size,
             shoppingLists = shoppingLists.size,
             savedExercises = savedExercises.size,
+            workoutSessions = workoutSessions.size,
+            workoutSets = workoutSets.size,
         )
         return root.toString(2) to stats
     }
@@ -196,6 +210,12 @@ class BackupManager(
         val exerciseItems = root.optJSONArray("exerciseItems").orEmpty().map(JSONObject::toExerciseItem)
         // v7: exercícios salvos; backup ≤ v6 não tem a array -> vazia.
         val savedExercises = root.optJSONArray("savedExercises").orEmpty().map(JSONObject::toSavedExercise)
+        // v8 (v1.12.0, ADR-0004 4.1): treino. Backup ≤ v7 não tem as arrays -> sem sessões (e o guia,
+        // ausente nos exercícios, fica vazio): o mesmo banco da migração 12→13.
+        val workout = WorkoutRestore.plan(
+            sessions = root.optJSONArray("workoutSessions").orEmpty().map(JSONObject::toWorkoutSession),
+            sets = root.optJSONArray("workoutSets").orEmpty().map(JSONObject::toWorkoutSet),
+        )
 
         // Regras da v1.10.0 (ADR-0002 16.10.3), as MESMAS da migração 11→12 ([ListOwnership]):
         // 1. Backup ≤ v6 não tem o tipo: sai da categoria. No v7 o tipo já vem gravado e não se recalcula.
@@ -227,6 +247,8 @@ class BackupManager(
             database.shoppingListDao().clear()
             database.exerciseItemDao().clear()
             database.savedExerciseDao().clear()
+            database.workoutDao().clearSets()
+            database.workoutDao().clearSessions()
             database.taskDao().insertAll(tasks)
             database.completionLogDao().insertAll(logs)
             database.routineDao().insertAll(routines)
@@ -237,6 +259,8 @@ class BackupManager(
             database.shoppingItemDao().insertAll(shoppingItems)
             database.exerciseItemDao().insertAll(exerciseItems)
             database.savedExerciseDao().insertAll(savedExercises)
+            database.workoutDao().insertAllSessions(workout.sessions)
+            database.workoutDao().insertAllSets(workout.sets)
         }
 
         // Configurações ficam no DataStore (fora da transação do Room).
@@ -262,6 +286,8 @@ class BackupManager(
             exerciseItems = exerciseItems.size,
             shoppingLists = shoppingLists.size,
             savedExercises = savedExercises.size,
+            workoutSessions = workout.sessions.size,
+            workoutSets = workout.sets.size,
         )
     }
 
@@ -282,11 +308,15 @@ class BackupManager(
          * v7 (v1.10.0, ADR-0002 16.10.3): `kind` na rotina e a array savedExercises; a rotina deixa de
          * levar shoppingListId. Restaurar ≤ v6 aplica as regras dos passos 1 e 3 a 6 da migração 11→12
          * ([ListOwnership]); o v7 passa pelos passos 3 a 6, que não mudam dado já correto.
+         * v8 (v1.12.0, ADR-0004 4.1): `guide` nos exercícios (da rotina e salvos) e as arrays
+         * workoutSessions/workoutSets. Restaurar ≤ v7 dá guias vazios e nenhuma sessão, como a migração
+         * 12→13. Sessão em andamento no arquivo segue o [WorkoutRestore]. A v1.10.0 e a v1.11.0 recusam o
+         * v8, como a v1.9.1 recusa o v7.
          */
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
 
         /** Metadado: versão do schema do Room no momento do export (ver AppDatabase.version). */
-        private const val DATABASE_VERSION = 12
+        private const val DATABASE_VERSION = 13
 
         private val DEFAULT_SUMMARY_MINUTE = AppSettings.minuteOfDay(AppSettings.DEFAULT_SUMMARY_TIME)
     }
@@ -415,6 +445,7 @@ private fun SavedExercise.toJson() = JSONObject().apply {
     putNullableString("load", load)
     putNullableInt("restSeconds", restSeconds)
     put("createdAt", createdAt)
+    put("guide", guide)
 }
 
 /**
@@ -429,6 +460,8 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         reps = optInt("reps", 1),
         load = nullableString("load"),
         restSeconds = nullableInt("restSeconds"),
+        // v8; backup ≤ v7 não tem: sem guia.
+        guide = optString("guide", ""),
     ).normalized()
     return SavedExercise(
         id = getLong("id"),
@@ -438,6 +471,7 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         load = fields.load,
         restSeconds = fields.restSeconds,
         createdAt = getLong("createdAt"),
+        guide = fields.guide,
     )
 }
 
@@ -537,6 +571,7 @@ private fun ExerciseItem.toJson() = JSONObject().apply {
     putNullableInt("restSeconds", restSeconds)
     put("position", position)
     put("createdAt", createdAt)
+    put("guide", guide)
 }
 
 private fun JSONObject.toExerciseItem() = ExerciseItem(
@@ -549,6 +584,50 @@ private fun JSONObject.toExerciseItem() = ExerciseItem(
     restSeconds = nullableInt("restSeconds"),
     position = optInt("position", 0),
     createdAt = getLong("createdAt"),
+    // v8; backup ≤ v7 não tem: sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
+    guide = optString("guide", "").trim(),
+)
+
+private fun WorkoutSession.toJson() = JSONObject().apply {
+    put("id", id)
+    put("routineId", routineId)
+    put("routineName", routineName)
+    put("startedAt", startedAt)
+    putNullableLong("finishedAt", finishedAt)
+    putNullableLong("restExerciseId", restExerciseId)
+    putNullableLong("restEndsAt", restEndsAt)
+}
+
+private fun JSONObject.toWorkoutSession() = WorkoutSession(
+    id = getLong("id"),
+    routineId = getLong("routineId"),
+    routineName = optString("routineName"),
+    startedAt = getLong("startedAt"),
+    finishedAt = nullableLong("finishedAt"),
+    restExerciseId = nullableLong("restExerciseId"),
+    restEndsAt = nullableLong("restEndsAt"),
+)
+
+private fun WorkoutSet.toJson() = JSONObject().apply {
+    put("id", id)
+    put("sessionId", sessionId)
+    put("exerciseId", exerciseId)
+    put("setNumber", setNumber)
+    put("doneAt", doneAt)
+    put("exerciseName", exerciseName)
+    put("reps", reps)
+    putNullableString("load", load)
+}
+
+private fun JSONObject.toWorkoutSet() = WorkoutSet(
+    id = getLong("id"),
+    sessionId = getLong("sessionId"),
+    exerciseId = getLong("exerciseId"),
+    setNumber = getInt("setNumber"),
+    doneAt = getLong("doneAt"),
+    exerciseName = optString("exerciseName"),
+    reps = optInt("reps", 1),
+    load = nullableString("load"),
 )
 
 private fun RoutineCompletion.toJson() = JSONObject().apply {

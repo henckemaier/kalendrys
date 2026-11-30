@@ -18,6 +18,7 @@ import com.kalendrys.app.data.local.dao.SavedExerciseDao
 import com.kalendrys.app.data.local.dao.ShoppingItemDao
 import com.kalendrys.app.data.local.dao.ShoppingListDao
 import com.kalendrys.app.data.local.dao.TaskDao
+import com.kalendrys.app.data.local.dao.WorkoutDao
 import com.kalendrys.app.data.local.entity.CompletionLog
 import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.Routine
@@ -28,6 +29,8 @@ import com.kalendrys.app.data.local.entity.SavedExercise
 import com.kalendrys.app.data.local.entity.ShoppingItem
 import com.kalendrys.app.data.local.entity.ShoppingList
 import com.kalendrys.app.data.local.entity.Task
+import com.kalendrys.app.data.local.entity.WorkoutSession
+import com.kalendrys.app.data.local.entity.WorkoutSet
 import com.kalendrys.app.domain.LegacyShoppingLists
 import java.time.Instant
 import java.time.ZoneId
@@ -44,8 +47,10 @@ import java.time.ZoneId
         ExerciseItem::class,
         ShoppingList::class,
         SavedExercise::class,
+        WorkoutSession::class,
+        WorkoutSet::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // v4: rotinas (só tabelas novas). v5: data e local das tarefas. v6: recorrência custom
     // (intervalEvery/intervalUnit/byWeekdays em tasks — aditivo com default). v7: fundação de
@@ -59,6 +64,8 @@ import java.time.ZoneId
     // v12 (v1.10.0, ADR-0002 16.10.3): rotina com tipo e sem lista, exercícios salvos, lista de UMA
     // tarefa só (índice único em tasks.shoppingListId) — [Migration11To12] manual, com as regras do
     // ListOwnership.
+    // v13 (v1.12.0, ADR-0004 4.1): treino — guide nos exercícios e as tabelas workout_session e
+    // workout_set — [Migration12To13] manual, só acrescenta.
     // O Room confere o SQL gerado contra os arquivos de schemas/.
     autoMigrations = [
         AutoMigration(from = 3, to = 4),
@@ -91,6 +98,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun exerciseItemDao(): ExerciseItemDao
 
     abstract fun savedExerciseDao(): SavedExerciseDao
+
+    abstract fun workoutDao(): WorkoutDao
 
     /**
      * v5: antes a tarefa só tinha o lembrete. A que tinha lembrete ganha como data o dia dele;
@@ -194,7 +203,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "kalendrys.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, Migration11To12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, Migration11To12, Migration12To13)
                 .build()
     }
 }

@@ -175,4 +175,33 @@ class ExerciseRepositoryTest {
         repository.move(a, up = false)
         assertEquals(listOf("B", "A"), repository.observeItems(1).first().map { it.name })
     }
+
+    // --- Guia "Como fazer" (v1.12.0, W1, ADR-0004 4.1) ---------------------------------------------
+
+    @Test
+    fun `guia - add grava o guia aparado e sem guia fica vazio`() = runTest {
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "  Escápulas presas. ")
+        repository.add(routineId = 1, name = "Remada", sets = 3, reps = 10, load = null, restSeconds = null)
+
+        assertEquals(listOf("Escápulas presas.", ""), repository.observeItems(1).first().map { it.guide })
+    }
+
+    @Test
+    fun `guia - update sem guia preserva o do banco, e com guia troca`() = runTest {
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Escápulas presas.")
+        val original = repository.observeItems(1).first().single()
+
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90)
+        assertEquals("Escápulas presas.", repository.observeItems(1).first().single().guide)
+
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = " Pés firmes. ")
+        assertEquals("Pés firmes.", repository.observeItems(1).first().single().guide)
+    }
+
+    @Test
+    fun `guia - itemsOf leva o guia (o Duplicar copia daqui)`() = runTest {
+        repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Guia")
+
+        assertEquals(listOf("Guia"), repository.itemsOf(1).map { it.guide })
+    }
 }
