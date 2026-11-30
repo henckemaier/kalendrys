@@ -300,7 +300,9 @@ class TaskDetailViewModel(
      * seletor nem lista existente. O título é o do campo (com a digitação pendente), ou o do banco.
      */
     fun createShoppingList() {
-        val name = uiState.value.title.ifBlank { uiState.value.task?.title.orEmpty() }
+        // O campo, lido na hora ([titleInput]: o buffer com a digitação pendente), não o uiState: este vem
+        // do combine com as emissões do Room e pode ainda não ter a última tecla (fragilidade da v1.10.0).
+        val name = titleInput.ifBlank { uiState.value.task?.title.orEmpty() }
         if (name.isBlank()) return
         enqueue(TaskChange.NewShoppingList(name))
     }
