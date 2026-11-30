@@ -241,7 +241,8 @@ concluir (vale o dia do concluir).
 #### 5.2.1 Revisão da W2 (2026-11-30)
 
 Lida linha a linha em `dev/brasa` (commits 873a7cb, 8c0907b, 8d3d38a; integrada em ee656f7):
-**aprovada com um ajuste,** ainda a entrar quando esta nota foi escrita:
+**aprovada com dois ajustes,** este e o do desfazer, mais abaixo. Os dois entraram no commit
+87a1506 e foram conferidos contra esta nota:
 
 - **Iniciar recusa** rotina excluída e rotina que não é do tipo Exercício, como recusa a que não
   existe. Uma rotina de outro tipo guarda os exercícios escondidos (ADR-0002, 16.10.5), e sem a
