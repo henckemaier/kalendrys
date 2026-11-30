@@ -119,6 +119,8 @@ class TaskDetailViewModel(
          * E2: é o único caminho que adianta a próxima, P3). `null` em tarefa sem repetição.
          */
         val completeOccurrence: LocalDate? = null,
+        /** Repetida com [doneAt] de um dia anterior a hoje (o adiantado do A2): o texto diz o dia. */
+        val doneBeforeToday: Boolean = false,
         val zone: ZoneId,
         /** A lista da tarefa (do banco); null sem lista ou com vínculo órfão (ADR-0001 4.1). */
         val shoppingList: ShoppingListSummary? = null,
@@ -214,6 +216,9 @@ class TaskDetailViewModel(
                 task != null && task.repeat == ReminderRepeat.NONE ->
                     latest.completedAt.takeIf { TaskSchedule.isFinished(task, it, zone) }
                 Instant.ofEpochMilli(latest.completedAt).atZone(zone).toLocalDate() == today -> latest.completedAt
+                // A2 do Esquadro na E2: com uma ocorrência consumida adiantada (a próxima, ou a de hoje sem
+                // registro de hoje), o Desfazer continua valendo depois que o dia vira: apaga o MAIS RECENTE.
+                repeating != null && TaskRepetition.undoableAhead(repeating, today, completedAt, zone) != null -> latest.completedAt
                 else -> null
             }
             val target = repeating?.let { TaskRepetition.occurrenceToComplete(it, today, clock.nowMillis(), completedAt, zone) }
@@ -233,6 +238,7 @@ class TaskDetailViewModel(
                 // ou a próxima adiantada, P3); o repositório decide de novo sob a trava (C1).
                 canComplete = task == null || repeating == null || target != null,
                 completeOccurrence = target,
+                doneBeforeToday = doneAt != null && Instant.ofEpochMilli(doneAt).atZone(zone).toLocalDate().isBefore(today),
                 zone = zone,
                 shoppingList = linked,
                 canRevert = snap != null && session.touched.isNotEmpty(),

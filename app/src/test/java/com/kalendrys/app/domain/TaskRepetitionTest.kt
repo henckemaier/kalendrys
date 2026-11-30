@@ -344,6 +344,17 @@ class TaskRepetitionTest {
     }
 
     @Test
+    fun `undoableAhead - a proxima consumida ou a de hoje satisfeita sem registro de hoje (A2)`() {
+        fun undoable(today: LocalDate, vararg done: LocalDate) =
+            TaskRepetition.undoableAhead(weekly, today, done.map { at(it) }, zone)
+        assertEquals(monday.plusDays(7), undoable(monday.plusDays(4), monday, monday.plusDays(3)))
+        assertEquals(monday.plusDays(7), undoable(monday.plusDays(7), monday, monday.plusDays(3)))
+        assertNull(undoable(monday.plusDays(4), monday))
+        // Feita hoje com registro de hoje: é o desfazer de sempre, não o do adiantado.
+        assertNull(undoable(monday, monday))
+    }
+
+    @Test
     fun `statusOf - repetida pela regra, as outras pelo status de sempre`() {
         assertEquals(Status.OVERDUE, TaskRepetition.statusOf(weekly, monday.plusDays(3), false, false, emptyList(), zone))
         val single = task(ReminderRepeat.NONE)

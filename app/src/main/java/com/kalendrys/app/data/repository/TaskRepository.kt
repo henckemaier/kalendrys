@@ -357,6 +357,22 @@ class TaskRepository(
     }
 
     /**
+     * Desfazer a conclusão ADIANTADA depois que o dia virou (A2 do Esquadro na E2): se a repetida tem uma
+     * ocorrência consumida adiantada ([TaskRepetition.undoableAhead]: a próxima, ou a de hoje satisfeita
+     * sem registro de hoje), apaga o registro MAIS RECENTE da tarefa pelo [undoCompletion] de sempre (a
+     * ocorrência e o lembrete voltam). Devolve o id apagado, ou `null` se não havia o que desfazer.
+     */
+    suspend fun undoAheadCompletion(taskId: Long, now: Long = clock.nowMillis()): Long? {
+        val task = taskDao.byId(taskId)?.takeIf(TaskRepetition::applies) ?: return null
+        val zone = clock.zone()
+        val today = dayOf(now, zone)
+        if (TaskRepetition.undoableAhead(task, today, completedAtFor(task, today), zone) == null) return null
+        val latest = completionLogDao.latestForTask(taskId) ?: return null
+        undoCompletion(latest.id)
+        return latest.id
+    }
+
+    /**
      * Trava das gravações que mexem em alarme de tarefa (concluir, desfazer, criar, editar, restaurar,
      * excluir) e do reagendamento geral do catch-up ([rescheduleReminders]): quem lê tarefas e conclusões
      * para marcar alarmes faz isso sem outra gravação no meio (NB-E1-B da v1.8.0).

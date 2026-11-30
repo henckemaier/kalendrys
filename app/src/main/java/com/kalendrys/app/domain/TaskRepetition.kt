@@ -143,6 +143,19 @@ object TaskRepetition {
     }
 
     /**
+     * A ocorrência concluída adiantada que "Desfazer" ainda pode devolver em [today] (A2 do Esquadro na
+     * E2): a próxima consumida ([State.consumedAhead]) ou a de hoje satisfeita sem registro de hoje
+     * (consumida pela janela anterior). `null` se não há. O Desfazer apaga o registro MAIS RECENTE da
+     * tarefa (o que consumiu: o segundo da janela).
+     */
+    fun undoableAhead(task: Task, today: LocalDate, completedAt: Collection<Long>, zone: ZoneId): LocalDate? {
+        val state = state(task, today, completedAt, zone) ?: return null
+        state.consumedAhead?.let { return it }
+        val recordToday = completedAt.any { day(it, zone) == today }
+        return today.takeIf { state.status == TaskSchedule.Status.DONE_TODAY && !recordToday }
+    }
+
+    /**
      * Qual ocorrência a superfície conclui ao tocar em "concluir" agora ([now], no dia [today]) (C1): a
      * atrasada, a de hoje ou a próxima (adiantada, P3). `null` quando um registro agora não concluiria
      * nada ([completes]): já concluída hoje, próxima já consumida, antes da primeira ocorrência (L1),
