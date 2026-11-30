@@ -238,6 +238,53 @@ anda para trás; repositório com banco em memória e relógio falso: concorrên
 concluir e desfazer nos cinco estados da rotina, descartar, virada de dia entre iniciar e
 concluir (vale o dia do concluir).
 
+#### 5.2.1 Revisão da W2 (2026-11-30)
+
+Lida linha a linha em `dev/brasa` (commits 873a7cb, 8c0907b, 8d3d38a; integrada em ee656f7):
+**aprovada com um ajuste,** ainda a entrar quando esta nota foi escrita:
+
+- **Iniciar recusa** rotina excluída e rotina que não é do tipo Exercício, como recusa a que não
+  existe. Uma rotina de outro tipo guarda os exercícios escondidos (ADR-0002, 16.10.5), e sem a
+  recusa dá para abrir sessão nela. Rotina pausada pode treinar (P55).
+
+Decisões fechadas na revisão:
+
+- **Concluir e a rotina de hoje.** "Ocorre hoje" é do `RoutineSchedule`, com as exceções
+  pontuais: ocorrência pulada hoje não é concluída, remarcada para hoje é. Além disso a rotina
+  não pode estar pausada, excluída nem já concluída no dia. O dia é o do concluir, não o do
+  iniciar.
+- **Marcação que não inicia descanso encerra o descanso em curso** (exercício sem descanso, ou a
+  série que completa o treino): a série seguinte já começou.
+- **Marcar recebe o número da série mostrado** e só grava se for a próxima do exercício. É o que
+  torna inofensivo o toque numa tela atrasada, além do índice único.
+- **Desfazer o concluir não reabre** se outro treino já começou; devolve que não desfez e não
+  mexe na rotina.
+- **Treino sem exercício nunca "acaba";** como concluir exige série feita, ele só pode ser
+  descartado.
+- **Restauro** (complemento da 5.1.1): falha de inserção por arquivo adulterado desfaz a
+  transação e sobe como falha de leitura do backup, em vez de derrubar o app; série repetida sai
+  antes da conta do fim da sessão.
+
+**Travas: não há caminho para deadlock.** A do treino fica por fora e a das rotinas por dentro,
+e o `RoutineRepository` não conhece o treino, então o caminho inverso não existe. Com a trava do
+treino tomada só se chama `complete` e `uncomplete`, e nenhuma transação do banco fica aberta
+enquanto se espera a trava das rotinas. A trava do treino não é reentrante: nenhuma operação do
+repositório chama outra.
+
+**Aceito:** concluir o treino e concluir a rotina são duas gravações, não uma. Se o processo
+morrer entre elas, o treino fica encerrado e a rotina aberta, e o usuário a conclui na Hoje. A
+alternativa seria segurar a transação esperando a trava das rotinas.
+
+Regras para as etapas seguintes:
+
+- **W3 e W4:** o fim de um descanso vencido **fica gravado** na sessão até a próxima marcação.
+  Tela e alarme perguntam sempre à conta do descanso se ele está em curso; fim gravado não é
+  descanso em curso.
+- **W3:** "encerrar o treino atual" ao iniciar outro (regra da seção 3) é concluir, se há série
+  feita, ou descartar, se não há.
+- **Recomendado, não obrigatório:** o desfazer usar a rotina da sessão lida do banco, não a que
+  vem de quem chama.
+
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
 As duas branches saem de 1f59736 e a v1.11.0 é publicada primeiro; a do Treino é atualizada
