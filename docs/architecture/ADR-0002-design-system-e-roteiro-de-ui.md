@@ -2511,7 +2511,7 @@ estado da repetição e a ocorrência consumida adiantada); **a tela não calcul
 | Pendente, ocorrência de um dia anterior | Atrasada: `<data>` |
 | Sem registro que valha e ocorrência em dia futuro (inclui os limites L1 e L3) | Próxima: `<data>` |
 | Ocorrência consumida adiantada, feita hoje ou em outro dia (A2) | Concluída adiantada: `<data da ocorrência>` |
-| Concluída a ocorrência de hoje | Concluída hoje às `<hora>` (como está) |
+| Há registro de hoje que não adiantou: a de hoje, ou a atrasada concluída hoje | Concluída hoje às `<hora>` (como está) |
 
 A data usa o rótulo comum de `ui/components` (hoje, amanhã, ontem, ou dia da semana e data). O
 botão continua "Concluir". O aviso de desfazer, quando a conclusão foi de ocorrência futura, diz
@@ -2527,3 +2527,12 @@ com título de várias palavras.
 
 Testes: os cinco textos pelo estado da tela do detalhe; o aviso de desfazer com e sem ocorrência
 futura; a leitura do leitor de tela da Hoje não muda.
+
+**Conferência da entrega (2026-11-30).** Lida em `dev/forja`, commit c51db70: **conforme, com um
+ajuste.** O estado e a data saem do domínio, o ViewModel expõe e a tela só escolhe o texto; o
+aviso de desfazer leva a data só quando a ocorrência concluída é futura; o espaço depois do
+ícone é o não separável. O ajuste: a tarefa atrasada concluída hoje caía em "Próxima: `<data>`"
+com o círculo marcado e o botão de desfazer, porque o estado do domínio já fala da ocorrência
+seguinte. A última linha da tabela foi reescrita para dizer isso sem ambiguidade (a primeira
+redação falava só da ocorrência de hoje): registro de hoje que não adiantou é "Concluída hoje".
+Ajuste ainda a entrar.
