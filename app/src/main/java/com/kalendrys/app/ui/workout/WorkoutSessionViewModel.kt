@@ -12,12 +12,11 @@ import com.kalendrys.app.KalendrysApp
 import com.kalendrys.app.UndoOffers
 import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.WorkoutSession
-import com.kalendrys.app.data.repository.AppClock
 import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
-import com.kalendrys.app.domain.RestTimer
 import com.kalendrys.app.domain.WorkoutRules
 import com.kalendrys.app.reminder.WorkoutRestAlerts
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,7 +41,11 @@ class WorkoutSessionViewModel(
     private val undoOffers: UndoOffers,
     /** O aviso do fim do descanso com a tela fora (W4, ADR-0004 4.3). */
     private val restAlerts: WorkoutRestAlerts,
-    private val clock: AppClock,
+    /**
+     * O escopo do app: a decisão de agendar ao sair da frente não pode morrer com a tela (sair dela é
+     * justamente quando ela é tomada; A1 da revisão da W4).
+     */
+    private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val sessionId: Long = checkNotNull(savedStateHandle[WORKOUT_SESSION_ID_ARG])
@@ -129,20 +132,40 @@ class WorkoutSessionViewModel(
         _closed.value = true
     }
 
+    /** Trava das decisões de agendar e cancelar o aviso: nenhuma passa à frente da outra. */
+    private val alertLock = Any()
+
+    /** A tela está fora da frente; [visibility] muda a cada saída e volta (a leitura velha não vale). */
+    private var hidden = false
+    private var visibility = 0
+
     /**
-     * A tela saiu da frente (app fora da tela, outra tela por cima, ou o modo treino fechado): com
-     * descanso EM CURSO pela conta do descanso (5.2.2), agenda o aviso do fim. Descanso vencido e ainda
-     * gravado, treino encerrado ou tela fechando por concluir/descartar: nada.
+     * A tela saiu da frente (app fora da tela, outra tela por cima, ou o modo treino fechado). A1 da
+     * revisão da W4: NÃO decide pelo estado da tela, que pode estar velho (marcar e apagar a tela logo
+     * depois). No escopo do app, lê o fim do descanso pelo repositório, sob a trava do treino (espera a
+     * marcação em andamento), e só agenda se a tela CONTINUA fora quando a leitura volta. Descanso vencido
+     * ou ausente, treino encerrado ou tela fechando por concluir/descartar: nada.
      */
     fun onScreenHidden() {
         if (_closed.value) return
-        val session = uiState.value.session?.takeIf { it.finishedAt == null } ?: return
-        val endsAt = session.restEndsAt ?: return
-        if (RestTimer.isRunning(endsAt, clock.nowMillis())) restAlerts.schedule(session.id, endsAt)
+        val ticket = synchronized(alertLock) {
+            hidden = true
+            ++visibility
+        }
+        appScope.launch {
+            val endsAt = workouts.runningRestEnd(sessionId) ?: return@launch
+            synchronized(alertLock) {
+                if (hidden && visibility == ticket && !_closed.value) restAlerts.schedule(sessionId, endsAt)
+            }
+        }
     }
 
     /** A tela voltou à frente: o descanso é dela de novo; cancela o aviso agendado ou já mostrado. */
-    fun onScreenShown() = restAlerts.cancel()
+    fun onScreenShown() = synchronized(alertLock) {
+        hidden = false
+        ++visibility
+        restAlerts.cancel()
+    }
 
     /** Descartar o treino (a tela confirma antes): apaga sessão e séries, não conclui nada; a tela fecha. */
     fun discard() {
@@ -157,7 +180,7 @@ class WorkoutSessionViewModel(
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
                 WorkoutSessionViewModel(
-                    createSavedStateHandle(), app.workoutRepository, app.exerciseRepository, app.undoOffers, app.restAlerts, app.clock,
+                    createSavedStateHandle(), app.workoutRepository, app.exerciseRepository, app.undoOffers, app.restAlerts, app.editScope,
                 )
             }
         }

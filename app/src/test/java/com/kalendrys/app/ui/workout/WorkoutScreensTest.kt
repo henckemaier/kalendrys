@@ -118,7 +118,7 @@ class WorkoutScreensTest {
                 ExerciseRepository(db.exerciseItemDao(), clock),
                 offers,
                 FakeRestAlerts(),
-                clock,
+                testDb.appScope(),
             ),
         )
         compose.setContent {

@@ -80,6 +80,16 @@ class WorkoutRepository(
         return RestNotice(session.id, session.routineName, exerciseName)
     }
 
+    /**
+     * O fim do descanso EM CURSO da sessão [sessionId], para agendar o aviso com a tela fora (A1 da revisão
+     * da W4): lido sob a trava do treino, então espera uma marcação em andamento e devolve o fim NOVO. Null
+     * se a sessão não está em andamento ou se a conta do descanso diz que não há descanso correndo.
+     */
+    suspend fun runningRestEnd(sessionId: Long): Long? = locked {
+        val session = openSession(sessionId) ?: return@locked null
+        session.restEndsAt?.takeIf { RestTimer.isRunning(it, clock.nowMillis()) }
+    }
+
     /** O resultado de [start]: a [session] em andamento, e se ela foi criada agora ([created]). */
     data class Start(val session: WorkoutSession, val created: Boolean)
 

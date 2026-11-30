@@ -158,6 +158,16 @@ class RestAlarmTest {
     }
 
     @Test
+    fun `sem permissao de notificacao nao agenda o alarme (O1 da W4)`() {
+        val (sessionId, _, endsAt) = resting()
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        alarms.schedule(sessionId, endsAt)
+
+        assertNull(restAlarm())
+    }
+
+    @Test
     fun `o link do modo treino vira o pedido de abrir a sessao`() {
         assertEquals(LaunchRequest.OpenWorkoutSession(42), AppLinks.parse(AppLinks.openWorkoutSession(context, 42)))
     }

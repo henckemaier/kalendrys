@@ -16,6 +16,7 @@ import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.RoutineKind
+import com.kalendrys.app.reminder.WorkoutRestAlerts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +36,7 @@ class WorkoutRoutineViewModel(
     routines: RoutineRepository,
     exercises: ExerciseRepository,
     private val workouts: WorkoutRepository,
+    private val restAlerts: WorkoutRestAlerts,
 ) : ViewModel() {
 
     private val routineId: Long = checkNotNull(savedStateHandle[WORKOUT_ROUTINE_ID_ARG])
@@ -107,7 +109,9 @@ class WorkoutRoutineViewModel(
         transient.update { it.copy(conflict = null, starting = true) }
         viewModelScope.launch {
             val otherId = conflict.session.id
-            if (workouts.setsOf(otherId).isNotEmpty()) workouts.finish(otherId) else workouts.discard(otherId)
+            val ended = if (workouts.setsOf(otherId).isNotEmpty()) workouts.finish(otherId) != null else workouts.discard(otherId)
+            // O aviso agendado era do treino que saiu (um por vez): sai com ele (O2 da revisão da W4).
+            if (ended) restAlerts.cancel()
             val result = workouts.start(routineId)
             if (result != null && result.session.routineId == routineId) {
                 _openSession.value = result.session.id
@@ -131,7 +135,9 @@ class WorkoutRoutineViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
-                WorkoutRoutineViewModel(createSavedStateHandle(), app.routineRepository, app.exerciseRepository, app.workoutRepository)
+                WorkoutRoutineViewModel(
+                    createSavedStateHandle(), app.routineRepository, app.exerciseRepository, app.workoutRepository, app.restAlerts,
+                )
             }
         }
     }

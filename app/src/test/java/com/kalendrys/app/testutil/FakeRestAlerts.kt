@@ -8,11 +8,20 @@ class FakeRestAlerts : WorkoutRestAlerts {
     val scheduled = mutableListOf<Pair<Long, Long>>()
     var cancels = 0
 
+    /** O alarme que ficaria no sistema agora (um só, como o de verdade); null = nenhum. */
+    @Volatile
+    var active: Pair<Long, Long>? = null
+        private set
+
+    @Synchronized
     override fun schedule(sessionId: Long, endsAtMillis: Long) {
         scheduled += sessionId to endsAtMillis
+        active = sessionId to endsAtMillis
     }
 
+    @Synchronized
     override fun cancel() {
         cancels++
+        active = null
     }
 }

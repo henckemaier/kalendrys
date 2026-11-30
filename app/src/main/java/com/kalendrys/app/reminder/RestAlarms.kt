@@ -1,9 +1,12 @@
 package com.kalendrys.app.reminder
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 
 /**
  * O aviso do fim do descanso com o modo treino fora da tela (v1.12.0, ADR-0004 4.3): o modo treino
@@ -34,6 +37,8 @@ open class RestAlarms(
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     override fun schedule(sessionId: Long, endsAtMillis: Long) {
+        // Sem permissão de notificação não há o que avisar: fica só o aviso da tela (O1 da revisão da W4).
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         alarmManager?.setAlarmClockOrInexact(context, endsAtMillis, pendingIntent(sessionId, endsAtMillis))
     }
 
