@@ -79,6 +79,8 @@
     <string name="done_today">Concluída hoje</string>
     <string name="delete_task">Excluir tarefa</string>
     <string name="task_completed">Tarefa concluída</string>
+    <!-- Ocorrência FUTURA concluída adiantada (v1.11.0, ADR-0002 17.8): "Tarefa de amanhã concluída". -->
+    <string name="task_completed_on">Tarefa de %1$s concluída</string>
     <string name="task_deleted">Tarefa excluída</string>
     <string name="routine_deleted">Rotina excluída</string>
     <string name="empty_tasks_title">Nenhuma tarefa</string>
@@ -94,6 +96,10 @@
     <string name="status_pending">Pendente</string>
     <string name="status_done_on">Concluída: %1$s, %2$s</string>
     <string name="status_done_today_at">Concluída hoje às %1$s</string>
+    <!-- Repetida (v1.11.0, ADR-0002 17.8): a ocorrência de que o estado fala, com a data (dateLabel). -->
+    <string name="status_overdue_on">Atrasada: %1$s</string>
+    <string name="status_next_on">Próxima: %1$s</string>
+    <string name="status_done_ahead_on">Concluída adiantada: %1$s</string>
     <string name="complete_today">Concluir</string>
     <string name="task_undo_completion">Desfazer conclusão</string>
     <string name="task_created_on">Criada em %1$s</string>

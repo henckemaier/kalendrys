@@ -119,8 +119,16 @@ class TaskDetailViewModel(
          * E2: é o único caminho que adianta a próxima, P3). `null` em tarefa sem repetição.
          */
         val completeOccurrence: LocalDate? = null,
-        /** Repetida com [doneAt] de um dia anterior a hoje (o adiantado do A2): o texto diz o dia. */
-        val doneBeforeToday: Boolean = false,
+        /**
+         * Repetida (v1.11.0, ADR-0002 17.8): de qual ocorrência o cartão de estado fala, pelo domínio
+         * ([TaskRepetition.state] e [TaskRepetition.undoableAhead]); a tela só escolhe o texto. `null` em
+         * tarefa sem repetição.
+         */
+        val repeatStatus: RepeatStatus? = null,
+        /** A data de [repeatStatus] (a atrasada, a próxima ou a concluída adiantada). */
+        val statusDate: LocalDate? = null,
+        /** O dia de hoje do relógio do app, para o rótulo da data (a tela não lê o relógio para isso). */
+        val today: LocalDate? = null,
         val zone: ZoneId,
         /** A lista da tarefa (do banco); null sem lista ou com vínculo órfão (ADR-0001 4.1). */
         val shoppingList: ShoppingListSummary? = null,
@@ -222,6 +230,7 @@ class TaskDetailViewModel(
                 else -> null
             }
             val target = repeating?.let { TaskRepetition.occurrenceToComplete(it, today, clock.nowMillis(), completedAt, zone) }
+            val status = repeating?.let { repeatStatusOf(it, today, completedAt) }
             val timing = task?.let { session.pendingTiming ?: TaskTiming.of(it, zone) }
             UiState(
                 // Depois de excluir, a tela fecha; sem o "não encontrada" piscando no meio.
@@ -238,7 +247,9 @@ class TaskDetailViewModel(
                 // ou a próxima adiantada, P3); o repositório decide de novo sob a trava (C1).
                 canComplete = task == null || repeating == null || target != null,
                 completeOccurrence = target,
-                doneBeforeToday = doneAt != null && Instant.ofEpochMilli(doneAt).atZone(zone).toLocalDate().isBefore(today),
+                repeatStatus = status?.first,
+                statusDate = status?.second,
+                today = today,
                 zone = zone,
                 shoppingList = linked,
                 canRevert = snap != null && session.touched.isNotEmpty(),
@@ -256,6 +267,22 @@ class TaskDetailViewModel(
                 notesBuffer.onStored(task.notes)
                 locationBuffer.onStored(task.location)
             }
+        }
+    }
+
+    /**
+     * O estado da repetida para o cartão (ADR-0002 17.8), na ordem: concluída adiantada (a próxima
+     * consumida, ou a de hoje satisfeita sem registro de hoje), concluída hoje, atrasada, pendente hoje,
+     * próxima (sem registro que valha e ocorrência futura: antes da primeira, ou a atual já feita).
+     */
+    private fun repeatStatusOf(task: Task, today: LocalDate, completedAt: List<Long>): Pair<RepeatStatus, LocalDate?>? {
+        TaskRepetition.undoableAhead(task, today, completedAt, zone)?.let { return RepeatStatus.DONE_AHEAD to it }
+        val state = TaskRepetition.state(task, today, completedAt, zone) ?: return null
+        return when (state.status) {
+            TaskSchedule.Status.DONE_TODAY -> RepeatStatus.DONE_TODAY to today
+            TaskSchedule.Status.OVERDUE -> RepeatStatus.OVERDUE to state.occurrence
+            TaskSchedule.Status.TODAY -> RepeatStatus.PENDING_TODAY to today
+            else -> RepeatStatus.NEXT to state.occurrence
         }
     }
 
@@ -443,4 +470,22 @@ class TaskDetailViewModel(
             }
         }
     }
+}
+
+/** O que o cartão de estado diz de uma tarefa que se repete (v1.11.0, ADR-0002 17.8). */
+enum class RepeatStatus {
+    /** "Pendente hoje". */
+    PENDING_TODAY,
+
+    /** "Atrasada: <data>". */
+    OVERDUE,
+
+    /** "Próxima: <data>": sem registro que valha e a ocorrência é futura. */
+    NEXT,
+
+    /** "Concluída adiantada: <data da ocorrência>", feita hoje ou em outro dia. */
+    DONE_AHEAD,
+
+    /** "Concluída hoje às <hora>". */
+    DONE_TODAY,
 }
