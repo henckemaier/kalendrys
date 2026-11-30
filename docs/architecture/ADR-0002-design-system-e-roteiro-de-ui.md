@@ -2344,3 +2344,53 @@ perfil não é corte.
 
 **Abertura a frio:** segue não medida. Só com o aparelho do usuário liberado por ele, com backup
 exportado antes; no emulador não se tenta.
+
+### 17.5 Revisão da E1: bordas, condições da E2 e limites (2026-11-30)
+
+A regra da 16.4 está em `domain/TaskRepetition` (estado da tarefa, "esta ocorrência está
+satisfeita?" e a data a partir da qual os registros são lidos), com a ocorrência anterior em
+`ReminderRecurrence` e `TaskSchedule`. Lida linha a linha no commit 0a50d2d: **aprovada.**
+
+**Leitura da janela.** A janela é de **cada ocorrência**: do dia dela (inclusive) ao dia da
+próxima (exclusive). Uma ocorrência está satisfeita se a janela dela tem registro, ou se a janela
+da anterior tem dois ou mais. Cada janela só olha a anterior, então só uma ocorrência fica
+consumida. É a tabela da 16.4, dita por ocorrência.
+
+**Bordas fechadas** (as que a 16.4 deixou para esta revisão):
+
+1. Registro no próprio dia da ocorrência é da janela dela.
+2. Registro anterior à primeira ocorrência (a data da tarefa) não satisfaz nada. A alternativa,
+   valer como adiantada da primeira, faria uma tarefa antiga com a data mudada para frente nascer
+   concluída e com o lembrete calado. Errar para o lado de não contar custa um toque; para o
+   outro, um aviso perdido.
+3. Tarefa sem data ou sem repetição não passa pela regra: segue o estado de sempre. Cobre a
+   tarefa que deixou de repetir.
+4. Repetição personalizada sem dia utilizável nunca ocorre: fica "próxima", sem data.
+5. O dia de um registro é o do fuso em uso, como no resto do app.
+6. Os registros são lidos a partir da ocorrência anterior à mais recente até hoje. Isso basta
+   também para a pergunta do lembrete sobre a próxima ocorrência.
+
+**Condições para a E2,** antes do código:
+
+- **C1. Concluir é idempotente por ocorrência.** Como a regra conta registros, um registro
+  duplicado deixa de ser só sujeira no histórico: consome a próxima ocorrência e cala o lembrete
+  dela. Notificação e widget concluindo a mesma tarefa, ou um toque duplo, bastam. Cada
+  superfície diz **qual** ocorrência está concluindo (a de hoje, a atrasada ou a próxima), e o
+  repositório, sob a trava dele, só grava se essa ocorrência ainda não está satisfeita. Vale para
+  Hoje, aba Tarefas, widgets, ação da notificação e a oferta de concluir pela lista.
+- **C2. Desfazer** remove exatamente o registro que aquela conclusão gravou, não o último da
+  tarefa.
+- **C3. Leitores** pedem os registros pela data que o domínio dá, por tarefa, e nenhum refaz a
+  janela por conta própria (16.5).
+
+**Limites da regra.** Sem coluna nova não há como evitá-los, e a versão é sem migração. Foram ao
+usuário como perguntas, com recomendação de aceitar; **ainda sem resposta**, e o desenvolvimento
+segue assumindo o aceite.
+
+| # | Limite | Recomendação |
+|---|--------|--------------|
+| P65 | Tarefa repetida nova, concluída antes do primeiro dia dela: o registro não conta (borda 2) | Aceitar; a E2 não oferece concluir adiantado antes da primeira ocorrência, para o toque não parecer defeito |
+| P66 | Mudar a repetição de frequente para espaçada (diária para semanal) com registros recentes: a próxima ocorrência aparece feita adiantada e o lembrete dela não toca, uma vez; depois se corrige sozinho | Aceitar. Reancorar a data na mudança não serve: estraga a mensal de dia 31 e a fase do "a cada N" |
+
+Pedidos ao desenvolvedor, ainda a entrar: um teste afirmando o comportamento da P66 e outro o de
+dois registros no mesmo dia numa tarefa semanal, para nenhum dos dois mudar sem decisão.

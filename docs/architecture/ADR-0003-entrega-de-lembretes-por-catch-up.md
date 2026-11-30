@@ -467,6 +467,9 @@ satisfaz é regra do domínio (ADR-0002, 16.4); esta seção diz o que ela muda 
 
 - **Uma pergunta só, feita ao domínio:** "esta ocorrência já está satisfeita?". Agendador e
   catch-up não recalculam a janela de registros por conta própria.
+- **A mesma pergunta vale para gravar** (ADR-0002, 17.5, C1): concluir uma tarefa repetida só
+  grava o registro se a ocorrência que se quis concluir ainda não está satisfeita. Um registro
+  duplicado consumiria a próxima ocorrência e calaria o lembrete dela.
 - **Agendador:** o próximo toque de uma tarefa repetida pula a ocorrência satisfeita e vai para a
   seguinte. Só uma ocorrência pode estar consumida, então o pulo é de no máximo uma.
 - **Catch-up:** uma ocorrência satisfeita dentro da janela é descartada como já tratada. Não
