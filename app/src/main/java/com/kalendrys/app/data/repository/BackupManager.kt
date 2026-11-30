@@ -460,8 +460,8 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         reps = optInt("reps", 1),
         load = nullableString("load"),
         restSeconds = nullableInt("restSeconds"),
-        // v8; backup ≤ v7 não tem: sem guia.
-        guide = optString("guide", ""),
+        // v8; backup ≤ v7 não tem, e guia nulo (arquivo editado à mão) também é sem guia (O1 da W1).
+        guide = nullableString("guide").orEmpty(),
     ).normalized()
     return SavedExercise(
         id = getLong("id"),
@@ -584,8 +584,8 @@ private fun JSONObject.toExerciseItem() = ExerciseItem(
     restSeconds = nullableInt("restSeconds"),
     position = optInt("position", 0),
     createdAt = getLong("createdAt"),
-    // v8; backup ≤ v7 não tem: sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
-    guide = optString("guide", "").trim(),
+    // v8; ausente (≤ v7) ou nulo (editado à mão, O1): sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
+    guide = nullableString("guide").orEmpty().trim(),
 )
 
 private fun WorkoutSession.toJson() = JSONObject().apply {

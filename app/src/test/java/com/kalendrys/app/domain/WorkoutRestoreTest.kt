@@ -27,6 +27,29 @@ class WorkoutRestoreTest {
     }
 
     @Test
+    fun `sessao encerrada com descanso no arquivo volta sem descanso, com o resto igual (A1)`() {
+        val done = session(1, finishedAt = 500, restEndsAt = 9_000)
+        val sets = listOf(set(1, 1, 1, 200))
+
+        val plan = WorkoutRestore.plan(listOf(done), sets)
+
+        assertEquals(listOf(done.copy(restExerciseId = null, restEndsAt = null)), plan.sessions)
+        assertEquals(500L, plan.sessions.single().finishedAt)
+        assertEquals(sets, plan.sets)
+    }
+
+    @Test
+    fun `nenhuma sessao restaurada traz descanso`() {
+        val plan = WorkoutRestore.plan(
+            listOf(session(1, finishedAt = 500, restEndsAt = 9_000), session(2, restEndsAt = 9_500), session(3, finishedAt = 50)),
+            listOf(set(1, 2, 1, 700)),
+        )
+
+        assertEquals(listOf(1L, 2L, 3L), plan.sessions.map { it.id })
+        assertTrue(plan.sessions.all { it.restExerciseId == null && it.restEndsAt == null })
+    }
+
+    @Test
     fun `em andamento com series fecha na ultima serie e perde o descanso`() {
         val plan = WorkoutRestore.plan(
             listOf(session(1, restEndsAt = 9_000)),

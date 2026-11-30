@@ -11,7 +11,8 @@ import com.kalendrys.app.data.local.entity.WorkoutSet
  *   série e sem descanso em curso; sem séries, não volta. Um aparelho novo não herda treino aberto
  *   nem descanso correndo.
  * - Série **sem sessão** no arquivo, ou com número menor que 1 (arquivo adulterado), não entra.
- * - Sessão encerrada entra como está.
+ * - Sessão encerrada entra como está, mas sem descanso em curso: nenhuma sessão restaurada traz
+ *   descanso (A1 da revisão da W1, ADR-0004 5.1.1).
  *
  * Séries repetidas (mesma sessão, exercício e número) são ignoradas pelo índice único na inserção.
  */
@@ -23,9 +24,11 @@ object WorkoutRestore {
         val validSets = sets.filter { it.setNumber >= 1 }
         val setsBySession = validSets.groupBy { it.sessionId }
         val restored = sessions.mapNotNull { session ->
-            if (session.finishedAt != null) return@mapNotNull session
-            val lastDone = setsBySession[session.id]?.maxOf { it.doneAt } ?: return@mapNotNull null
-            session.copy(finishedAt = lastDone, restExerciseId = null, restEndsAt = null)
+            val finishedAt = session.finishedAt
+                ?: setsBySession[session.id]?.maxOf { it.doneAt }
+                ?: return@mapNotNull null
+            // Nenhuma sessão restaurada traz descanso em curso, nem a já encerrada (A1 da revisão da W1).
+            session.copy(finishedAt = finishedAt, restExerciseId = null, restEndsAt = null)
         }
         val ids = restored.mapTo(HashSet()) { it.id }
         return Plan(sessions = restored, sets = validSets.filter { it.sessionId in ids })

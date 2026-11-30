@@ -235,6 +235,36 @@ class BackupV8Test {
         assertFalse(destDb.savedExerciseDao().all().single().guide.isEmpty())
     }
 
+    @Test
+    fun `guia nulo no arquivo editado a mao restaura sem guia, e nao como o texto null (O1)`() = runTest {
+        seedSource()
+        val root = JSONObject(backup(sourceDb, "src-null").serialize().first)
+        val items = root.getJSONArray("exerciseItems")
+        (0 until items.length()).forEach { items.getJSONObject(it).put("guide", JSONObject.NULL) }
+        root.getJSONArray("savedExercises").getJSONObject(0).put("guide", JSONObject.NULL)
+
+        backup(destDb, "dest-null").restore(root.toString())
+
+        assertEquals(listOf("", ""), destDb.exerciseItemDao().all().map { it.guide })
+        assertEquals(listOf(""), destDb.savedExerciseDao().all().map { it.guide })
+    }
+
+    @Test
+    fun `sessao encerrada com descanso no arquivo volta sem descanso (A1)`() = runTest {
+        sourceDb.workoutDao().insertAllSessions(
+            listOf(WorkoutSession(id = 7, routineId = 1, routineName = "Força", startedAt = 100, finishedAt = 900, restExerciseId = 10, restEndsAt = 950)),
+        )
+        sourceDb.workoutDao().insertAllSets(listOf(set(1, 7, 10, 1, 800)))
+        val (json, _) = backup(sourceDb, "src-rest").serialize()
+
+        backup(destDb, "dest-rest").restore(json)
+
+        val session = destDb.workoutDao().allSessions().single()
+        assertEquals(900L, session.finishedAt)
+        assertNull(session.restExerciseId)
+        assertNull(session.restEndsAt)
+    }
+
     /** O mesmo arquivo como a v1.10.0/v1.11.0 o exportaria: schema 7, sem guia nem treino. */
     private fun v7Of(json: String): String {
         val root = JSONObject(json).put("schemaVersion", 7).put("databaseVersion", 12)
