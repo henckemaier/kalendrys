@@ -773,4 +773,21 @@ class TaskDetailViewModelTest {
         val ui = viewModel(id).awaitUi { it.task != null }
         assertEquals(null, ui.repeatStatus)
     }
+
+    @Test
+    fun `17_8 A1 - atrasada concluida hoje e Concluida hoje com a hora, desfeita volta a Atrasada`() = runBlocking {
+        // Semanal de 3 dias atrás (a ocorrência dela está atrasada), concluída hoje.
+        val start = LocalDate.now().minusDays(3)
+        val task = weeklyFrom(start)
+        val logId = taskRepository.logCompletion(task.id)!!
+        val vm = viewModel(task.id)
+        val done = vm.awaitUi { it.repeatStatus == RepeatStatus.DONE_TODAY }
+        assertEquals(logId, done.doneLogId)
+        assertTrue("o Desfazer apaga o registro de hoje", done.doneAt != null)
+
+        vm.undoCompletion()
+        vm.awaitPendingWrites()
+        val back = vm.awaitUi { it.repeatStatus == RepeatStatus.OVERDUE }
+        assertEquals(start, back.statusDate)
+    }
 }
