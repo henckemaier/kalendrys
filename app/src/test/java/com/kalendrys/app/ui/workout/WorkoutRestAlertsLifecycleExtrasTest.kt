@@ -93,6 +93,11 @@ class WorkoutRestAlertsLifecycleExtrasTest {
         testDb.close()
     }
 
+    /**
+     * Espera folgada: a primeira tela do modo treino montada na JVM carrega as classes do Compose e da
+     * tela (segundos numa máquina lenta), e o primeiro teste desta classe é o primeiro a pagar por isso.
+     * A espera acaba assim que a condição vale; o limite só existe para o teste não ficar preso.
+     */
     private fun waitFor(condition: () -> Boolean) = compose.waitUntil(TIMEOUT_MS) {
         shadowOf(Looper.getMainLooper()).idle()
         Thread.sleep(20)
@@ -214,6 +219,6 @@ class WorkoutRestAlertsLifecycleExtrasTest {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 5_000L
+        const val TIMEOUT_MS = 60_000L
     }
 }
