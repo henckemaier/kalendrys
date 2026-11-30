@@ -507,6 +507,26 @@ class UndoOffersTest {
     }
 
     @Test
+    fun `17_8 - concluir a ocorrencia futura leva a data na oferta, a de hoje nao`() = runTest {
+        val offers = offers(this)
+        val today = java.time.LocalDate.now()
+        val start = today.minusDays(3)
+        val weekly = repository.addTask(
+            "Semanal",
+            timing = com.kalendrys.app.domain.TaskTiming(date = start, repeat = com.kalendrys.app.domain.ReminderRepeat.WEEKLY),
+        )
+        val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repository.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
+
+        offers.completeTask(weekly, occurrence = start.plusDays(7)).join()
+        assertEquals(start.plusDays(7), (offers.pending.value!!.target as UndoTarget.CompletedTask).futureOccurrence)
+
+        val single = repository.addTask("Pagar conta")
+        offers.completeTask(single).join()
+        assertEquals(null, (offers.pending.value!!.target as UndoTarget.CompletedTask).futureOccurrence)
+    }
+
+    @Test
     fun `E4-B - desfazer a conclusao direto descarta a oferta do mesmo registro`() = runTest {
         val offers = offers(this)
         val task = repository.addTask("Pagar conta")

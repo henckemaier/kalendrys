@@ -366,7 +366,8 @@ private fun TaskTitle(task: Task, done: Boolean, modifier: Modifier = Modifier) 
     val text = buildAnnotatedString {
         if (repeats) {
             appendInlineContent(REPEAT_ICON_ID)
-            append(" ")
+            // Espaço SEM QUEBRA (U+00A0): o ícone nunca fica sozinho na 1a linha (achado da Coruja, ADR-0002 17.8).
+            append(NO_BREAK_SPACE)
         }
         append(task.title)
     }
@@ -388,6 +389,9 @@ private fun TaskTitle(task: Task, done: Boolean, modifier: Modifier = Modifier) 
 }
 
 private const val REPEAT_ICON_ID = "repeat"
+
+/** U+00A0, espaço sem quebra entre o ícone de repetição e o título. */
+internal const val NO_BREAK_SPACE = " "
 
 /** O título como a linha o lê: com ", se repete" na repetida (P52). */
 @Composable

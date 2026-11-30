@@ -415,6 +415,17 @@ class UndoOfferEffectTest {
     }
 
     @Test
+    fun `17_8 - ocorrencia futura concluida adiantada mostra Tarefa de amanha concluida`() {
+        val task = runBlocking { repository.addTask("Pagar conta") }
+        val logId = runBlocking { repository.logCompletion(task.id)!! }
+
+        offers.offer(UndoTarget.CompletedTask(logId, futureOccurrence = java.time.LocalDate.now().plusDays(1)))
+        advance()
+
+        compose.onNodeWithText("Tarefa de amanhã concluída").assertIsDisplayed()
+    }
+
+    @Test
     fun `excluir tarefa e logo depois rotina - a segunda mensagem substitui a primeira e Desfazer restaura so a rotina`() {
         val task = deleted("Pagar conta")
         offers.offer(deletedTaskTarget(task))

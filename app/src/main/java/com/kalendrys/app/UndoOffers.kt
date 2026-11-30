@@ -7,6 +7,7 @@ import com.kalendrys.app.data.local.entity.Task
 import com.kalendrys.app.data.repository.AppClock
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.TaskRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +38,14 @@ sealed interface UndoTarget {
      * Tarefa concluída pelo círculo da lista de Tarefas (v1.8.0, E5): [logId] é o registro de conclusão
      * que o Desfazer apaga (pelo registro, regra da E0).
      */
-    data class CompletedTask(val logId: Long) : UndoTarget
+    data class CompletedTask(
+        val logId: Long,
+        /**
+         * Repetida concluída ADIANTADA (v1.11.0, ADR-0002 17.8): o dia da ocorrência FUTURA concluída, para a
+         * mensagem "Tarefa de <data> concluída". `null` nas demais ("Tarefa concluída").
+         */
+        val futureOccurrence: LocalDate? = null,
+    ) : UndoTarget
 
     /**
      * Rotina concluída pela Hoje (v1.9.0, E4) na ocorrência do dia [epochDay]. O Desfazer é o
@@ -141,7 +149,9 @@ class UndoOffers(
         occurrence: LocalDate? = null,
     ): Job = scope.launch {
         val logId = tasks.logCompletion(task.id, completedAt, now, occurrence) ?: return@launch
-        offer(UndoTarget.CompletedTask(logId))
+        // A pedida futura nunca cai na reserva do A3: gravou, foi ela.
+        val today = Instant.ofEpochMilli(now).atZone(clock.zone()).toLocalDate()
+        offer(UndoTarget.CompletedTask(logId, futureOccurrence = occurrence?.takeIf { it.isAfter(today) }))
     }
 
     /**
@@ -179,7 +189,7 @@ class UndoOffers(
      */
     fun discardTaskCompletion(logId: Long) {
         _pending.value?.let { offer ->
-            if (offer.target == UndoTarget.CompletedTask(logId)) finish(offer)
+            if ((offer.target as? UndoTarget.CompletedTask)?.logId == logId) finish(offer)
         }
     }
 

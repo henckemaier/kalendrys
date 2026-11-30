@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
+import android.content.res.Resources
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kalendrys.app.R
@@ -30,11 +30,17 @@ private val FULL_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yy
 
 /** "Hoje", "Amanhã", "Ontem", "Qua, 30/10" (dia da semana pela tabela pt-BR) ou, em outro ano, "30/10/2027". */
 @Composable
-fun dateLabel(date: LocalDate, today: LocalDate): String = when {
-    date == today -> stringResource(R.string.reminder_today)
-    date == today.plusDays(1) -> stringResource(R.string.reminder_tomorrow)
-    date == today.minusDays(1) -> stringResource(R.string.yesterday)
-    date.year == today.year -> LocalResources.current.weekdayNumericDateLabel(date)
+fun dateLabel(date: LocalDate, today: LocalDate): String = LocalResources.current.dateLabel(date, today)
+
+/**
+ * O mesmo [dateLabel] fora da composição (v1.11.0, ADR-0002 17.8: o texto do Desfazer, montado num
+ * efeito). Uma regra só para as duas formas.
+ */
+fun Resources.dateLabel(date: LocalDate, today: LocalDate): String = when {
+    date == today -> getString(R.string.reminder_today)
+    date == today.plusDays(1) -> getString(R.string.reminder_tomorrow)
+    date == today.minusDays(1) -> getString(R.string.yesterday)
+    date.year == today.year -> weekdayNumericDateLabel(date)
     else -> date.format(FULL_DATE)
 }
 
