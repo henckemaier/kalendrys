@@ -293,8 +293,24 @@ private fun MacrobenchmarkScope.actOnFresh(selector: BySelector, action: (UiObje
 /** O primeiro campo de texto da tela, painel ou diálogo aberto (o título, nos editores). */
 private val FIRST_FIELD: BySelector = inApp().clazz("android.widget.EditText")
 
+/**
+ * Rola a lista principal para cima até o campo de texto APARECER (v1.11.0). Não confia no "ainda rola"
+ * do UiAutomator: na T4 da v1.10.0, depois de abrir e recolher "Mais opções" no editor de rotina, o
+ * scrollToTop parou no meio (Dias...Aparência), o título ficou fora da tela e a geração caiu em
+ * "sem campo de texto". Aqui o critério é o próprio campo; sem ele depois de [MAX_SCROLLS] voltas,
+ * quem chamou derruba alto.
+ */
+private fun MacrobenchmarkScope.bringFirstFieldIntoView() {
+    if (device.wait(Until.hasObject(FIRST_FIELD), 1_000)) return
+    repeat(MAX_SCROLLS) {
+        scrollMainList(Direction.UP, 1f)
+        if (device.hasObject(FIRST_FIELD)) return
+    }
+}
+
 /** Escreve [text] no primeiro campo de texto da tela; derruba em [step] se não houver campo. */
 private fun MacrobenchmarkScope.requireTypeInFirstField(text: String, step: String) {
+    bringFirstFieldIntoView()
     requireShown(FIRST_FIELD, "$step: sem campo de texto")
     device.waitForIdle()
     if (!actOnFresh(FIRST_FIELD) { it.text = text }) fail("$step: o campo de texto não recebeu o texto")
@@ -458,6 +474,8 @@ fun MacrobenchmarkScope.browseRoutines() {
     if (!clickInList(SAMPLE_ROUTINE)) fail("browseRoutines: sem a rotina '$SAMPLE_ROUTINE' na lista")
     requireShown(inApp().text("Editar rotina"), "browseRoutines: o editor da rotina não abriu")
     toggleMoreOptions()
+    // O título é o primeiro campo, no topo; o requireTypeInFirstField ainda rola até ele aparecer.
+    scrollToTop()
     editAndLeave(SAMPLE_ROUTINE, ALL_ROUTINES_MARKER, "browseRoutines: editor")
 
     backTo(Tab.TODAY.markers, "browseRoutines: o Voltar de 'Todas as rotinas' não voltou à Hoje")
