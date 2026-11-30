@@ -1,6 +1,7 @@
 package com.kalendrys.app.data.repository
 
 import android.content.ContentResolver
+import android.database.SQLException
 import android.net.Uri
 import androidx.room.withTransaction
 import com.kalendrys.app.BuildConfig
@@ -236,31 +237,39 @@ class BackupManager(
         val shoppingItems = parsedItems.filter { it.id !in plan.deletedItemIds } + plan.newItems
 
         // Limpa e reinsere numa transação só: ou o restauro vale inteiro, ou não vale nada.
-        database.withTransaction {
-            database.taskDao().clear()
-            database.completionLogDao().clear()
-            database.routineDao().clear()
-            database.routineCompletionDao().clear()
-            database.routineCategoryDao().clear()
-            database.routineOverrideDao().clear()
-            database.shoppingItemDao().clear()
-            database.shoppingListDao().clear()
-            database.exerciseItemDao().clear()
-            database.savedExerciseDao().clear()
-            database.workoutDao().clearSets()
-            database.workoutDao().clearSessions()
-            database.taskDao().insertAll(tasks)
-            database.completionLogDao().insertAll(logs)
-            database.routineDao().insertAll(routines)
-            database.routineCompletionDao().insertAll(routineLogs)
-            database.routineCategoryDao().insertAll(categories)
-            database.routineOverrideDao().insertAll(overrides)
-            database.shoppingListDao().insertAll(shoppingLists)
-            database.shoppingItemDao().insertAll(shoppingItems)
-            database.exerciseItemDao().insertAll(exerciseItems)
-            database.savedExerciseDao().insertAll(savedExercises)
-            database.workoutDao().insertAllSessions(workout.sessions)
-            database.workoutDao().insertAllSets(workout.sets)
+        // Arquivo adulterado com id repetido (em qualquer tabela) faz o banco recusar a inserção: a
+        // transação desfaz tudo e a falha sobe como IOException, que a tela trata como "falhou" (O3 do
+        // Lince na W1), em vez de derrubar o app.
+        val insertedSets = try {
+            database.withTransaction {
+                database.taskDao().clear()
+                database.completionLogDao().clear()
+                database.routineDao().clear()
+                database.routineCompletionDao().clear()
+                database.routineCategoryDao().clear()
+                database.routineOverrideDao().clear()
+                database.shoppingItemDao().clear()
+                database.shoppingListDao().clear()
+                database.exerciseItemDao().clear()
+                database.savedExerciseDao().clear()
+                database.workoutDao().clearSets()
+                database.workoutDao().clearSessions()
+                database.taskDao().insertAll(tasks)
+                database.completionLogDao().insertAll(logs)
+                database.routineDao().insertAll(routines)
+                database.routineCompletionDao().insertAll(routineLogs)
+                database.routineCategoryDao().insertAll(categories)
+                database.routineOverrideDao().insertAll(overrides)
+                database.shoppingListDao().insertAll(shoppingLists)
+                database.shoppingItemDao().insertAll(shoppingItems)
+                database.exerciseItemDao().insertAll(exerciseItems)
+                database.savedExerciseDao().insertAll(savedExercises)
+                database.workoutDao().insertAllSessions(workout.sessions)
+                // O1 do Lince: conta o que de fato entrou (a inserção ignora a série repetida com -1).
+                database.workoutDao().insertAllSets(workout.sets).count { it != -1L }
+            }
+        } catch (e: SQLException) {
+            throw IOException("Backup com dados inconsistentes", e)
         }
 
         // Configurações ficam no DataStore (fora da transação do Room).
@@ -287,7 +296,7 @@ class BackupManager(
             shoppingLists = shoppingLists.size,
             savedExercises = savedExercises.size,
             workoutSessions = workout.sessions.size,
-            workoutSets = workout.sets.size,
+            workoutSets = insertedSets,
         )
     }
 
@@ -460,8 +469,8 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         reps = optInt("reps", 1),
         load = nullableString("load"),
         restSeconds = nullableInt("restSeconds"),
-        // v8; backup ≤ v7 não tem: sem guia.
-        guide = optString("guide", ""),
+        // v8; backup ≤ v7 não tem, e guia nulo (arquivo editado à mão) também é sem guia (O1 da W1).
+        guide = nullableString("guide").orEmpty(),
     ).normalized()
     return SavedExercise(
         id = getLong("id"),
@@ -584,8 +593,8 @@ private fun JSONObject.toExerciseItem() = ExerciseItem(
     restSeconds = nullableInt("restSeconds"),
     position = optInt("position", 0),
     createdAt = getLong("createdAt"),
-    // v8; backup ≤ v7 não tem: sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
-    guide = optString("guide", "").trim(),
+    // v8; ausente (≤ v7) ou nulo (editado à mão, O1): sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
+    guide = nullableString("guide").orEmpty().trim(),
 )
 
 private fun WorkoutSession.toJson() = JSONObject().apply {
@@ -601,7 +610,7 @@ private fun WorkoutSession.toJson() = JSONObject().apply {
 private fun JSONObject.toWorkoutSession() = WorkoutSession(
     id = getLong("id"),
     routineId = getLong("routineId"),
-    routineName = optString("routineName"),
+    routineName = nullableString("routineName").orEmpty(),
     startedAt = getLong("startedAt"),
     finishedAt = nullableLong("finishedAt"),
     restExerciseId = nullableLong("restExerciseId"),
@@ -625,7 +634,7 @@ private fun JSONObject.toWorkoutSet() = WorkoutSet(
     exerciseId = getLong("exerciseId"),
     setNumber = getInt("setNumber"),
     doneAt = getLong("doneAt"),
-    exerciseName = optString("exerciseName"),
+    exerciseName = nullableString("exerciseName").orEmpty(),
     reps = optInt("reps", 1),
     load = nullableString("load"),
 )

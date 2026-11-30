@@ -1,0 +1,215 @@
+package com.kalendrys.app.data.repository
+
+import androidx.room.withTransaction
+import com.kalendrys.app.data.local.AppDatabase
+import com.kalendrys.app.data.local.entity.ExerciseItem
+import com.kalendrys.app.data.local.entity.WorkoutSession
+import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.domain.RestTimer
+import com.kalendrys.app.domain.RoutineSchedule
+import com.kalendrys.app.domain.WorkoutRules
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * O treino (v1.12.0, ADR-0004 4.2 e 5.2): iniciar, marcar e desmarcar série, pular e estender o
+ * descanso, concluir, desfazer a conclusão e descartar; observar a sessão em andamento e o último
+ * treino de cada rotina. A regra é a do [WorkoutRules] e a conta do descanso a do [RestTimer].
+ *
+ * - **Uma trava própria** ([mutex]): toda operação lê o estado ATUAL do banco dentro dela, e cada
+ *   gravação é uma transação. Duas marcações da mesma série gravam uma série e um descanso; "só uma
+ *   sessão em andamento" é garantido aqui (o Room não declara índice parcial).
+ * - **Ordem das travas:** a do treino por fora, a das rotinas por dentro ([RoutineRepository.complete]
+ *   e [RoutineRepository.uncomplete] são chamados com a do treino tomada). O [RoutineRepository] não
+ *   conhece o treino. A conclusão da rotina fica FORA da transação do treino: o `complete` toma a trava
+ *   das rotinas, e esperar por ela segurando a transação do banco podia travar as duas.
+ * - **Relógio:** só pelo [AppClock] (ADR-0002 16.3); o "hoje" do concluir sai do mesmo instante.
+ * - **Concluir** decide "a rotina ocorre hoje, está ativa e não concluída" pelo [RoutineSchedule] e
+ *   pela pausa/exclusão da linha, ANTES de chamar o `complete` (que só confere se a rotina existe), sem
+ *   repetir a regra do [RoutineSchedule]. O Boolean do `complete` diz se a conclusão foi gravada por
+ *   este concluir, e só então o desfazer chama o `uncomplete`.
+ */
+class WorkoutRepository(
+    private val database: AppDatabase,
+    private val routines: RoutineRepository,
+    private val clock: AppClock,
+) {
+
+    private val dao = database.workoutDao()
+
+    /** Uma operação do treino por vez. Não é reentrante. */
+    private val mutex = Mutex()
+
+    /** A sessão em andamento, com o descanso em curso ([WorkoutSession.restEndsAt]); null se não há. */
+    val inProgress: Flow<WorkoutSession?> = dao.observeInProgress()
+
+    /** O último treino encerrado de cada rotina, por id da rotina (a aba mostra só o último, P62). */
+    val lastFinishedByRoutine: Flow<Map<Long, WorkoutSession>> =
+        dao.observeLastFinishedByRoutine().map { sessions -> sessions.associateBy { it.routineId } }
+
+    /** As séries feitas na sessão [sessionId], na ordem em que foram feitas. */
+    fun observeSets(sessionId: Long): Flow<List<WorkoutSet>> = dao.observeSetsOf(sessionId)
+
+    /** O resultado de [start]: a [session] em andamento, e se ela foi criada agora ([created]). */
+    data class Start(val session: WorkoutSession, val created: Boolean)
+
+    /**
+     * Inicia o treino da rotina [routineId], em qualquer dia e hora (P55). Com um treino já em andamento
+     * (desta ou de outra rotina) NÃO cria outro: devolve o que existe, com [Start.created] falso, e a tela
+     * pergunta se encerra o atual (P63). Rotina inexistente: null.
+     */
+    suspend fun start(routineId: Long): Start? = locked {
+        dao.inProgress()?.let { return@locked Start(it, created = false) }
+        val routine = database.routineDao().byId(routineId) ?: return@locked null
+        val session = WorkoutSession(routineId = routine.id, routineName = routine.title, startedAt = clock.nowMillis())
+        val id = database.withTransaction { dao.insertSession(session) }
+        Start(session.copy(id = id), created = true)
+    }
+
+    /**
+     * Marca a série [setNumber] do exercício [exerciseId] na sessão em andamento [sessionId], com as
+     * repetições e a carga cadastradas agora (cópia). Só vale a PRÓXIMA série do exercício
+     * ([WorkoutRules.nextSet]): um segundo toque na mesma série, ou uma série fora de ordem, não grava.
+     * O descanso da marcação ([WorkoutRules.restAfterMark]) troca o que estava em curso; marcação que
+     * não inicia descanso (sem descanso cadastrado, ou a que completa o treino) encerra o que havia,
+     * porque a próxima série já começou. Devolve se gravou.
+     */
+    suspend fun markSet(sessionId: Long, exerciseId: Long, setNumber: Int): Boolean = locked {
+        val session = openSession(sessionId) ?: return@locked false
+        val exercises = exercisesOf(session)
+        val exercise = exercises.firstOrNull { it.id == exerciseId } ?: return@locked false
+        val done = dao.setsOf(sessionId)
+        if (WorkoutRules.nextSet(exercise, done) != setNumber) return@locked false
+        val now = clock.nowMillis()
+        val rest = WorkoutRules.restAfterMark(exercise, setNumber, exercises, done)
+        database.withTransaction {
+            val inserted = dao.insertSet(
+                WorkoutSet(
+                    sessionId = sessionId,
+                    exerciseId = exerciseId,
+                    setNumber = setNumber,
+                    doneAt = now,
+                    exerciseName = exercise.name,
+                    reps = exercise.reps,
+                    load = exercise.load,
+                ),
+            ) != -1L
+            if (inserted) {
+                if (rest != null) dao.setRest(sessionId, exerciseId, RestTimer.endsAt(now, rest)) else dao.clearRest(sessionId)
+            }
+            inserted
+        }
+    }
+
+    /**
+     * Desmarca a série [setNumber] do exercício [exerciseId]: só a última feita do exercício
+     * ([WorkoutRules.undoableSet]). Se o descanso em curso veio dela (é deste exercício), é cancelado.
+     * Vale também para série de exercício que já não existe na rotina. Devolve se desmarcou.
+     */
+    suspend fun unmarkSet(sessionId: Long, exerciseId: Long, setNumber: Int): Boolean = locked {
+        val session = openSession(sessionId) ?: return@locked false
+        val done = dao.setsOf(sessionId)
+        if (WorkoutRules.undoableSet(exerciseId, done) != setNumber) return@locked false
+        database.withTransaction {
+            val removed = dao.deleteSet(sessionId, exerciseId, setNumber) > 0
+            // O descanso em curso é sempre o da última marcação; sendo deste exercício, veio desta série.
+            if (removed && session.restExerciseId == exerciseId) dao.clearRest(sessionId)
+            removed
+        }
+    }
+
+    /** "Pular": encerra o descanso em curso. Sem descanso em curso, nada. Devolve se agiu. */
+    suspend fun skipRest(sessionId: Long): Boolean = locked {
+        val session = openSession(sessionId) ?: return@locked false
+        if (!RestTimer.isRunning(session.restEndsAt, clock.nowMillis())) return@locked false
+        database.withTransaction { dao.clearRest(sessionId) }
+        true
+    }
+
+    /** "+30 s": o fim do descanso em curso anda 30 s. Sem descanso em curso, nada. Devolve se agiu. */
+    suspend fun extendRest(sessionId: Long): Boolean = locked {
+        val session = openSession(sessionId) ?: return@locked false
+        val endsAt = session.restEndsAt
+        if (endsAt == null || !RestTimer.isRunning(endsAt, clock.nowMillis())) return@locked false
+        database.withTransaction { dao.setRestEnd(sessionId, RestTimer.extended(endsAt)) }
+        true
+    }
+
+    /**
+     * O resultado de [finish]: a sessão encerrada e o dia em que a rotina foi concluída POR ESTE
+     * concluir ([completedDay]; null se a rotina não foi tocada). É o que o [undoFinish] desfaz.
+     */
+    data class Finish(val sessionId: Long, val routineId: Long, val completedDay: LocalDate?)
+
+    /**
+     * Conclui o treino: grava o fim da sessão e limpa o descanso em curso. Se a rotina existe, não está
+     * pausada nem excluída, ocorre HOJE (o dia do concluir, não o do iniciar) e ainda não está concluída,
+     * é concluída junto pelo mesmo caminho da Hoje ([RoutineRepository.complete]). Sem nenhuma série
+     * feita é recusado (só descartar): null. Sessão inexistente ou já encerrada: null.
+     */
+    suspend fun finish(sessionId: Long): Finish? = locked {
+        val session = openSession(sessionId) ?: return@locked null
+        if (dao.setsOf(sessionId).isEmpty()) return@locked null
+        val now = clock.nowMillis()
+        val zone = clock.zone()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        database.withTransaction { dao.finish(sessionId, now) }
+        val completed = shouldCompleteToday(session.routineId, today) &&
+            routines.complete(session.routineId, today, today = today)
+        Finish(sessionId, session.routineId, completedDay = today.takeIf { completed })
+    }
+
+    /**
+     * Desfaz o [finish]: a sessão volta a estar em andamento e, se aquele concluir gravou a conclusão
+     * da rotina, ela sai ([RoutineRepository.uncomplete]); conclusão que já existia fica. Não reabre se
+     * a sessão não está mais encerrada ou se outro treino já começou (um por vez). Devolve se desfez.
+     */
+    suspend fun undoFinish(finish: Finish): Boolean = locked {
+        val session = dao.sessionById(finish.sessionId) ?: return@locked false
+        if (session.finishedAt == null) return@locked false
+        if (dao.inProgress() != null) return@locked false
+        database.withTransaction { dao.reopen(session.id) }
+        finish.completedDay?.let { routines.uncomplete(finish.routineId, it) }
+        true
+    }
+
+    /**
+     * Descarta o treino em andamento: apaga a sessão e as séries dela numa transação (o descanso vai
+     * junto). Não conclui nada. Sessão já encerrada não é descartada por aqui. Devolve se descartou.
+     */
+    suspend fun discard(sessionId: Long): Boolean = locked {
+        openSession(sessionId) ?: return@locked false
+        dao.discard(sessionId)
+        true
+    }
+
+    // --- Internos -------------------------------------------------------------------------------------
+
+    /** A sessão [sessionId] se ela existe e está em andamento. */
+    private suspend fun openSession(sessionId: Long): WorkoutSession? =
+        dao.sessionById(sessionId)?.takeIf { it.finishedAt == null }
+
+    /** Os exercícios ATUAIS da rotina da sessão (a sessão lê o treino como está agora). */
+    private suspend fun exercisesOf(session: WorkoutSession): List<ExerciseItem> =
+        database.exerciseItemDao().byRoutine(session.routineId)
+
+    /**
+     * A rotina existe, está ativa (sem pausa nem exclusão), ocorre em [today] pelo [RoutineSchedule]
+     * (com as exceções pontuais dela) e ainda não foi concluída nesse dia.
+     */
+    private suspend fun shouldCompleteToday(routineId: Long, today: LocalDate): Boolean {
+        val routine = database.routineDao().byId(routineId) ?: return false
+        if (routine.archivedAt != null || routine.pausedAt != null) return false
+        if (!RoutineSchedule.occursOn(routine, today, clock.zone(), routines.overridesFor(routineId))) return false
+        return routineId !in database.routineCompletionDao().doneOn(today.toEpochDay())
+    }
+
+    /** Sob a trava do treino e sem cancelamento no meio: a operação vale inteira ou não começa. */
+    private suspend fun <T> locked(block: suspend () -> T): T = mutex.withLock { withContext(NonCancellable) { block() } }
+}
