@@ -2539,8 +2539,9 @@ O ajuste entrou no commit a76185b e foi **conferido: conforme.**
 
 ### 17.9 Fechamento da v1.11.0 (2026-11-30)
 
-Banco 12 e backup versão 7, os mesmos da v1.10.0: a versão não tem migração nem mudança de
-backup.
+Commit final `e89fa0f` (versionCode 11100). CI verde nesse commit: 172 suítes, 1384 testes, 0
+falhas; lint sem erro. Banco 12 e backup versão 7, os mesmos da v1.10.0: a versão não tem
+migração nem mudança de backup.
 
 **O que entrou.** E0 (perfil com as rotinas), E1 (regra das repetidas no domínio), E2 (leitores,
 lembrete e concluir) e E3 (P52: repetição e data na Hoje), todas aprovadas na revisão, com os
