@@ -300,8 +300,8 @@ conclusão feita à mão. Regra:
 
 #### 5.2.2 Revisão da W3 (2026-11-30)
 
-Revisão de aderência em `dev/brasa`, commit 02d996c: **aprovada com um ajuste,** ainda a entrar
-quando esta nota foi escrita. As telas leem o banco pelos repositórios e pela regra do domínio,
+Revisão de aderência em `dev/brasa`, commit 02d996c: **aprovada com um ajuste,** entregue no
+commit 086187b e conferido contra esta nota. As telas leem o banco pelos repositórios e pela regra do domínio,
 sem cópia da sessão; o tempo vem do relógio único; a lista da 5.3 não foi tocada.
 
 - **Ajuste:** o anúncio de início do descanso é guardado por exercício e quantidade de séries
@@ -325,6 +325,48 @@ Decisões fechadas na revisão:
 
 Para a W4: o link da notificação abre o modo treino **com a aba Treino por baixo**; e o alarme
 do descanso é agendado ao sair da tela só se a conta do descanso diz que ele está em curso.
+
+No mesmo commit 086187b: a chave do anúncio passou a ser o exercício do descanso mais as séries
+feitas **desse** exercício; a tela só fica ligada com a sessão aberta; e "encerrar o atual"
+relê as séries na hora e avisa se não conseguiu.
+
+#### 5.2.3 Revisão da W4 (2026-11-30)
+
+Lida linha a linha em `dev/brasa`, commit ade9280: **aprovada com um ajuste.** Sem serviço em
+primeiro plano e sem permissão nova: o manifesto ganhou só o receiver, não exportado. O receiver
+lê o banco e só avisa se a sessão está em andamento e o fim gravado ainda é o que o alarme
+levou; pulado, trocado por outro, estendido, concluído ou descartado, fica calado. Em
+`reminder/` há só arquivos novos: agendador, receiver, catch-up e boot de tarefa e de rotina não
+foram tocados.
+
+- **Ajuste: a decisão de agendar não usa a cópia da tela.** O gesto natural do treino é marcar a
+  série e apagar a tela. Como estava, a decisão lia o último estado que a tela recebeu; saindo
+  antes de a marcação voltar pelo fluxo, ou nada era agendado, ou era agendado o fim do descanso
+  anterior, que o receiver descarta. Nos dois casos o aviso não chegava, em silêncio. Regra: ao
+  sair, lê-se a sessão pelo repositório, numa leitura que passa pela trava do treino (ela espera
+  a marcação em andamento), no escopo do app (o da tela morre quando ela fecha), e só se agenda
+  se a tela **continua** fora quando a leitura volta. Entregue no commit f44fd9f e conferido
+  contra esta nota.
+
+Decisões fechadas na revisão:
+
+- **O alarme é agendado ao sair do modo treino,** inclusive para outra tela do próprio app: quem
+  saiu da tela do descanso não está vendo o temporizador. Voltar a ela cancela o alarme e tira o
+  aviso já mostrado.
+- **"+30 s" só existe na tela.** O alarme leva sempre o fim gravado; estender grava outro fim, e
+  o alarme antigo, se tocar, é descartado pelo receiver.
+- **Reinício do aparelho e troca de hora não reagendam** o alarme do descanso. Risco aceito: um
+  descanso dura um ou dois minutos, e o descanso vencido é visto ao abrir o app. Na troca de
+  hora o alarme e o fim gravado andam juntos, o que a seção 6 já aceita.
+- **A pilha do link** (aba Treino por baixo do modo treino) não tem teste automático; é conferida
+  no emulador na W5, com o app morto, com o app em outra aba e com o modo treino já aberto.
+
+Entraram no mesmo commit as duas recomendações: sem permissão de notificação nada é agendado (o
+ícone de despertador apareceria à toa), e o alarme é cancelado quando o treino é descartado pela
+aba ou encerrado ao iniciar outro.
+
+Para o fechamento: com alarmes no horário exato negados no sistema, o aviso do descanso vira
+aproximado e pode atrasar minutos, como os lembretes. Entra no CHANGELOG e num caso de emulador.
 
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
