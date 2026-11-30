@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * O aviso do fim do descanso com o modo treino fora da tela (v1.12.0, ADR-0004 4.3): o modo treino
@@ -22,6 +24,54 @@ interface WorkoutRestAlerts {
 }
 
 /**
+ * O dono do aviso com a marca de visibilidade do modo treino (N1 do Lince na W4, decisão do Esquadro):
+ * UMA marca para o app inteiro (um treino por vez), a mesma para qualquer instância da tela. A tela só
+ * diz que saiu ([screenHidden]) ou voltou ([screenShown]); a decisão de agendar lê o fim do descanso
+ * (pela leitura que o chamador passa, sob a trava do treino) no escopo do app e só agenda se a tela
+ * CONTINUA fora quando a leitura volta. Qualquer instância que aparece invalida a leitura em voo de
+ * outra (a que sumiu antes de a nova aparecer não agenda por cima dela).
+ */
+abstract class GatedRestAlerts : WorkoutRestAlerts {
+
+    /** Trava das decisões de agendar e cancelar: nenhuma passa à frente da outra. */
+    private val lock = Any()
+
+    /** Uma tela do modo treino está fora da frente; [visibility] muda a cada saída e volta. */
+    private var hidden = false
+    private var visibility = 0
+
+    /**
+     * A tela da sessão [sessionId] saiu da frente. Em [scope] (o do app), [readRunningEnd] lê o fim do
+     * descanso em curso (null se não há); se a tela continua fora e [stillWanted] ainda vale (a tela não
+     * está fechando por concluir ou descartar), agenda.
+     */
+    fun screenHidden(
+        sessionId: Long,
+        scope: CoroutineScope,
+        stillWanted: () -> Boolean,
+        readRunningEnd: suspend () -> Long?,
+    ) {
+        val ticket = synchronized(lock) {
+            hidden = true
+            ++visibility
+        }
+        scope.launch {
+            val endsAt = readRunningEnd() ?: return@launch
+            synchronized(lock) {
+                if (hidden && visibility == ticket && stillWanted()) schedule(sessionId, endsAt)
+            }
+        }
+    }
+
+    /** Uma tela do modo treino voltou à frente (ou outra instância apareceu): cancela e invalida a leitura em voo. */
+    fun screenShown() = synchronized(lock) {
+        hidden = false
+        ++visibility
+        cancel()
+    }
+}
+
+/**
  * Um alarme só (um treino por vez, P63), no mesmo mecanismo de despertador dos lembretes
  * ([setAlarmClockOrInexact]): não pede permissão nova nem serviço em primeiro plano (4.3). O custo
  * aceito (P60) é o ícone de despertador enquanto o descanso corre com o app fora da tela.
@@ -32,7 +82,7 @@ interface WorkoutRestAlerts {
 open class RestAlarms(
     private val context: Context,
     private val notifications: RestNotifications = RestNotifications(context),
-) : WorkoutRestAlerts {
+) : GatedRestAlerts() {
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
