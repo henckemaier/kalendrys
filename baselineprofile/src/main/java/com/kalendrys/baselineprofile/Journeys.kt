@@ -79,7 +79,24 @@ private enum class Tab(val label: String, val markers: List<BySelector>) {
     TODAY("Hoje", listOf(inApp().text("Progresso do dia"), inApp().text("Nada no seu dia ainda"))),
     TASKS("Tarefas", listOf(inApp().text("Buscar tarefas"), inApp().text("Nenhuma tarefa"))),
     CALENDAR("Calendário", listOf(inApp().desc("Próximo mês"))),
+
+    // v1.12.0 (ADR-0004): a aba Treino; o botão "Exercícios salvos" da barra (descrição) ou o estado vazio.
+    WORKOUT("Treino", listOf(inApp().desc("Exercícios salvos"), inApp().text("Nenhum treino ainda"))),
 }
+
+/**
+ * O treino (rotina do tipo Exercício) e o exercício dele que a jornada do Treino usa: vêm dos DADOS do
+ * emulador (sem pm clear), com descanso cadastrado no exercício, para marcar a série abrir o descanso.
+ * Sem eles a jornada falha alto: os dados precisam ser preparados antes da geração.
+ */
+private const val WORKOUT_ROUTINE = "Academia"
+private const val WORKOUT_EXERCISE = "Supino"
+
+/** "Pular" do painel do descanso (a descrição; o texto visível é só "Pular"). */
+private val REST_SKIP: BySelector = inApp().desc("Pular o descanso")
+
+/** Título do diálogo de descartar o treino (no modo treino e no cartão "Em andamento" da aba). */
+private val DISCARD_WORKOUT_DIALOG: BySelector = inApp().text("Descartar o treino?")
 
 /** O detalhe da tarefa aberto (o título da barra). */
 private val TASK_DETAIL_MARKER: BySelector = inApp().text("Detalhes da tarefa")
@@ -597,6 +614,72 @@ fun MacrobenchmarkScope.browseLists() {
 /** O cartão da lista no detalhe, rolando até ele (vazio pelo texto; com itens, pelo progresso). */
 private fun MacrobenchmarkScope.findListCard(): UiObject2? =
     findInList("Lista vazia") ?: device.findObject(LIST_CARD_MARKERS[1])
+
+/**
+ * Aba Treino (v1.12.0, W5): abre o treino [WORKOUT_ROUTINE], inicia, marca a 1a série do
+ * [WORKOUT_EXERCISE] (que abre o descanso), pula o descanso e DESCARTA o treino pelo menu: nada é
+ * concluído e nenhum treino fica em andamento (nem alarme de descanso) para a volta seguinte. Um treino
+ * em andamento deixado por uma volta que caiu no meio é descartado antes, pelo cartão da aba.
+ */
+fun MacrobenchmarkScope.browseWorkout() {
+    val step = "browseWorkout"
+    openTab(Tab.WORKOUT)
+    if (device.hasObject(inApp().text("Continuar"))) {
+        requireClick(inApp().text("Descartar treino"), "$step: sem 'Descartar treino' no treino em andamento")
+        confirmWorkoutDiscard(step)
+        openTab(Tab.WORKOUT)
+    }
+    if (!clickInList(WORKOUT_ROUTINE)) fail("$step: sem o treino '$WORKOUT_ROUTINE' na aba Treino")
+    val firstSet = inApp().descStartsWith("$WORKOUT_EXERCISE, série 1 de")
+    startWorkout(firstSet, step)
+    if (!actOnFresh(firstSet) { it.click() }) fail("$step: não tocou na 1a série")
+    requireClick(REST_SKIP, "$step: marcar a série não abriu o descanso (o exercício tem descanso?)")
+    device.waitForIdle()
+    requireClick(inApp().desc("Mais opções"), "$step: sem o menu do modo treino")
+    requireClick(inApp().text("Descartar treino"), "$step: sem 'Descartar treino' no menu")
+    confirmWorkoutDiscard(step)
+    backTo(Tab.WORKOUT.markers, "$step: o Voltar do modo treino não voltou à aba Treino")
+    openTab(Tab.TODAY)
+}
+
+/**
+ * "Iniciar treino" até o modo treino mostrar [firstSet] (correção da 1a geração da W5: o toque não abriu
+ * o modo treino em 5 s, com a tela do treino ainda na frente). Espera o botão HABILITADO (ele fica
+ * desabilitado enquanto um início está em curso), dá ao modo treino o tempo da abertura a frio e toca
+ * de novo uma vez se ele não abriu. Se aparecer a pergunta de outro treino em andamento, descarta o
+ * atual e inicia (o anterior era de uma volta que caiu).
+ */
+private fun MacrobenchmarkScope.startWorkout(firstSet: BySelector, step: String) {
+    val start = inApp().text("Iniciar treino")
+    val discardOther = inApp().text("Descartar o atual e iniciar")
+    val finishOther = inApp().text("Concluir o atual e iniciar")
+    repeat(2) { attempt ->
+        if (!device.wait(Until.hasObject(start.enabled(true)), STARTUP_TIMEOUT_MS)) {
+            fail("$step: a tela do treino não mostrou 'Iniciar treino' habilitado (tentativa ${attempt + 1})")
+        }
+        if (!actOnFresh(inApp().text("Iniciar treino").enabled(true)) { it.click() }) fail("$step: não tocou em 'Iniciar treino'")
+        if (waitForAny(listOf(firstSet, discardOther, finishOther), STARTUP_TIMEOUT_MS)) {
+            if (device.hasObject(firstSet)) return
+            val choice = if (device.hasObject(discardOther)) discardOther else finishOther
+            requireClick(choice, "$step: não respondeu à pergunta do treino em andamento")
+            if (device.wait(Until.hasObject(firstSet), STARTUP_TIMEOUT_MS)) return
+        }
+    }
+    fail("$step: o modo treino não mostrou a 1a série de '$WORKOUT_EXERCISE' depois de duas tentativas")
+}
+
+/**
+ * Confirma o diálogo "Descartar o treino?". O botão de confirmar tem o MESMO texto do botão que abriu o
+ * diálogo no cartão da aba: vale o mais baixo (o diálogo fica no meio, o cartão no topo).
+ */
+private fun MacrobenchmarkScope.confirmWorkoutDiscard(step: String) {
+    requireShown(DISCARD_WORKOUT_DIALOG, "$step: o diálogo de descartar não abriu")
+    val confirm = device.findObjects(inApp().text("Descartar treino"))
+        .maxByOrNull { runCatching { it.visibleBounds.top }.getOrDefault(Int.MIN_VALUE) }
+        ?: fail("$step: sem o botão de confirmar o descarte")
+    runCatching { confirm.click() }.onFailure { fail("$step: não tocou no confirmar do descarte") }
+    if (!device.wait(Until.gone(DISCARD_WORKOUT_DIALOG), TIMEOUT_MS)) fail("$step: o diálogo de descartar não fechou")
+}
 
 /** Abre o calendário e troca de mês para frente e para trás. */
 fun MacrobenchmarkScope.browseCalendar() {
