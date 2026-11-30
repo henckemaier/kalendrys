@@ -282,8 +282,20 @@ Regras para as etapas seguintes:
   descanso em curso.
 - **W3:** "encerrar o treino atual" ao iniciar outro (regra da seção 3) é concluir, se há série
   feita, ou descartar, se não há.
-- **Recomendado, não obrigatório:** o desfazer usar a rotina da sessão lida do banco, não a que
-  vem de quem chama.
+
+**Segundo ajuste, achado nos testes da W2 (obrigatório):** o desfazer do concluir removia a
+conclusão da rotina pelo dia, sem conferir se ela ainda era a que aquele concluir gravou.
+Concluir o treino, desfazer e refazer a conclusão na Hoje, e então desfazer o treino, apagava a
+conclusão feita à mão. Regra:
+
+- A ficha do concluir leva o instante de fim gravado na sessão e o **id da linha** da conclusão
+  da rotina que ele gravou (lido logo depois do `complete`; nulo se não gravou).
+- O desfazer confere tudo no banco, sob a trava do treino: a sessão existe, está encerrada e com
+  **aquele** instante de fim (ficha velha de uma sessão reaberta e encerrada de novo não vale); a
+  rotina é a da sessão lida, não a da ficha; e a conclusão só sai se a linha atual daquele dia
+  tem **aquele** id. Linha ausente ou com outro id: a sessão é reaberta e a rotina não é tocada.
+- A remoção continua pelo `RoutineRepository.uncomplete`, que não muda. O treino só ganha uma
+  **leitura** nova no DAO das conclusões (a linha de uma rotina num dia).
 
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
