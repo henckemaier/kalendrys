@@ -16,7 +16,10 @@ data class TodayOverview(
     val date: LocalDate,
     /** Tarefas para hoje (atrasadas, do dia e sem data): primeiro as com lembrete hoje, por horário. */
     val pending: List<PendingTask>,
-    /** Tarefas feitas hoje, pelo registro de conclusão de hoje ([doneTodayIds]). */
+    /**
+     * Tarefas feitas hoje ([doneTodayIds]): com registro de conclusão de hoje, ou repetida com a ocorrência
+     * de hoje consumida adiantada (v1.11.0, P3). É o tamanho de [doneTaskIds].
+     */
     val doneCount: Int,
     /** Blocos de rotina de hoje, em ordem de horário, feitos ou não. */
     val routines: List<RoutineBlock> = emptyList(),

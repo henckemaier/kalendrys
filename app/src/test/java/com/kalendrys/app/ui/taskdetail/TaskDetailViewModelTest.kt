@@ -660,4 +660,45 @@ class TaskDetailViewModelTest {
         assertEquals(LocalDate.now().toEpochDay(), after.dueDate)
         Unit
     }
+
+    // --- v1.11.0, ajustes do Esquadro na E2 ---
+
+    private fun noon(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun `A1 - adiantar pelo detalhe passa a ocorrencia e duas vezes grava um registro`() = runBlocking {
+        // Semanal de 3 dias atrás, feita no dia dela: "Concluir" adianta a de daqui a 4 dias (P3).
+        val start = LocalDate.now().minusDays(3)
+        val task = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(start)))
+        val vm = viewModel(task.id)
+        val ui = vm.awaitUi { it.completeOccurrence != null }
+        assertEquals(start.plusDays(7), ui.completeOccurrence)
+        assertTrue(ui.canComplete)
+
+        vm.complete()
+        vm.complete()
+        vm.awaitPendingWrites()
+
+        assertEquals(2, db.completionLogDao().all().size)
+    }
+
+    @Test
+    fun `A2 - adiantada ontem com a proxima consumida - o detalhe mostra feita e desfaz o registro mais recente`() = runBlocking {
+        val start = LocalDate.now().minusDays(3)
+        val task = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        db.completionLogDao().insert(com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(start)))
+        val ahead = db.completionLogDao().insert(
+            com.kalendrys.app.data.local.entity.CompletionLog(taskId = task.id, completedAt = noon(LocalDate.now().minusDays(1))),
+        )
+        val vm = viewModel(task.id)
+        val ui = vm.awaitUi { it.doneLogId != null }
+        assertEquals(ahead, ui.doneLogId)
+        assertTrue("o texto diz o dia", ui.doneBeforeToday)
+
+        vm.undoCompletion()
+        vm.awaitPendingWrites()
+
+        assertEquals(listOf(noon(start)), db.completionLogDao().all().map { it.completedAt })
+    }
 }

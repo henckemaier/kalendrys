@@ -253,7 +253,7 @@ class TaskViewModelTest {
         val weekly = taskRepository.addTask("Semanal", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
         val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         taskRepository.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
-        assertTrue(taskRepository.logCompletion(weekly.id) != null)
+        assertTrue(taskRepository.logCompletion(weekly.id, occurrence = start.plusDays(7)) != null)
 
         viewModel().uiState.test {
             val state = awaitState { it.isLoaded && it.doneToday.isNotEmpty() }

@@ -252,8 +252,9 @@ class TaskRepository(
      *
      * Tarefa que se REPETE (v1.11.0, ADR-0002 16.4; condição C1 do Esquadro): IDEMPOTENTE POR
      * OCORRÊNCIA. A superfície diz qual ocorrência conclui ([occurrence]: a atrasada, a de hoje, a
-     * próxima adiantada ou a do dia passado que a tela/notificação mostra); `null` = a que o estado
-     * oferece agora ([TaskRepetition.occurrenceToComplete]). Dentro da trava, o registro só é gravado
+     * próxima adiantada ou a do dia passado que a tela/notificação mostra); `null` = só a EM ABERTO no
+     * dia do registro, a atrasada ou a de hoje ([TaskRepetition.openOccurrence]): sem ocorrência
+     * explícita nunca se adianta (A1 do Esquadro na E2). Dentro da trava, o registro só é gravado
      * se essa ocorrência ainda não está satisfeita e passa a estar com ele ([TaskRepetition.completes]);
      * senão nada é gravado e devolve `null` (não há o que desfazer). Cobre toque duplo, widget e
      * notificação ao mesmo tempo, tela desatualizada e o adiantado antes da primeira ocorrência (L1).
@@ -271,11 +272,12 @@ class TaskRepository(
         val day = Instant.ofEpochMilli(completedAt).atZone(zone).toLocalDate()
         val repeating = taskDao.byId(taskId)?.takeIf { TaskRepetition.applies(it) }
         if (repeating != null) {
-            // Sem [occurrence]: a que o estado oferece NO DIA do registro (hoje, para quem conclui agora; o
-            // dia mostrado, numa retroativa). Registros desde a anterior à ocorrência em jogo (C3).
+            // Sem [occurrence]: só a ocorrência EM ABERTO no dia do registro (a atrasada ou a de hoje; o dia
+            // mostrado, numa retroativa). Adiantar a próxima exige a ocorrência explícita (A1 do Esquadro
+            // na E2): sem ela, nunca se adianta. Registros desde a anterior à ocorrência em jogo (C3).
             val since = minOf(TaskRepetition.recordsSince(repeating, day), occurrence?.let { TaskRepetition.recordsSince(repeating, it) } ?: day)
             val done = completionLogDao.completedAtSince(taskId, since.atStartOfDay(zone).toInstant().toEpochMilli())
-            val target = occurrence ?: TaskRepetition.occurrenceToComplete(repeating, day, completedAt, done, zone)
+            val target = occurrence ?: TaskRepetition.openOccurrence(repeating, day, completedAt, done, zone)
             if (target == null || !TaskRepetition.completes(repeating, target, completedAt, done, zone)) return@withLock null
         }
         // Conclusão RETROATIVA (num dia anterior a hoje, pela Hoje): não tem efeito de hoje, a mesma regra
@@ -352,6 +354,22 @@ class TaskRepository(
             val task = restored ?: current ?: return@withLock
             if (!isFinished(task)) scheduleNext(task)
         }
+    }
+
+    /**
+     * Desfazer a conclusão ADIANTADA depois que o dia virou (A2 do Esquadro na E2): se a repetida tem uma
+     * ocorrência consumida adiantada ([TaskRepetition.undoableAhead]: a próxima, ou a de hoje satisfeita
+     * sem registro de hoje), apaga o registro MAIS RECENTE da tarefa pelo [undoCompletion] de sempre (a
+     * ocorrência e o lembrete voltam). Devolve o id apagado, ou `null` se não havia o que desfazer.
+     */
+    suspend fun undoAheadCompletion(taskId: Long, now: Long = clock.nowMillis()): Long? {
+        val task = taskDao.byId(taskId)?.takeIf(TaskRepetition::applies) ?: return null
+        val zone = clock.zone()
+        val today = dayOf(now, zone)
+        if (TaskRepetition.undoableAhead(task, today, completedAtFor(task, today), zone) == null) return null
+        val latest = completionLogDao.latestForTask(taskId) ?: return null
+        undoCompletion(latest.id)
+        return latest.id
     }
 
     /**

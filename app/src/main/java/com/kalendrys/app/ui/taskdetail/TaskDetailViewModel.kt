@@ -114,6 +114,13 @@ class TaskDetailViewModel(
          * consumida adiantada, próxima já consumida ou antes da primeira ocorrência, L1).
          */
         val canComplete: Boolean = true,
+        /**
+         * Repetida: a ocorrência que "Concluir" conclui, passada EXPLÍCITA ao repositório (A1 do Esquadro na
+         * E2: é o único caminho que adianta a próxima, P3). `null` em tarefa sem repetição.
+         */
+        val completeOccurrence: LocalDate? = null,
+        /** Repetida com [doneAt] de um dia anterior a hoje (o adiantado do A2): o texto diz o dia. */
+        val doneBeforeToday: Boolean = false,
         val zone: ZoneId,
         /** A lista da tarefa (do banco); null sem lista ou com vínculo órfão (ADR-0001 4.1). */
         val shoppingList: ShoppingListSummary? = null,
@@ -202,13 +209,19 @@ class TaskDetailViewModel(
             val snap = session.snapshot
             val today = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone).toLocalDate()
             val latest = logs.firstOrNull()
+            val repeating = task?.takeIf(TaskRepetition::applies)
+            val completedAt = logs.map { it.completedAt }
             val doneAt = when {
                 latest == null -> null
                 task != null && task.repeat == ReminderRepeat.NONE ->
                     latest.completedAt.takeIf { TaskSchedule.isFinished(task, it, zone) }
                 Instant.ofEpochMilli(latest.completedAt).atZone(zone).toLocalDate() == today -> latest.completedAt
+                // A2 do Esquadro na E2: com uma ocorrência consumida adiantada (a próxima, ou a de hoje sem
+                // registro de hoje), o Desfazer continua valendo depois que o dia vira: apaga o MAIS RECENTE.
+                repeating != null && TaskRepetition.undoableAhead(repeating, today, completedAt, zone) != null -> latest.completedAt
                 else -> null
             }
+            val target = repeating?.let { TaskRepetition.occurrenceToComplete(it, today, clock.nowMillis(), completedAt, zone) }
             val timing = task?.let { session.pendingTiming ?: TaskTiming.of(it, zone) }
             UiState(
                 // Depois de excluir, a tela fecha; sem o "não encontrada" piscando no meio.
@@ -223,8 +236,9 @@ class TaskDetailViewModel(
                 doneLogId = latest?.id?.takeIf { doneAt != null },
                 // Repetida: o registro desta tela é a ocorrência que o estado oferece (a atrasada, a de hoje
                 // ou a próxima adiantada, P3); o repositório decide de novo sob a trava (C1).
-                canComplete = task == null || !TaskRepetition.applies(task) ||
-                    TaskRepetition.occurrenceToComplete(task, today, clock.nowMillis(), logs.map { it.completedAt }, zone) != null,
+                canComplete = task == null || repeating == null || target != null,
+                completeOccurrence = target,
+                doneBeforeToday = doneAt != null && Instant.ofEpochMilli(doneAt).atZone(zone).toLocalDate().isBefore(today),
                 zone = zone,
                 shoppingList = linked,
                 canRevert = snap != null && session.touched.isNotEmpty(),
@@ -327,7 +341,9 @@ class TaskDetailViewModel(
     fun complete() {
         if (uiState.value.task == null) return
         flush()
-        writes.enqueue { latest -> undoOffers.completeTask(latest).join() }
+        // A ocorrência que a tela mostrou (A1): o repositório confere de novo sob a trava (C1).
+        val occurrence = uiState.value.completeOccurrence
+        writes.enqueue { latest -> undoOffers.completeTask(latest, occurrence = occurrence).join() }
     }
 
     /** P6: desfaz a conclusão mostrada (a de hoje, numa repetida; a que encerrou, numa única). */

@@ -287,6 +287,7 @@ private fun TaskDetailContent(
         item(key = "status") {
             StatusCard(
                 doneAt = state.doneAt,
+                doneBeforeToday = state.doneBeforeToday,
                 repeats = state.repeats,
                 canComplete = state.canComplete,
                 zone = zone,
@@ -355,6 +356,7 @@ private fun TaskDetailContent(
 @Composable
 private fun StatusCard(
     doneAt: Long?,
+    doneBeforeToday: Boolean,
     repeats: Boolean,
     canComplete: Boolean,
     zone: ZoneId,
@@ -382,7 +384,8 @@ private fun StatusCard(
             Text(
                 text = when {
                     doneAt == null -> stringResource(if (repeats) R.string.status_pending_today else R.string.status_pending)
-                    repeats -> stringResource(
+                    // Repetida com o registro de hoje; um adiantado de outro dia (A2) cai no texto com o dia.
+                    repeats && !doneBeforeToday -> stringResource(
                         R.string.status_done_today_at,
                         Instant.ofEpochMilli(doneAt).atZone(zone).format(TIME),
                     )

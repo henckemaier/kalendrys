@@ -197,6 +197,75 @@ class TaskRepositoryRepetitionTest {
         assertEquals(listOf(task.id), plan.late.map { it.taskId })
     }
 
+    // ---- A1 do Esquadro na E2: sem ocorrência informada nunca adianta ----
+
+    @Test
+    fun `A1 - atrasada com duas chamadas sem ocorrencia grava um registro`() = runTest {
+        val task = weekly()
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNotNull(repository.logCompletion(task.id))
+        // A atrasada foi feita; sem ocorrência informada a próxima não é adiantada.
+        assertNull(repository.logCompletion(task.id))
+        assertEquals(1, records(task).size)
+    }
+
+    @Test
+    fun `A1 - sem ocorrencia com a atual feita nao adianta a proxima`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNull(repository.logCompletion(task.id))
+        assertEquals(1, records(task).size)
+    }
+
+    @Test
+    fun `A1 - adiantar com a ocorrencia explicita duas vezes grava um`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        assertNotNull(repository.logCompletion(task.id, occurrence = nextMonday))
+        assertNull(repository.logCompletion(task.id, occurrence = nextMonday))
+        assertEquals(2, records(task).size)
+    }
+
+    // ---- A2 do Esquadro na E2: desfazer o adiantado depois que o dia vira ----
+
+    @Test
+    fun `A2 - adiantada ontem, desfeita hoje - a ocorrencia e o lembrete voltam`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(sunday.atTime(10, 0))
+        val ahead = repository.logCompletion(task.id, occurrence = nextMonday)
+        assertNotNull(ahead)
+        // O dia vira: segunda 09/11, antes do horário. A de hoje está consumida, sem registro de hoje.
+        clock.setLocal(nextMonday.atTime(8, 0))
+        assertEquals(ahead, repository.undoAheadCompletion(task.id))
+        assertEquals(listOf(millis(monday.atTime(8, 0))), records(task).map { it.completedAt })
+        // A ocorrência de hoje volta (não satisfeita) e o lembrete dela volta a ser agendado.
+        assertNotNull(repository.taskForReminder(task.id, occurrenceDay = nextMonday))
+        assertEquals(millis(nextMonday.atTime(9, 0)), lastAlarm(task))
+    }
+
+    @Test
+    fun `A2 - adiantada ontem com a proxima ainda por vir tambem desfaz`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(3).atTime(10, 0))
+        val ahead = repository.logCompletion(task.id, occurrence = nextMonday)
+        clock.setLocal(monday.plusDays(4).atTime(10, 0))
+        assertEquals(ahead, repository.undoAheadCompletion(task.id))
+        assertEquals(millis(nextMonday.atTime(9, 0)), lastAlarm(task))
+    }
+
+    @Test
+    fun `A2 - sem adiantado nao ha o que desfazer`() = runTest {
+        val task = weekly()
+        repository.logCompletion(task.id, occurrence = monday)
+        clock.setLocal(monday.plusDays(2).atTime(10, 0))
+        assertNull(repository.undoAheadCompletion(task.id))
+        assertEquals(1, records(task).size)
+    }
+
     @Test
     fun `T1 no repositorio - dois registros no mesmo dia consomem a proxima`() = runTest {
         val task = weekly()

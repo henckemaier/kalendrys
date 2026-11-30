@@ -363,7 +363,17 @@ class TodayViewModel(
         if (date.isAfter(now)) return
         if (done) {
             // Desmarcar direto: descarta a oferta pendente desse registro (E4-B) e desfaz a conclusão.
-            val logId = taskLogFor(task.id, date) ?: return
+            val logId = taskLogFor(task.id, date)
+            if (logId == null) {
+                // Hoje concluída sem registro de hoje: a ocorrência foi consumida adiantada (P3). O Desfazer
+                // do adiantado apaga o registro mais recente da tarefa (A2 do Esquadro na E2).
+                if (date == now) {
+                    viewModelScope.launch {
+                        taskRepository.undoAheadCompletion(task.id)?.let(undoOffers::discardTaskCompletion)
+                    }
+                }
+                return
+            }
             undoOffers.discardTaskCompletion(logId)
             viewModelScope.launch { taskRepository.undoCompletion(logId) }
         } else {
