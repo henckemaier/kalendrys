@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.Lifecycle
@@ -75,6 +76,15 @@ class WorkoutRestAlertsLifecycleExtrasTest {
     /** A tela está na árvore; [generation] muda para desmontar e montar de novo (girar). */
     private var visible by mutableStateOf(true)
     private var generation by mutableStateOf(0)
+
+    /**
+     * Muda o estado que a árvore lê (mostrar, desmontar e montar) num instantâneo aplicado NA HORA: o
+     * recompositor é avisado pela própria aplicação. Uma escrita solta no estado global depende do
+     * serviço de avisos do Compose, que é um só por JVM e fica preso ao laço principal do primeiro teste
+     * de tela que rodou: numa suíte inteira ele já não entrega, e com a árvore vazia (sem nada mais
+     * escrevendo estado) a tela nunca era montada de novo.
+     */
+    private fun change(block: () -> Unit) = Snapshot.withMutableSnapshot(block)
 
     /** Quantas vezes a tela foi montada (a montagem nova já rodou os efeitos dela). */
     @Volatile
@@ -179,7 +189,7 @@ class WorkoutRestAlertsLifecycleExtrasTest {
             val cancelsBefore = alerts.cancels
             val mountedBefore = mounted
             owner.registry.currentState = Lifecycle.State.CREATED
-            generation++
+            change { generation++ }
             waitFor { mounted == mountedBefore + 1 }
             owner.registry.currentState = Lifecycle.State.RESUMED
             waitFor { alerts.cancels > cancelsBefore }
@@ -195,7 +205,7 @@ class WorkoutRestAlertsLifecycleExtrasTest {
         val cancelsBefore = alerts.cancels
         val mountedBefore = mounted
 
-        generation++
+        change { generation++ }
         waitFor { mounted == mountedBefore + 1 }
         waitFor { alerts.cancels > cancelsBefore }
         settle()
@@ -207,12 +217,12 @@ class WorkoutRestAlertsLifecycleExtrasTest {
     fun `sair do modo treino com o descanso correndo deixa o alarme, e abrir de novo cancela`() {
         val (sessionId, end) = showResting()
 
-        visible = false
+        change { visible = false }
         waitFor { alerts.active != null }
         assertEquals(sessionId to end, alerts.active)
 
         val mountedBefore = mounted
-        visible = true
+        change { visible = true }
         waitFor { mounted == mountedBefore + 1 && alerts.active == null }
         settle()
         assertNull(alerts.active)
