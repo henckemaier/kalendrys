@@ -2424,8 +2424,8 @@ ocorrência consumida adiantada (a próxima, ou a de hoje satisfeita sem registr
 e Hoje oferecem desfazer, e o registro apagado é o **mais recente** da tarefa, que nesses dois
 casos é sempre o que adiantou. A ocorrência e o lembrete voltam (16.5; ADR-0003, seção 9).
 
-**A3. Ocorrência informada que o registro não pode concluir** (achado nos testes da E2; **a
-entrar** quando esta nota foi escrita). "Concluir" na notificação podia não gravar nada, em
+**A3. Ocorrência informada que o registro não pode concluir** (achado nos testes da E2;
+entregue no commit 9ac668f e **conferido contra esta nota: conforme**). "Concluir" na notificação podia não gravar nada, em
 silêncio, e a notificação sumia: acontece quando o dia que ela carrega não é dia da tarefa (fuso
 trocado, data editada com a notificação na tela, notificação antiga sem dia). Antes da E2
 gravava. Regra, num lugar só, o concluir do repositório, sob a trava: se a ocorrência informada
@@ -2485,3 +2485,12 @@ da ocorrência em aberto). Falta a Hoje.
 
 Testes: semântica das leituras (trilha, seção, atrasada com e sem lembrete, com e sem repetição);
 no emulador, a linha das atrasadas em 320dp com fonte 2.0.
+
+**Revisão da E3 (2026-11-30).** Lida linha a linha em `dev/forja`, commit 3150da6: **aprovada,**
+sem ajuste. O ícone vai dentro do texto do título, antes dele, com o tamanho da letra: fica na
+primeira linha, acompanha a fonte e não reserva coluna. A data e a hora das atrasadas são
+montadas no ViewModel da Hoje a partir do que o retrato traz; nada mudou no retrato, no domínio
+nem no repositório. As peças comuns foram movidas sem mudança e nenhum teste da aba Tarefas foi
+editado. Observação, sem pedido: a tela decide "se repete" pelo tipo de repetição gravado; uma
+personalizada antiga sem dia utilizável, que o resto do app lê como "não repete", ganharia o
+ícone se chegasse à Hoje, o que hoje não acontece porque ela nunca ocorre.
