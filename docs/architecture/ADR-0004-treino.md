@@ -1,0 +1,260 @@
+# ADR-0004 — Treino: aba, modo treino, descanso e guia do exercício
+
+- **Status:** aceito (2026-11-30; o usuário confirmou as recomendações P53 a P64)
+- **Autor:** Esquadro (arquiteto)
+- **Base:** `main` em 1f59736 (v1.10.0), Room 12, backup `schemaVersion` 7
+- **Entrega:** v1.12.0, branch `feat/treino-v1.12.0`, depois da v1.11.0 (ADR-0002, seção 17)
+
+## 1. Contexto
+
+Desde a v1.10.0 a rotina tem tipo, e a do tipo Exercício tem a lista de exercícios dela (nome,
+séries, repetições, carga, descanso). Há também os exercícios salvos, para reutilizar. Tudo isso
+só é visto e editado dentro do editor de rotina; não há nada para a hora de treinar.
+
+Pedido do usuário: uma aba Treino com os exercícios criados; ao escolher, um modo treino em que
+ele marca o que concluiu, com um temporizador do descanso a cada marcação; e, se possível, um
+mini guia de como fazer o exercício.
+
+## 2. Decisão
+
+1. **A aba Treino lista treinos**, não exercícios soltos. Um treino é uma rotina do tipo
+   Exercício com os exercícios dela. Nenhuma entidade nova para "treino": é a rotina que já
+   existe. A aba também dá acesso aos exercícios salvos.
+2. **Modo treino** é uma tela sobre a aba, para um treino por vez, com uma caixa por série.
+   Marcar uma série inicia o descanso daquele exercício.
+3. **O descanso não usa serviço em primeiro plano.** Com o app na tela, o temporizador é da
+   própria tela, que fica ligada. Com o app fora da tela, o fim do descanso é um alarme, pelo
+   mesmo mecanismo dos lembretes. O aviso é uma notificação num canal próprio.
+4. **O guia é um texto do usuário** por exercício. Sem catálogo, sem imagem, sem rede.
+5. **O treino é gravado**: sessão e séries feitas, para retomar depois de o processo morrer e
+   para o histórico.
+
+### 2.1 Decisões do usuário (2026-11-30)
+
+| # | Decisão |
+|---|---------|
+| P53 | A aba lista os treinos (rotinas do tipo Exercício); selecionar um mostra os exercícios e "Iniciar treino" |
+| P54 | Os exercícios salvos são acessados também pela aba Treino (ver, editar, escrever o guia) |
+| P55 | Iniciar treino em qualquer dia e hora |
+| P56 | Uma caixa por série, só marcar; não se digita o que foi feito de verdade |
+| P57 | Descanso é o cadastrado no exercício; sem descanso cadastrado, sem temporizador; "Pular" e "+30 s" |
+| P58 | Fim do descanso com som e vibração por canal de notificação novo; tela ligada durante o treino |
+| P59 | Concluir o treino conclui a rotina de hoje, quando ela ocorre hoje, com Desfazer |
+| P60 | Com o app fora da tela o aviso vem por alarme; o ícone de despertador aparece enquanto o descanso corre |
+| P61 | Guia = texto do usuário por exercício ("Como fazer"), sem imagens nem catálogo |
+| P62 | Todo treino feito é gravado; a aba mostra só o último; tela de histórico e gráficos ficam para depois |
+| P63 | Treino interrompido fica em andamento até concluir ou descartar; um treino por vez |
+| P64 | v1.11.0 repetidas, v1.12.0 Treino, v1.13.0 adaptativo, calendário, busca e target 36 |
+
+## 3. Regras de produto
+
+- **Aba:** quarta aba, "Treino", depois de Calendário. Lista os treinos (os de hoje primeiro),
+  cada um com a quantidade de exercícios e o último treino feito. Se há um treino em andamento,
+  ele aparece no topo com "Continuar".
+- **Iniciar** é permitido em qualquer dia e hora, não só quando a rotina ocorre.
+- **Um treino por vez.** Iniciar outro com um em andamento pergunta se encerra o atual.
+- **Série:** uma caixa por série. Os exercícios podem ser feitos em qualquer ordem; dentro de um
+  exercício as séries são marcadas em ordem. Marcar grava a série com o que estava cadastrado
+  (repetições e carga). Desmarcar só a última série feita do exercício; se o descanso em curso
+  veio dela, é cancelado.
+- **Descanso:** o cadastrado no exercício. Sem descanso cadastrado, não há temporizador. Durante
+  o descanso: tempo restante, "+30 s" e "Pular". Marcar outra série troca o descanso em curso
+  pelo novo. A série que completa o treino inteiro não inicia descanso.
+- **Fim do descanso:** som e vibração pelo canal de notificação "Descanso do treino", que o
+  usuário regula no sistema. Sem permissão de notificação, só o aviso na tela.
+- **Tela ligada** enquanto o modo treino está aberto.
+- **Concluir treino:** grava o fim da sessão. Se a rotina ocorre hoje e ainda não está concluída,
+  é concluída junto, pelo mesmo caminho da Hoje, com o Desfazer de sempre. Sem nenhuma série
+  feita não há o que concluir: só descartar.
+- **Treino interrompido:** continua "em andamento" até ser concluído ou descartado. O descanso
+  que venceu com o app fechado não é reexibido ao voltar.
+- **Guia:** campo "Como fazer", texto livre, no exercício da rotina e no exercício salvo. Aplicar
+  um salvo copia o guia junto. No modo treino, um toque no exercício abre o guia.
+
+## 4. Desenho
+
+### 4.1 Dados: banco 12 para 13
+
+Nenhuma tabela recriada; a migração só acrescenta. Nomes abaixo são os propostos; o que for
+ajustado na revisão da W1 é corrigido aqui.
+
+- `exercise_item.guide` e `saved_exercise.guide`: `TEXT NOT NULL DEFAULT ''`.
+  `ExerciseFields` ganha `guide` (padrão vazio, aparado no `normalized()`), e é por ele que o
+  guia passa do salvo para o exercício da rotina e de volta.
+- **`workout_session`**: `id`, `routineId`, `routineName` (cópia), `startedAt`, `finishedAt`
+  (nulo enquanto em andamento), `restExerciseId` e `restEndsAt` (nulos quando não há descanso em
+  curso). Índice por `routineId`.
+- **`workout_set`**: `id`, `sessionId`, `exerciseId`, `setNumber` (a partir de 1), `doneAt`,
+  `exerciseName`, `reps`, `load` (cópias). Índice **único** em (`sessionId`, `exerciseId`,
+  `setNumber`); a inserção ignora o conflito, e é isso que torna o toque duplo inofensivo.
+- As cópias existem para o histórico não mudar quando a rotina ou o exercício for editado ou
+  apagado.
+- Sem chave estrangeira, como o resto do banco. Sessão de rotina apagada continua no histórico.
+  Descartar uma sessão apaga a sessão e as séries dela, numa transação.
+- "Só uma sessão em andamento" é garantido pelo repositório, sob a trava; o Room não declara
+  índice parcial.
+
+**Backup versão 8:** leva guias, sessões e séries. Backup da versão 7 ou anterior restaura sem
+sessões e com guias vazios. A v1.10.0 e a v1.11.0 recusam o backup 8, como a v1.9.1 recusa o 7.
+Sessão em andamento no backup: com séries, é restaurada como encerrada no instante da última
+série e sem descanso em curso; sem séries, não é restaurada.
+
+### 4.2 Camadas
+
+- `domain/`: a regra do treino, pura. Dado o treino (exercícios com séries e descanso) e as
+  séries feitas: quantas faltam por exercício, qual é a próxima série de um exercício, qual pode
+  ser desmarcada, se o treino acabou, se uma marcação inicia descanso. E a conta do descanso:
+  instante de fim, quanto resta num instante (nunca negativo), "+30 s". Testável na JVM; o
+  instante entra como parâmetro.
+- `data/repository/WorkoutRepository`: iniciar, marcar e desmarcar série, pular e estender o
+  descanso, concluir, desfazer a conclusão, descartar; observar a sessão em andamento e o último
+  treino de cada rotina. Uma trava própria; cada operação numa transação.
+  - Concluir chama `RoutineRepository.complete`, e desfazer chama `uncomplete` só se a conclusão
+    foi gravada por este concluir (o retorno do `complete` já diz). Não repete a regra dele nem a
+    de "ocorre hoje", que é do `RoutineSchedule`.
+  - Ordem das travas: a do treino por fora, a das rotinas por dentro. O `RoutineRepository` não
+    conhece o treino.
+- `ui/workout/`: a aba, o treino (lista de exercícios com "Iniciar") e o modo treino. A tela não
+  guarda cópia da sessão; mostra o banco.
+- `reminder/`: o alarme e o receiver do fim do descanso, no padrão dos que já existem.
+- Tempo: só pelo relógio único do app (ADR-0002, 16.3). O instante de fim do descanso é gravado;
+  a tela mostra o que falta até ele. Não se conta segundo a segundo em variável.
+
+### 4.3 Descanso com o app fora da tela
+
+- Ao sair da tela com descanso em curso, agenda-se um alarme para o instante de fim, pelo mesmo
+  mecanismo de alarme no horário certo dos lembretes; ao voltar, o alarme é cancelado.
+- O receiver mostra a notificação "Descanso terminou", que abre o modo treino.
+- Processo morto no meio: o alarme continua valendo, e o receiver lê a sessão do banco.
+- **Por que não serviço em primeiro plano:** exige permissão nova e um tipo de serviço declarado
+  no manifesto, e nenhum dos tipos do Android é "temporizador"; o que sobra é o tipo de uso
+  especial. O alarme já existe no app, já funciona no aparelho do usuário e não pede nada novo.
+  Custo aceito (P60): o ícone de despertador aparece enquanto um descanso corre com o app fora
+  da tela.
+
+### 4.4 Navegação
+
+- Aba nova com rota própria; não há estado antigo a preservar.
+- Rotas: treino (por rotina) e modo treino (por sessão). Link interno para o modo treino, usado
+  pela notificação; voltar cai na aba Treino, nunca fora do app.
+- Sem atalho estático novo nesta versão.
+- Quatro abas de novo: o rótulo "Treino" é curto e não piora a barra em 320dp com fonte 2.0.
+  Para o trilho lateral do adaptativo (v1.13.0), é só mais um destino.
+
+### 4.5 Acessibilidade
+
+- Cada série é um nó: exercício, número da série, repetições, estado.
+- O tempo restante **não** é anunciado a cada segundo. O leitor anuncia o início do descanso com
+  a duração e o fim; no meio, lê o que falta só quando o foco está no temporizador.
+- "+30 s" e "Pular" com nome próprio e alvo de 48dp.
+
+## 5. Etapas
+
+| Etapa | Conteúdo |
+|-------|----------|
+| W1 | Dados: migração 13, entidades, DAOs, backup 8 e restauro. Revisão do arquiteto linha a linha antes dos testes |
+| W2 | Regra do treino no domínio e o repositório, sem tela |
+| W3 | Aba Treino, tela do treino, modo treino, guia no editor e no modo treino |
+| W4 | Aviso do descanso: canal, alarme com o app fora da tela, receiver, link |
+| W5 | Fechamento: jornadas e perfil, APK, matriz, atualização por cima da versão anterior |
+
+Primeiro corte: o histórico visível (fica só o dado gravado). Depois: "+30 s".
+
+### 5.1 W1 — dados
+
+**Entrega:**
+
+- `Migration12To13` em arquivo próprio, como a `Migration11To12`; `AppDatabase` na versão 13;
+  esquema `13.json` exportado.
+- Coluna `guide` nas duas tabelas e em `ExerciseFields`; `ExerciseRepository` e
+  `SavedExerciseRepository` passam o guia adiante (salvar, atualizar, aplicar). O editor ainda
+  não mostra o campo: é da W3.
+- Entidades e DAOs de `workout_session` e `workout_set`.
+- `BackupManager` na versão 8, com a regra da sessão em andamento da 4.1.
+
+**Aceite:**
+
+- Um banco 12 com rotinas, exercícios e salvos migra sem perder linha, com guia vazio em tudo.
+- O esquema depois da migração é igual ao de uma instalação nova (validação do Room).
+- Exportar e restaurar na versão 8 devolve os mesmos guias, sessões e séries.
+- Restaurar um backup 7 dá um banco igual ao da migração: sem sessões, guias vazios.
+- Um arquivo de versão 9 é recusado sem tocar nos dados.
+- Segunda inserção da mesma série (mesma sessão, exercício e número) não cria linha nem falha.
+
+**Testes esperados:** migração 12 para 13 com banco real; cadeia completa a partir da versão
+mais antiga coberta hoje; ida e volta do backup 8; restauro do 7 comparado com a migração;
+restauro com sessão em andamento, com e sem séries; recusa de versão futura; DAO: índice único,
+descartar apaga sessão e séries, consulta do último treino por rotina.
+
+### 5.2 W2 — domínio e repositório
+
+**Entrega:**
+
+- Em `domain/`, a regra do treino e a conta do descanso (4.2), sem Android e sem Room.
+- `WorkoutRepository` com as operações da 4.2, registrado no `KalendrysApp`.
+- Nada de tela, canal, alarme ou receiver. O repositório expõe a sessão em andamento com o
+  descanso em curso; é a W4 que liga isso ao alarme.
+
+**Aceite:**
+
+- Iniciar com outro treino em andamento não cria a segunda sessão: devolve a que existe.
+- Duas marcações simultâneas da mesma série gravam uma série e um descanso.
+- Marcar em exercício sem descanso cadastrado não abre descanso; a série que completa o treino
+  também não.
+- Desmarcar só vale para a última série feita do exercício, e cancela o descanso que veio dela.
+- "+30 s" e "Pular" só agem sobre descanso em curso; restante nunca é negativo.
+- Concluir: rotina que ocorre hoje e não está concluída é concluída uma vez só; rotina já
+  concluída, pausada, arquivada, apagada ou que não ocorre hoje não é tocada. Desfazer reabre a
+  sessão e só remove a conclusão que este concluir gravou.
+- Concluir sem série feita é recusado. Descartar não conclui nada.
+- Exercício editado ou apagado no meio da sessão: as séries já feitas mantêm a cópia, e a regra
+  não quebra com série de exercício que não existe mais.
+- Nenhuma leitura de relógio fora do relógio único (`SourceClockReadsTest` continua verde).
+
+**Testes esperados:** unitários da regra, por caso da lista acima, com exercício de uma série,
+sem descanso e com descanso zero; conta do descanso com relógio falso, inclusive relógio que
+anda para trás; repositório com banco em memória e relógio falso: concorrência na marcação,
+concluir e desfazer nos cinco estados da rotina, descartar, virada de dia entre iniciar e
+concluir (vale o dia do concluir).
+
+### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
+
+As duas branches saem de 1f59736 e a v1.11.0 é publicada primeiro; a do Treino é atualizada
+sobre ela. Para a atualização não ter conflito de regra:
+
+- **Não tocar:** estado e repetição de tarefa (`TaskSchedule`, `TodayOverview`, `TaskFiltering`,
+  `ReminderRecurrence`, `ReminderCatchUp`), `TaskRepository`, registros de conclusão de tarefa
+  (entidade e DAO), agendador e receiver de lembrete de tarefa, widgets, resumo diário, as telas
+  Hoje e Tarefas, e o módulo das jornadas do Baseline Profile (é a E0 da v1.11.0).
+- **`RoutineRepository`:** só chamar `complete` e `uncomplete`; não alterar.
+- **Só a v1.12.0 mexe em** `AppDatabase`, migrações, esquemas e `BackupManager`. Se a v1.11.0
+  precisar de qualquer um deles, é parecer novo antes.
+- **Pontos de encontro esperados,** com mudança de poucas linhas: `KalendrysApp`, navegação e
+  barra de abas (W3), manifesto (W4). `CHANGELOG` e número de versão só no fechamento.
+
+## 6. Riscos
+
+| Risco | Mitigação |
+|-------|-----------|
+| Aviso do descanso atrasado com o app fora da tela | Alarme de despertador, o mesmo dos lembretes; teste com soneca forçada no emulador |
+| Bateria com a tela ligada | Só enquanto o modo treino está aberto; sai ao concluir ou ao sair da tela |
+| Sessão órfã em andamento para sempre | Uma por vez; a aba sempre a mostra com continuar ou descartar |
+| Duas marcações do mesmo toque | Trava e transação no repositório; índice único por sessão, exercício e número |
+| Relógio do aparelho alterado no meio do descanso | O fim é um instante gravado; mudar a hora muda o que falta. Aceito |
+| Treino editado durante a sessão | A sessão lê os exercícios atuais; a série já feita guarda a cópia |
+| Migração com dados reais | Só acrescenta colunas e tabelas; backup antes de atualizar continua recomendado |
+| Duas versões abertas ao mesmo tempo | 5.3 |
+
+## 7. Plano de testes
+
+- Unitários e de repositório: 5.1 e 5.2.
+- Semântica (W3): aba, série, temporizador (sem anúncio a cada segundo).
+- Emulador (W3 a W5): treino inteiro com descansos curtos; sair do app no meio do descanso e
+  receber o aviso; matar o processo e continuar; girar; soneca forçada; notificações negadas;
+  320dp com fonte 2.0; leitor de tela; atualização por cima da v1.11.0.
+
+## 8. Fora deste ADR
+
+Registrar repetições e carga realmente feitas em cada série; tela de histórico, gráficos e
+evolução; catálogo de exercícios com imagens; cronômetro de treino total; treino sem rotina (só
+com salvos); atalho estático; widget.
