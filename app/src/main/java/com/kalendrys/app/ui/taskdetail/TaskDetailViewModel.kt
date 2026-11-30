@@ -277,6 +277,11 @@ class TaskDetailViewModel(
      */
     private fun repeatStatusOf(task: Task, today: LocalDate, completedAt: List<Long>): Pair<RepeatStatus, LocalDate?>? {
         TaskRepetition.undoableAhead(task, today, completedAt, zone)?.let { return RepeatStatus.DONE_AHEAD to it }
+        // A1 da 17.8: registro de HOJE (ex.: a atrasada de segunda concluída na quarta) = "Concluída hoje
+        // às <hora>", com o Desfazer dele; só sem registro de hoje vale o estado do domínio.
+        if (completedAt.any { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == today }) {
+            return RepeatStatus.DONE_TODAY to today
+        }
         val state = TaskRepetition.state(task, today, completedAt, zone) ?: return null
         return when (state.status) {
             TaskSchedule.Status.DONE_TODAY -> RepeatStatus.DONE_TODAY to today
