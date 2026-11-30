@@ -99,9 +99,19 @@ class TodayDoneCountEdgeTest {
     }
 
     @Test
-    fun `repetida de amanha concluida hoje conta 1 na tela e no retrato`() = bothSides(1) {
+    fun `repetida de amanha concluida hoje nao grava (L1) e conta 0 na tela e no retrato`() = bothSides(0) {
+        // v1.11.0, limite L1: antes da primeira ocorrência não há o que concluir adiantado.
         val daily = repos.tasks.addTask("Remédio", timing = TaskTiming(date = today.plusDays(1), repeat = ReminderRepeat.DAILY))
         repos.tasks.logCompletion(daily.id)
+    }
+
+    @Test
+    fun `semanal com a proxima concluida adiantada hoje conta 1 na tela e no retrato`() = bothSides(1) {
+        val start = today.minusDays(3)
+        val weekly = repos.tasks.addTask("Treino", timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY))
+        val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repos.tasks.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
+        repos.tasks.logCompletion(weekly.id)
     }
 
     @Test

@@ -288,6 +288,7 @@ private fun TaskDetailContent(
             StatusCard(
                 doneAt = state.doneAt,
                 repeats = state.repeats,
+                canComplete = state.canComplete,
                 zone = zone,
                 onComplete = onComplete,
                 onUndoCompletion = onUndoCompletion,
@@ -355,6 +356,7 @@ private fun TaskDetailContent(
 private fun StatusCard(
     doneAt: Long?,
     repeats: Boolean,
+    canComplete: Boolean,
     zone: ZoneId,
     onComplete: () -> Unit,
     onUndoCompletion: () -> Unit,
@@ -396,7 +398,8 @@ private fun StatusCard(
                 OutlinedButton(onClick = onUndoCompletion) {
                     Text(stringResource(R.string.task_undo_completion))
                 }
-            } else {
+            } else if (canComplete) {
+                // Sem o que concluir agora (v1.11.0, C1/L1) não há botão: um Concluir que não grava enganaria.
                 FilledTonalButton(onClick = onComplete) {
                     Text(stringResource(R.string.complete_today))
                 }

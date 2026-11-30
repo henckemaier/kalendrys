@@ -18,6 +18,7 @@ import com.kalendrys.app.data.repository.ShoppingRepository
 import com.kalendrys.app.data.repository.TaskRepository
 import com.kalendrys.app.domain.ReminderRepeat
 import com.kalendrys.app.domain.TaskChange
+import com.kalendrys.app.domain.TaskRepetition
 import com.kalendrys.app.domain.TaskSchedule
 import com.kalendrys.app.domain.TaskTiming
 import com.kalendrys.app.ui.edit.EditQueue
@@ -107,6 +108,12 @@ class TaskDetailViewModel(
         val doneAt: Long? = null,
         /** O registro da conclusão de [doneAt], o que "Desfazer conclusão" apaga (P6). */
         val doneLogId: Long? = null,
+        /**
+         * Pendente, se "Concluir" tem o que concluir (v1.11.0, C1): numa repetida, falso quando um registro
+         * agora não concluiria nada ([TaskRepetition.occurrenceToComplete] nulo: ocorrência de hoje já
+         * consumida adiantada, próxima já consumida ou antes da primeira ocorrência, L1).
+         */
+        val canComplete: Boolean = true,
         val zone: ZoneId,
         /** A lista da tarefa (do banco); null sem lista ou com vínculo órfão (ADR-0001 4.1). */
         val shoppingList: ShoppingListSummary? = null,
@@ -214,6 +221,10 @@ class TaskDetailViewModel(
                 history = logs,
                 doneAt = doneAt,
                 doneLogId = latest?.id?.takeIf { doneAt != null },
+                // Repetida: o registro desta tela é a ocorrência que o estado oferece (a atrasada, a de hoje
+                // ou a próxima adiantada, P3); o repositório decide de novo sob a trava (C1).
+                canComplete = task == null || !TaskRepetition.applies(task) ||
+                    TaskRepetition.occurrenceToComplete(task, today, clock.nowMillis(), logs.map { it.completedAt }, zone) != null,
                 zone = zone,
                 shoppingList = linked,
                 canRevert = snap != null && session.touched.isNotEmpty(),

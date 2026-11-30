@@ -203,8 +203,11 @@ class TodayViewModel(
                 .groupBy({ epochDayOf(it.completedAt, zone) }, { it.taskId })
                 .mapValues { (_, ids) -> ids.toSet() }
             val routineDoneToday = routineDone[selected.toEpochDay()].orEmpty()
-            val taskDoneToday = taskDoneByDay[selected.toEpochDay()].orEmpty()
             val today = shown.today
+            // Hoje: as feitas pela definição única ([TodayOverview.doneTaskIds]), que inclui a repetida com
+            // a ocorrência de hoje consumida adiantada (v1.11.0, P3: "no dia dela aparece concluída").
+            val todayDone = todayOverview.takeIf { selected == today && it.date == selected }?.doneTaskIds.orEmpty()
+            val taskDoneToday = taskDoneByDay[selected.toEpochDay()].orEmpty() + todayDone
             // Pulados ficam visíveis, marcados (P5): a tela os esmaece com a ação de desfazer.
             val timeline = DayTimeline.build(
                 scheduled,
@@ -369,7 +372,14 @@ class TodayViewModel(
             // oferece Desfazer pelo [UndoOffers] (15.6); o Desfazer apaga o registro criado ali.
             val clock = todayRepository.now()
             val completedAt = TaskSchedule.completionInstantOn(date, clock)
-            undoOffers.completeTask(task, completedAt = completedAt, now = clock.toInstant().toEpochMilli())
+            // Repetida (v1.11.0, C1): hoje, a ocorrência de que a linha fala (a atrasada ou a de hoje, do
+            // retrato); dia passado, a daquele dia. O repositório não grava se ela já está satisfeita.
+            val occurrence = if (date == now) {
+                uiState.value.overview?.pending?.firstOrNull { it.taskId == task.id }?.occurrence ?: date
+            } else {
+                date
+            }
+            undoOffers.completeTask(task, completedAt = completedAt, now = clock.toInstant().toEpochMilli(), occurrence = occurrence)
         }
     }
 

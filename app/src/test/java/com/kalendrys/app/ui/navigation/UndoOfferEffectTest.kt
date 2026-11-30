@@ -399,7 +399,7 @@ class UndoOfferEffectTest {
     @Test
     fun `tarefa concluida mostra Tarefa concluida e Desfazer apaga o registro`() {
         val task = runBlocking { repository.addTask("Pagar conta") }
-        val logId = runBlocking { repository.logCompletion(task.id) }
+        val logId = runBlocking { repository.logCompletion(task.id)!! }
 
         offers.offer(UndoTarget.CompletedTask(logId))
         advance()

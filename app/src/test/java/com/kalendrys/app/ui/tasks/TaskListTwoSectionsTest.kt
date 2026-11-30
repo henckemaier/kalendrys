@@ -43,10 +43,14 @@ class TaskListTwoSectionsTest {
         testDb = ViewModelTestDatabase(context)
         val tasks = testTaskRepository(testDb.db)
         runBlocking {
+            // v1.11.0 (P3): a atual (há 3 dias) feita no dia dela; hoje, a próxima adiantada.
+            val start = LocalDate.now().minusDays(3)
             val weekly = tasks.addTask(
                 "Treino semanal",
-                timing = TaskTiming(date = LocalDate.now().plusDays(2), repeat = ReminderRepeat.WEEKLY),
+                timing = TaskTiming(date = start, repeat = ReminderRepeat.WEEKLY),
             )
+            val startNoon = start.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            tasks.logCompletion(weekly.id, completedAt = startNoon, occurrence = start)
             tasks.logCompletion(weekly.id) // concluída adiantada: registro de hoje
         }
         val viewModel = testDb.track(

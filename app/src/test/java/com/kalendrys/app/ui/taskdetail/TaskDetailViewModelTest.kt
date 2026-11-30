@@ -373,8 +373,8 @@ class TaskDetailViewModelTest {
             timing = TaskTiming(date = today.minusDays(3), time = LocalTime.of(7, 0), repeat = ReminderRepeat.DAILY),
         ).id
         val yesterday = today.minusDays(1).atTime(7, 30).atZone(zone).toInstant().toEpochMilli()
-        val old = taskRepository.logCompletion(id, completedAt = yesterday)
-        val todays = taskRepository.logCompletion(id)
+        val old = taskRepository.logCompletion(id, completedAt = yesterday)!!
+        val todays = taskRepository.logCompletion(id)!!
         val vm = viewModel(id)
         assertEquals(todays, vm.awaitUi { it.doneLogId != null }.doneLogId)
 
@@ -632,7 +632,7 @@ class TaskDetailViewModelTest {
         val opened = vm.awaitUi { it.timing != null }
         vm.updateTiming(opened.timing!!.copy(date = LocalDate.now().plusDays(3)))
         vm.awaitPendingWrites()
-        val logId = taskRepository.logCompletion(id)
+        val logId = taskRepository.logCompletion(id)!!
         taskRepository.undoCompletion(logId) // a data volta a ser a que o editor enviou
 
         vm.revert()
