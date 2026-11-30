@@ -62,9 +62,12 @@ object TaskRepetition {
      * Estado da tarefa em [today], dados os instantes das conclusões dela ([completedAt], epoch
      * millis, pelo menos desde [recordsSince]). `null` se a regra não vale ([applies]).
      */
-    fun state(task: Task, today: LocalDate, completedAt: Collection<Long>, zone: ZoneId): State? {
+    fun state(task: Task, today: LocalDate, completedAt: Collection<Long>, zone: ZoneId): State? =
+        stateByDays(task, today, completedAt.map { day(it, zone) })
+
+    /** O [state] a partir dos dias dos registros (um por registro: dois no mesmo dia contam dois). */
+    fun stateByDays(task: Task, today: LocalDate, days: Collection<LocalDate>): State? {
         if (!applies(task)) return null
-        val days = completedAt.map { day(it, zone) }
         val current = currentOccurrence(task, today)
             ?: return State(TaskSchedule.Status.UPCOMING, TaskSchedule.nextOccurrence(task, today), null)
         val next = next(task, current)
@@ -84,11 +87,61 @@ object TaskRepetition {
      * satisfeita, pela janela dela ou adiantada pela anterior? Dia que não é da tarefa: `false`.
      * [completedAt] precisa vir desde a ocorrência anterior a [occurrence].
      */
-    fun isSatisfied(task: Task, occurrence: LocalDate, completedAt: Collection<Long>, zone: ZoneId): Boolean {
+    fun isSatisfied(task: Task, occurrence: LocalDate, completedAt: Collection<Long>, zone: ZoneId): Boolean =
+        isSatisfiedByDays(task, occurrence, completedAt.map { day(it, zone) })
+
+    /** O [isSatisfied] a partir dos dias dos registros (um por registro). */
+    fun isSatisfiedByDays(task: Task, occurrence: LocalDate, days: Collection<LocalDate>): Boolean {
         if (!applies(task) || !TaskSchedule.occursOn(task, occurrence)) return false
-        val days = completedAt.map { day(it, zone) }
         return count(days, occurrence, next(task, occurrence)) >= 1 ||
             count(days, previous(task, occurrence), occurrence) >= 2
+    }
+
+    /**
+     * Concluir de forma IDEMPOTENTE POR OCORRÊNCIA (condição C1 do Esquadro na E2): um registro em
+     * [completedAt] só é gravado se a [occurrence] que a superfície quer concluir ainda não está
+     * satisfeita e passa a estar com ele. Assim:
+     * - toque duplo, widget e notificação ao mesmo tempo gravam um registro só;
+     * - concluir adiantado antes da primeira ocorrência não grava (limite L1: o registro antes da
+     *   âncora não satisfaz nada);
+     * - a superfície que pede a próxima com a atual ainda aberta não grava (o registro satisfaria a
+     *   atual, não a pedida): a tela estava desatualizada.
+     * [completedAt] (todas as conclusões da tarefa) precisa vir desde a ocorrência anterior a [occurrence].
+     */
+    fun completes(task: Task, occurrence: LocalDate, at: Long, completedAt: Collection<Long>, zone: ZoneId): Boolean =
+        !isSatisfied(task, occurrence, completedAt, zone) && isSatisfied(task, occurrence, completedAt + at, zone)
+
+    /**
+     * O estado de [task] para as superfícies (16.5): pela regra das repetidas quando ela vale
+     * ([applies]); senão o [TaskSchedule.status] de sempre, com [doneEver] e [doneToday].
+     * [completedAt]: conclusões da tarefa desde [recordsSince].
+     */
+    fun statusOf(
+        task: Task,
+        today: LocalDate,
+        doneEver: Boolean,
+        doneToday: Boolean,
+        completedAt: Collection<Long>,
+        zone: ZoneId,
+    ): TaskSchedule.Status =
+        state(task, today, completedAt, zone)?.status ?: TaskSchedule.status(task, today, doneEver, doneToday)
+
+    /**
+     * Qual ocorrência a superfície conclui ao tocar em "concluir" agora ([now], no dia [today]) (C1): a
+     * atrasada, a de hoje ou a próxima (adiantada, P3). `null` quando um registro agora não concluiria
+     * nada ([completes]): já concluída hoje, próxima já consumida, antes da primeira ocorrência (L1),
+     * ou a atual consumida adiantada (um toque só a confirmaria). A superfície não oferece concluir.
+     * `null` também quando a regra não vale ([applies]).
+     */
+    fun occurrenceToComplete(task: Task, today: LocalDate, now: Long, completedAt: Collection<Long>, zone: ZoneId): LocalDate? {
+        val state = state(task, today, completedAt, zone) ?: return null
+        val candidate = when (state.status) {
+            TaskSchedule.Status.OVERDUE -> state.occurrence
+            TaskSchedule.Status.TODAY -> today
+            TaskSchedule.Status.UPCOMING -> state.occurrence.takeIf { state.consumedAhead == null }
+            else -> null
+        } ?: return null
+        return candidate.takeIf { completes(task, it, now, completedAt, zone) }
     }
 
     /** A ocorrência mais recente até [today] (inclusive). */
@@ -100,7 +153,7 @@ object TaskRepetition {
     private fun next(task: Task, after: LocalDate): LocalDate? = TaskSchedule.nextOccurrence(task, after.plusDays(1))
 
     /** Registros em [from, until); [from] nulo = nenhuma janela; [until] nulo = sem fim. */
-    private fun count(days: List<LocalDate>, from: LocalDate?, until: LocalDate?): Int {
+    private fun count(days: Collection<LocalDate>, from: LocalDate?, until: LocalDate?): Int {
         if (from == null) return 0
         return days.count { !it.isBefore(from) && (until == null || it.isBefore(until)) }
     }

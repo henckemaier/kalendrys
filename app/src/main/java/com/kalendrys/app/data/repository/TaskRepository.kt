@@ -15,6 +15,7 @@ import com.kalendrys.app.domain.ShoppingCompletionOffer
 import com.kalendrys.app.domain.ShoppingReset
 import com.kalendrys.app.domain.TaskChange
 import com.kalendrys.app.domain.TaskSchedule
+import com.kalendrys.app.domain.TaskRepetition
 import com.kalendrys.app.domain.TaskTiming
 import com.kalendrys.app.reminder.ReminderAlarm
 import com.kalendrys.app.reminder.ReminderScheduler
@@ -109,22 +110,18 @@ class TaskRepository(
 
     /**
      * Tarefa da notificação de lembrete (reexibir depois de "Adiar", "Concluir"): a versão atual do
-     * banco, ou `null` se ela foi excluída, encerrada ou (recorrente) já concluída NO DIA DA OCORRÊNCIA
-     * que a notificação mostra ([occurrenceDay]; null em notificação antiga, sem o dia = hoje). Assim,
-     * concluir ontem pela Hoje e depois pela notificação de ontem não grava duas vezes (NB-E5-A). Só
-     * lê: não mexe em alarmes nem no banco.
+     * banco, ou `null` se ela foi excluída, encerrada ou (recorrente) com a OCORRÊNCIA que a notificação
+     * mostra ([occurrenceDay]; null em notificação antiga, sem o dia = hoje) já satisfeita
+     * ([TaskRepetition.isSatisfied]: concluída na janela dela ou adiantada, v1.11.0). Assim, concluir
+     * ontem pela Hoje e depois pela notificação de ontem não grava duas vezes (NB-E5-A). Só lê: não
+     * mexe em alarmes nem no banco.
      */
     suspend fun taskForReminder(taskId: Long, now: Long = clock.nowMillis(), occurrenceDay: LocalDate? = null): Task? {
         val task = taskDao.byId(taskId) ?: return null
         if (task.repeat == ReminderRepeat.NONE) return task.takeUnless { isFinished(task) }
         val zone = clock.zone()
         val day = occurrenceDay ?: Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val doneThatDay = completionLogDao.isCompletedBetween(
-            taskId = taskId,
-            start = day.atStartOfDay(zone).toInstant().toEpochMilli(),
-            end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-        return task.takeUnless { doneThatDay }
+        return task.takeUnless { TaskRepetition.isSatisfied(it, day, completedAtFor(it, day), zone) }
     }
 
     /**
@@ -379,12 +376,8 @@ class TaskRepository(
         val tasks = taskDao.all().filter { it.reminderAt != null }
         val last = completionLogDao.lastCompletions().associate { it.taskId to it.completedAt }
         val firstDay = Instant.ofEpochMilli(lastSeen).atZone(zone).toLocalDate()
-        val lastDay = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val completionDays = completionLogDao.between(
-            start = firstDay.atStartOfDay(zone).toInstant().toEpochMilli(),
-            end = lastDay.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-        ).groupBy({ it.taskId }) { Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate() }
-            .mapValues { (_, days) -> days.toSet() }
+        // Desde a anterior à ocorrência mais antiga da janela (C3): a pergunta "satisfeita?" lê isso.
+        val completionDays = completionDaysSince(tasks, firstDay, zone)
         val plan = ReminderCatchUp.plan(tasks, last, completionDays, lastSeen, now, zone)
         val byId = tasks.associateBy { it.id }
         return plan to plan.late.mapNotNull { byId[it.taskId] }.associateBy { it.id }
@@ -404,7 +397,7 @@ class TaskRepository(
         // vê seu alarme sobrescrito por uma leitura anterior a ele.
         val zone = clock.zone()
         val tasks = tasksToRemind(now)
-        val doneDays = completionDaysFrom(now, zone)
+        val doneDays = completionDaysSince(tasks, dayOf(now, zone), zone)
         scheduler.rescheduleAll(
             tasks.mapNotNull { task -> nextDelivered(task, now, zone, doneDays[task.id].orEmpty())?.let { ReminderAlarm(task, it) } },
         )
@@ -417,18 +410,34 @@ class TaskRepository(
      */
     private suspend fun scheduleNext(task: Task, now: Long = clock.nowMillis()) {
         val zone = clock.zone()
-        val doneDays = completionDaysFrom(now, zone)[task.id].orEmpty()
+        val doneDays = completionDaysSince(listOf(task), dayOf(now, zone), zone)[task.id].orEmpty()
         val at = nextDelivered(task, now, zone, doneDays)
         if (at != null) scheduler.schedule(task, at) else scheduler.cancel(task.id)
     }
 
-    /** Dias com conclusão de cada tarefa, de hoje em diante (as ocorrências candidatas são depois de [now]). */
-    private suspend fun completionDaysFrom(now: Long, zone: ZoneId): Map<Long, Set<LocalDate>> {
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-        return completionLogDao.between(start = today, end = Long.MAX_VALUE)
-            .groupBy({ it.taskId }) { Instant.ofEpochMilli(it.completedAt).atZone(zone).toLocalDate() }
-            .mapValues { (_, days) -> days.toSet() }
+    /**
+     * O dia de cada conclusão (um por registro: dois no mesmo dia contam dois) de cada tarefa que se
+     * repete em [tasks], desde [TaskRepetition.recordsSince] DELA em [day] (C3 do Esquadro na E2): é o
+     * que a pergunta "ocorrência satisfeita?" lê para as ocorrências de [day] em diante. Uma consulta só
+     * para a lista inteira (16.4), cortada por tarefa.
+     */
+    private suspend fun completionDaysSince(tasks: List<Task>, day: LocalDate, zone: ZoneId): Map<Long, List<LocalDate>> {
+        val since = tasks.filter(TaskRepetition::applies).associate { it.id to TaskRepetition.recordsSince(it, day) }
+        val earliest = since.values.minOrNull() ?: return emptyMap()
+        return completionLogDao.between(start = earliest.atStartOfDay(zone).toInstant().toEpochMilli(), end = Long.MAX_VALUE)
+            .filter { it.taskId in since }
+            .groupBy({ it.taskId }) { dayOf(it.completedAt, zone) }
+            .mapValues { (taskId, days) -> days.filterNot { it.isBefore(since.getValue(taskId)) } }
     }
+
+    /** Instantes das conclusões de [task] desde [TaskRepetition.recordsSince] dela em [day] (C3). */
+    private suspend fun completedAtFor(task: Task, day: LocalDate): List<Long> {
+        if (!TaskRepetition.applies(task)) return emptyList()
+        val since = TaskRepetition.recordsSince(task, day)
+        return completionLogDao.completedAtSince(task.id, since.atStartOfDay(clock.zone()).toInstant().toEpochMilli())
+    }
+
+    private fun dayOf(millis: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
     /**
      * As tarefas cujo lembrete o app mantém agendado em [now]: com lembrete pendente e não
@@ -451,11 +460,15 @@ class TaskRepository(
     suspend fun nextReminderToDeliver(now: Long = clock.nowMillis(), zone: ZoneId = clock.zone()): Long? {
         val tasks = tasksToRemind(now)
         if (tasks.isEmpty()) return null
-        val doneDays = completionDaysFrom(now, zone)
+        val doneDays = completionDaysSince(tasks, dayOf(now, zone), zone)
         return tasks.mapNotNull { nextDelivered(it, now, zone, doneDays[it.id].orEmpty()) }.minOrNull()
     }
 
-    private fun nextDelivered(task: Task, now: Long, zone: ZoneId, doneDays: Set<LocalDate>): Long? {
+    /**
+     * Próximo toque que será ENTREGUE: pula a ocorrência já satisfeita ([ReminderCatchUp.isDiscarded],
+     * a pergunta única do ADR-0003, seção 9), inclusive a consumida adiantada (P3).
+     */
+    private fun nextDelivered(task: Task, now: Long, zone: ZoneId, doneDays: List<LocalDate>): Long? {
         var at = TaskSchedule.nextReminderMillis(task, now, zone) ?: return null
         repeat(MAX_DISCARDED_OCCURRENCES) {
             if (!ReminderCatchUp.isDiscarded(task, at, doneDays, zone)) return at

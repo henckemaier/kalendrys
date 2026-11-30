@@ -297,6 +297,56 @@ class TaskRepetitionTest {
         assertEquals(monday.plusDays(7), TaskRepetition.state(weekly, monday.plusDays(6), done, manaus)!!.consumedAhead)
     }
 
+    // ---- E2: o que concluir (C1, L1) ----
+
+    private fun toComplete(task: Task, today: LocalDate, vararg done: LocalDate) =
+        TaskRepetition.occurrenceToComplete(task, today, at(today, LocalTime.of(15, 0)), done.map { at(it) }, zone)
+
+    @Test
+    fun `o que concluir - atrasada, de hoje, proxima adiantada`() {
+        assertEquals(monday, toComplete(weekly, monday.plusDays(3)))
+        assertEquals(monday, toComplete(weekly, monday))
+        assertEquals(monday.plusDays(7), toComplete(weekly, monday.plusDays(3), monday))
+    }
+
+    @Test
+    fun `o que concluir - nada quando ja feita hoje, proxima consumida ou antes da primeira`() {
+        assertNull(toComplete(weekly, monday, monday))
+        assertNull(toComplete(weekly, monday.plusDays(3), monday, monday.plusDays(1)))
+        assertNull(toComplete(weekly, monday.minusDays(2)))
+        // Atual consumida adiantada pela janela anterior: um toque só a confirmaria, não adianta a próxima.
+        assertNull(toComplete(weekly, monday.plusDays(8), monday, monday.plusDays(1)))
+        // Sem repetição a regra não vale.
+        assertNull(toComplete(task(ReminderRepeat.NONE), monday))
+    }
+
+    @Test
+    fun `completes - so quando o registro passa a satisfazer a ocorrencia pedida`() {
+        val done = listOf(at(monday))
+        val thursday = at(monday.plusDays(3))
+        assertTrue(TaskRepetition.completes(weekly, monday.plusDays(7), thursday, done, zone))
+        assertFalse(TaskRepetition.completes(weekly, monday, thursday, done, zone))
+        // Atual em aberto: o registro satisfaz a atual, não a próxima.
+        assertFalse(TaskRepetition.completes(weekly, monday.plusDays(7), thursday, emptyList(), zone))
+        // Antes da âncora não satisfaz nada (L1).
+        assertFalse(TaskRepetition.completes(weekly, monday, at(monday.minusDays(1)), emptyList(), zone))
+    }
+
+    @Test
+    fun `statusOf - repetida pela regra, as outras pelo status de sempre`() {
+        assertEquals(Status.OVERDUE, TaskRepetition.statusOf(weekly, monday.plusDays(3), false, false, emptyList(), zone))
+        val single = task(ReminderRepeat.NONE)
+        assertEquals(Status.OVERDUE, TaskRepetition.statusOf(single, monday.plusDays(3), false, false, emptyList(), zone))
+        assertEquals(Status.DONE_TODAY, TaskRepetition.statusOf(single, monday.plusDays(3), true, true, emptyList(), zone))
+    }
+
+    @Test
+    fun `N2 - dois registros no mesmo instante contam dois`() {
+        val same = at(monday)
+        val s = TaskRepetition.state(weekly, monday, listOf(same, same), zone)!!
+        assertEquals(monday.plusDays(7), s.consumedAhead)
+    }
+
     // ---- Consulta ----
 
     @Test
