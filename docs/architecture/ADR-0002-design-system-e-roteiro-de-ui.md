@@ -2535,4 +2535,4 @@ aviso de desfazer leva a data só quando a ocorrência concluída é futura; o e
 com o círculo marcado e o botão de desfazer, porque o estado do domínio já fala da ocorrência
 seguinte. A última linha da tabela foi reescrita para dizer isso sem ambiguidade (a primeira
 redação falava só da ocorrência de hoje): registro de hoje que não adiantou é "Concluída hoje".
-Ajuste ainda a entrar.
+O ajuste entrou no commit a76185b e foi **conferido: conforme.**
