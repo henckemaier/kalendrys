@@ -64,6 +64,22 @@ class WorkoutRepository(
     /** As séries feitas na sessão [sessionId], leitura única. */
     suspend fun setsOf(sessionId: Long): List<WorkoutSet> = dao.setsOf(sessionId)
 
+    /** O que o aviso do fim do descanso mostra (W4): o treino e o exercício do descanso. */
+    data class RestNotice(val sessionId: Long, val routineName: String, val exerciseName: String?)
+
+    /**
+     * O aviso do fim do descanso que venceu em [endsAtMillis] na sessão [sessionId] (ADR-0004 4.3, W4),
+     * lido do banco: só se a sessão está em andamento e o descanso gravado ainda é aquele (mesmo fim).
+     * Pulado, trocado por outro, "+30 s" (outro fim, com alarme novo), treino concluído ou descartado:
+     * null. Só leitura.
+     */
+    suspend fun restEndedNotice(sessionId: Long, endsAtMillis: Long): RestNotice? {
+        val session = openSession(sessionId) ?: return null
+        if (session.restEndsAt != endsAtMillis) return null
+        val exerciseName = session.restExerciseId?.let { id -> exercisesOf(session).firstOrNull { it.id == id }?.name }
+        return RestNotice(session.id, session.routineName, exerciseName)
+    }
+
     /** O resultado de [start]: a [session] em andamento, e se ela foi criada agora ([created]). */
     data class Start(val session: WorkoutSession, val created: Boolean)
 

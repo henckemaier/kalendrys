@@ -34,6 +34,7 @@ import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.testutil.FakeAppClock
+import com.kalendrys.app.testutil.FakeRestAlerts
 import com.kalendrys.app.testutil.TEST_CREATED_AT
 import com.kalendrys.app.testutil.ViewModelTestDatabase
 import com.kalendrys.app.testutil.testRoutineRepository
@@ -116,6 +117,8 @@ class WorkoutScreensTest {
                 workouts,
                 ExerciseRepository(db.exerciseItemDao(), clock),
                 offers,
+                FakeRestAlerts(),
+                clock,
             ),
         )
         compose.setContent {

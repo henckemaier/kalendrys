@@ -74,6 +74,11 @@
     <string name="workout_minutes_seconds">%1$d min %2$d s</string>
     <string name="workout_minutes">%1$d min</string>
 
+    <!-- Aviso do fim do descanso (W4) -->
+    <string name="workout_rest_channel_name">Descanso do treino</string>
+    <string name="workout_rest_channel_description">Som e vibração quando o descanso entre as séries termina com o app fora da tela.</string>
+    <string name="workout_rest_notification_next">Próxima série de %1$s · %2$s</string>
+
     <!-- Exercícios salvos (P54) -->
     <string name="workout_saved_title">Exercícios salvos</string>
     <string name="workout_saved_empty_title">Nenhum exercício salvo</string>

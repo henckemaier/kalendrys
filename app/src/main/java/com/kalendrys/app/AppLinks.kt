@@ -21,6 +21,9 @@ sealed interface LaunchRequest {
 
     /** A própria aba Listas, sem lista aberta por cima (atalho "Listas", ADR-0002, 12.6). */
     data object OpenLists : LaunchRequest
+
+    /** O modo treino da sessão [sessionId] sobre a aba Treino (v1.12.0, aviso do fim do descanso). */
+    data class OpenWorkoutSession(val sessionId: Long) : LaunchRequest
 }
 
 /**
@@ -37,6 +40,7 @@ object AppLinks {
     private const val HOST_CALENDAR = "calendar"
     private const val HOST_LIST = "list"
     private const val HOST_LISTS = "lists"
+    private const val HOST_WORKOUT_SESSION = "workout-session"
     private const val PARAM_TASK_ID = "taskId"
     private const val HOST_REMINDER_COMPLETE = "reminder-complete"
     private const val HOST_REMINDER_SNOOZE = "reminder-snooze"
@@ -71,6 +75,10 @@ object AppLinks {
     /** A aba Listas (atalho do app): `kalendrys://lists`. */
     fun openLists(context: Context): Intent =
         baseIntent(context).setData(Uri.parse("$SCHEME://$HOST_LISTS"))
+
+    /** O modo treino da sessão [sessionId] (v1.12.0, toque no "Descanso terminou"): `kalendrys://workout-session/{id}`. */
+    fun openWorkoutSession(context: Context, sessionId: Long): Intent =
+        baseIntent(context).setData(Uri.parse("$SCHEME://$HOST_WORKOUT_SESSION/$sessionId"))
 
     internal fun listUri(listId: Long, taskId: Long? = null): Uri =
         Uri.parse(
@@ -109,6 +117,7 @@ object AppLinks {
                 LaunchRequest.OpenList(listId, data.getQueryParameter(PARAM_TASK_ID)?.toLongOrNull())
             }
             HOST_LISTS -> LaunchRequest.OpenLists
+            HOST_WORKOUT_SESSION -> data.lastPathSegment?.toLongOrNull()?.let { LaunchRequest.OpenWorkoutSession(it) }
             else -> null
         }
     }

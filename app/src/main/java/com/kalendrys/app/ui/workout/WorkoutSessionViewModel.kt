@@ -12,9 +12,12 @@ import com.kalendrys.app.KalendrysApp
 import com.kalendrys.app.UndoOffers
 import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.WorkoutSession
+import com.kalendrys.app.data.repository.AppClock
 import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
+import com.kalendrys.app.domain.RestTimer
 import com.kalendrys.app.domain.WorkoutRules
+import com.kalendrys.app.reminder.WorkoutRestAlerts
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +40,9 @@ class WorkoutSessionViewModel(
     private val workouts: WorkoutRepository,
     exercises: ExerciseRepository,
     private val undoOffers: UndoOffers,
+    /** O aviso do fim do descanso com a tela fora (W4, ADR-0004 4.3). */
+    private val restAlerts: WorkoutRestAlerts,
+    private val clock: AppClock,
 ) : ViewModel() {
 
     private val sessionId: Long = checkNotNull(savedStateHandle[WORKOUT_SESSION_ID_ARG])
@@ -123,6 +129,21 @@ class WorkoutSessionViewModel(
         _closed.value = true
     }
 
+    /**
+     * A tela saiu da frente (app fora da tela, outra tela por cima, ou o modo treino fechado): com
+     * descanso EM CURSO pela conta do descanso (5.2.2), agenda o aviso do fim. Descanso vencido e ainda
+     * gravado, treino encerrado ou tela fechando por concluir/descartar: nada.
+     */
+    fun onScreenHidden() {
+        if (_closed.value) return
+        val session = uiState.value.session?.takeIf { it.finishedAt == null } ?: return
+        val endsAt = session.restEndsAt ?: return
+        if (RestTimer.isRunning(endsAt, clock.nowMillis())) restAlerts.schedule(session.id, endsAt)
+    }
+
+    /** A tela voltou à frente: o descanso é dela de novo; cancela o aviso agendado ou já mostrado. */
+    fun onScreenShown() = restAlerts.cancel()
+
     /** Descartar o treino (a tela confirma antes): apaga sessão e séries, não conclui nada; a tela fecha. */
     fun discard() {
         viewModelScope.launch {
@@ -135,7 +156,9 @@ class WorkoutSessionViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
-                WorkoutSessionViewModel(createSavedStateHandle(), app.workoutRepository, app.exerciseRepository, app.undoOffers)
+                WorkoutSessionViewModel(
+                    createSavedStateHandle(), app.workoutRepository, app.exerciseRepository, app.undoOffers, app.restAlerts, app.clock,
+                )
             }
         }
     }

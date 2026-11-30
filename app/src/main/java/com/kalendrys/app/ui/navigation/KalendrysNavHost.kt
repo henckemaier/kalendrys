@@ -337,6 +337,12 @@ fun KalendrysNavHost(
                 val owner = app.repository.ownerOfList(launchRequest.listId)
                 listLinkStack(launchRequest.listId, owner?.id).forEach { navController.navigate(it) }
             }
+            // v1.12.0 (ADR-0004 4.4, O3 da 5.2.2): o modo treino SOBRE a aba Treino; voltar cai na aba.
+            is LaunchRequest.OpenWorkoutSession -> {
+                navController.openTab(AppTab.Workout)
+                navController.popBackStack(AppTab.Workout.route, inclusive = false)
+                navController.navigate(workoutSessionRoute(launchRequest.sessionId))
+            }
             // Endereço da antiga aba Listas (atalho fixado, widget ou notificação antigos): a aba Tarefas.
             LaunchRequest.OpenLists -> {
                 navController.openTab(AppTab.Tasks)

@@ -14,6 +14,7 @@ import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.testutil.FakeAppClock
+import com.kalendrys.app.testutil.FakeRestAlerts
 import com.kalendrys.app.testutil.TEST_CREATED_AT
 import com.kalendrys.app.testutil.ViewModelTestDatabase
 import com.kalendrys.app.testutil.testRoutineRepository
@@ -61,6 +62,7 @@ class WorkoutViewModelsTest {
     private lateinit var undoOffers: UndoOffers
     private val start = LocalDateTime.of(2026, 11, 30, 10, 0)
     private val clock = FakeAppClock.at(start)
+    private val alerts = FakeRestAlerts()
 
     @Before
     fun setup() {
@@ -116,7 +118,9 @@ class WorkoutViewModelsTest {
             .also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     private fun TestScope.sessionVm(sessionId: Long): WorkoutSessionViewModel =
-        testDb.track(WorkoutSessionViewModel(SavedStateHandle(mapOf(WORKOUT_SESSION_ID_ARG to sessionId)), workouts, exercises, undoOffers))
+        testDb.track(
+            WorkoutSessionViewModel(SavedStateHandle(mapOf(WORKOUT_SESSION_ID_ARG to sessionId)), workouts, exercises, undoOffers, alerts, clock),
+        )
             .also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     // --- Aba --------------------------------------------------------------------------------------
@@ -330,6 +334,61 @@ class WorkoutViewModelsTest {
         vm.closed.await { it }
         assertNull(db.workoutDao().sessionById(sessionId))
         assertTrue(db.workoutDao().setsOf(sessionId).isEmpty())
+    }
+
+    // --- Aviso do fim do descanso com a tela fora (W4) ----------------------------------------------
+
+    @Test
+    fun `aviso - sair da tela com descanso em curso agenda o fim, e voltar cancela`() = runTest {
+        val routineId = routine("Força")
+        val supino = exercise(routineId, "Supino", sets = 3, rest = 90)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(sessionId)
+        vm.uiState.await { it.isOpen }
+        vm.onScreenHidden()
+        assertTrue("sem descanso, nada agendado", alerts.scheduled.isEmpty())
+
+        vm.toggleSet(supino, 1)
+        val endsAt = vm.uiState.await { it.session?.restEndsAt != null }.session!!.restEndsAt!!
+        vm.onScreenHidden()
+
+        assertEquals(listOf(sessionId to endsAt), alerts.scheduled)
+        assertEquals(clock.nowMillis() + 90_000, endsAt)
+        vm.onScreenShown()
+        assertEquals(1, alerts.cancels)
+    }
+
+    @Test
+    fun `aviso - descanso vencido e ainda gravado nao agenda (5_2_2)`() = runTest {
+        val routineId = routine("Força")
+        val supino = exercise(routineId, "Supino", sets = 3, rest = 60)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(sessionId)
+        vm.uiState.await { it.isOpen }
+        vm.toggleSet(supino, 1)
+        vm.uiState.await { it.session?.restEndsAt != null }
+
+        clock.advanceBy(java.time.Duration.ofSeconds(61))
+        vm.onScreenHidden()
+
+        assertTrue(alerts.scheduled.isEmpty())
+        assertNotNull("o fim continua gravado", db.workoutDao().sessionById(sessionId)!!.restEndsAt)
+    }
+
+    @Test
+    fun `aviso - fechar a tela por concluir nao agenda`() = runTest {
+        val routineId = routine("Força")
+        val supino = exercise(routineId, "Supino", sets = 3, rest = 60)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(sessionId)
+        vm.uiState.await { it.isOpen }
+        vm.toggleSet(supino, 1)
+        vm.uiState.await { it.canFinish && it.session?.restEndsAt != null }
+
+        vm.finish()
+        vm.onScreenHidden()
+
+        assertTrue(alerts.scheduled.isEmpty())
     }
 
     @Test

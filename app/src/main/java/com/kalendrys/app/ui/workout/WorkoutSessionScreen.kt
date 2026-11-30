@@ -51,6 +51,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kalendrys.app.R
@@ -90,6 +93,7 @@ fun WorkoutSessionScreen(
     LaunchedEffect(closed) { if (closed) onBack() }
     // Só com o treino aberto (O1 da revisão da W3): a mensagem de treino encerrado não segura a tela.
     if (state.isOpen) KeepScreenOn()
+    RestAlertsWhileHidden(viewModel)
 
     val session = state.session
     val clock = LocalAppClock.current
@@ -193,6 +197,30 @@ fun WorkoutSessionScreen(
             },
             onDismiss = { confirmDiscard = false },
         )
+    }
+}
+
+/**
+ * O aviso do fim do descanso com a tela fora (W4, ADR-0004 4.3): ao sair da frente (app em segundo plano,
+ * outra tela por cima, girar, fechar) o modo treino agenda o alarme do fim, se o descanso corre; ao voltar,
+ * cancela (o aviso já mostrado sai junto). O temporizador da tela é o aviso enquanto ela está à frente.
+ */
+@Composable
+private fun RestAlertsWhileHidden(viewModel: WorkoutSessionViewModel) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onScreenShown()
+                Lifecycle.Event.ON_STOP -> viewModel.onScreenHidden()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onScreenHidden()
+        }
     }
 }
 
