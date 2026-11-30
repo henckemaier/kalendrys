@@ -2378,6 +2378,7 @@ consumida. É a tabela da 16.4, dita por ocorrência.
   superfície diz **qual** ocorrência está concluindo (a de hoje, a atrasada ou a próxima), e o
   repositório, sob a trava dele, só grava se essa ocorrência ainda não está satisfeita. Vale para
   Hoje, aba Tarefas, widgets, ação da notificação e a oferta de concluir pela lista.
+  Quando a superfície não informa a ocorrência, vale a regra da 17.6 (A1): nunca adianta.
 - **C2. Desfazer** remove exatamente o registro que aquela conclusão gravou, não o último da
   tarefa.
 - **C3. Leitores** pedem os registros pela data que o domínio dá, por tarefa, e nenhum refaz a
@@ -2392,5 +2393,104 @@ segue assumindo o aceite.
 | P65 | Tarefa repetida nova, concluída antes do primeiro dia dela: o registro não conta (borda 2) | Aceitar; a E2 não oferece concluir adiantado antes da primeira ocorrência, para o toque não parecer defeito |
 | P66 | Mudar a repetição de frequente para espaçada (diária para semanal) com registros recentes: a próxima ocorrência aparece feita adiantada e o lembrete dela não toca, uma vez; depois se corrige sozinho | Aceitar. Reancorar a data na mudança não serve: estraga a mensal de dia 31 e a fase do "a cada N" |
 
-Pedidos ao desenvolvedor, ainda a entrar: um teste afirmando o comportamento da P66 e outro o de
-dois registros no mesmo dia numa tarefa semanal, para nenhum dos dois mudar sem decisão.
+Há teste afirmando o comportamento da P66 e o de dois registros no mesmo dia numa tarefa semanal
+(commit 04a25fa), para nenhum dos dois mudar sem decisão.
+
+### 17.6 Revisão da E2: leitores, lembrete e concluir (2026-11-30)
+
+Lida linha a linha em `dev/forja` (commits 31e3324 e e03c659): **aprovada com dois ajustes,** os
+dois sobre o que acontece quando ninguém diz qual ocorrência. Os ajustes entraram nos commits
+15c2520 e d27eae9 e foram **conferidos contra esta nota: conformes.**
+
+**As condições da 17.5.** C1: Hoje, aba Tarefas, widget e notificação informam a ocorrência; o
+caminho sem ocorrência é o ajuste A1. C2: o Desfazer apaga o registro devolvido por aquela
+conclusão, e conclusão que não gravou nada não oferece Desfazer. C3: uma consulta para a lista
+inteira, cortada por tarefa pela data que o domínio dá; agendador, catch-up, diagnóstico, o
+"próximo" da Hoje e a oferta da lista fazem a mesma pergunta ao domínio. O conjunto das tarefas
+feitas hoje é um só para Hoje, aba Tarefas, widget e resumo, e passa a incluir a repetida cuja
+ocorrência de hoje foi consumida adiantada.
+
+**A1. Sem ocorrência informada, o repositório nunca adianta.** Como estava, a ocorrência ausente
+era resolvida sob a trava para "a que o estado oferece", e no estado "próxima" isso é adiantar.
+Dois toques em Concluir numa tarefa atrasada: o primeiro concluía a atrasada, o segundo consumia
+a próxima e calava o lembrete dela. Regra: ocorrência ausente só resolve para a ocorrência **em
+aberto** (a atrasada ou a de hoje); se não há, nada é gravado. Adiantar exige a ocorrência
+explícita, e o detalhe, que é onde se adianta, passa a que ele mostrou.
+
+**A2. Desfazer o adiantado depois que o dia vira.** O detalhe só oferecia desfazer com registro
+de hoje, e a Hoje procurava um registro do dia mostrado: quem adiantou ontem não tinha como
+voltar, e no dia da ocorrência consumida a tarefa aparecia riscada sem ação. Regra: havendo
+ocorrência consumida adiantada (a próxima, ou a de hoje satisfeita sem registro de hoje), detalhe
+e Hoje oferecem desfazer, e o registro apagado é o **mais recente** da tarefa, que nesses dois
+casos é sempre o que adiantou. A ocorrência e o lembrete voltam (16.5; ADR-0003, seção 9).
+
+**A3. Ocorrência informada que o registro não pode concluir** (achado nos testes da E2;
+entregue no commit 9ac668f e **conferido contra esta nota: conforme**). "Concluir" na notificação podia não gravar nada, em
+silêncio, e a notificação sumia: acontece quando o dia que ela carrega não é dia da tarefa (fuso
+trocado, data editada com a notificação na tela, notificação antiga sem dia). Antes da E2
+gravava. Regra, num lugar só, o concluir do repositório, sob a trava: se a ocorrência informada
+não pode ser concluída por aquele registro e **não é futura**, tenta-se a ocorrência em aberto no
+dia do registro, a mesma do A1; se não há, nada é gravado, porque já estava feita. Ocorrência
+informada futura nunca usa essa reserva: a tela velha que pede a próxima com a atual aberta
+continua sem gravar. A reserva só resolve para a atrasada ou a de hoje, então nunca adianta, e
+num toque duplo a segunda chamada não encontra nada em aberto. A notificação antiga sem dia passa
+a ir sem ocorrência. A mesma regra resolve o widget ou a tela de ontem tocados depois da
+meia-noite numa tarefa diária: grava a de hoje.
+
+**Decisões sobre as propostas do desenvolvedor:**
+
+- A oferta de concluir pela lista não informa a ocorrência: aceito, com a regra do A1 (ela só
+  aparece com a tarefa pendente). O detalhe informa.
+- **Tarefa concluída hoje não oferece adiantar a próxima.** Uma diária não se adianta pela tela.
+  Fecha a porta do segundo registro no mesmo dia. Adiantar é pelo detalhe, não pela lista.
+
+**Limite novo, aceito (L3).** Depois que o dia de uma ocorrência consumida adiantada passa, não
+dá para adiantar a seguinte até ela chegar: um registro só confirmaria a atual. A tela não
+oferece, então não engana.
+
+**Limite aceito nesta versão.** Na Hoje de um dia passado, a tarefa repetida já satisfeita por
+um registro de outro dia aparece pendente, e o toque não grava. Não perde dado nem lembrete; só
+mostra o passado errado. O conserto é a linha do dia passado fazer a mesma pergunta ao domínio.
+
+**Troca de fuso.** A pergunta "satisfeita?" exige que o dia do toque seja dia da tarefa pela data
+dela. Um lembrete perto da meia-noite, depois de uma troca de fuso, pode tocar num dia local que
+não é dia da tarefa, e então toca mesmo com a tarefa concluída. Borda rara; há teste afirmando o
+comportamento, para ele não mudar sem decisão.
+
+**Escopo conferido:** nada de banco, migração ou backup; no banco só uma leitura nova das
+conclusões de uma tarefa a partir de uma data.
+
+### 17.7 Desenho da E3: repetição e data na Hoje (P52)
+
+A aba Tarefas já cumpre a P52 desde a E2 (a repetida atrasada aparece em "Atrasadas" com a data
+da ocorrência em aberto). Falta a Hoje.
+
+- **Ícone de repetição,** decorativo, ao lado do título nas duas linhas da Hoje: a da trilha
+  (inclusive a tarefa aninhada num bloco de rotina, 16.10.8) e a das seções (atrasadas, hoje sem
+  horário, sem data). O ícone não tira largura do título em 320dp com fonte 2.0: se o título
+  quebra, o ícone fica na primeira linha.
+- **Atrasadas na Hoje:** segunda linha sob o título, no mesmo formato da aba Tarefas (data
+  relativa; horário do lembrete, só se a tarefa tem lembrete; cor de erro; quebra de linha em
+  tela estreita). A data é a da ocorrência em aberto que o retrato já traz, ou a data da tarefa;
+  **a tela não recalcula a ocorrência.**
+- **Peças comuns** (o item de data e hora e o rótulo de data) vão para `ui/components`, movidas
+  sem mudança: os testes da aba Tarefas passam sem edição.
+- **Leitor de tela:** trilha, "Tarefa às 09:00, título, se repete", com "dentro de <rotina>" por
+  último; seção, "Tarefa, título, se repete"; atrasada, "Tarefa atrasada de ontem às 09:00,
+  título, se repete", sem o horário quando não há lembrete. Ícone e segunda linha ficam fora da
+  árvore, para não ler duas vezes.
+- **Widget e resumo não mudam.**
+- **Alcance:** só `ui/today`, `ui/components` e textos. Nada de domínio, repositório ou retrato;
+  campo novo no retrato pede consulta antes.
+
+Testes: semântica das leituras (trilha, seção, atrasada com e sem lembrete, com e sem repetição);
+no emulador, a linha das atrasadas em 320dp com fonte 2.0.
+
+**Revisão da E3 (2026-11-30).** Lida linha a linha em `dev/forja`, commit 3150da6: **aprovada,**
+sem ajuste. O ícone vai dentro do texto do título, antes dele, com o tamanho da letra: fica na
+primeira linha, acompanha a fonte e não reserva coluna. A data e a hora das atrasadas são
+montadas no ViewModel da Hoje a partir do que o retrato traz; nada mudou no retrato, no domínio
+nem no repositório. As peças comuns foram movidas sem mudança e nenhum teste da aba Tarefas foi
+editado. Observação, sem pedido: a tela decide "se repete" pelo tipo de repetição gravado; uma
+personalizada antiga sem dia utilizável, que o resto do app lê como "não repete", ganharia o
+ícone se chegasse à Hoje, o que hoje não acontece porque ela nunca ocorre.
