@@ -93,8 +93,8 @@ class WorkoutScreensTest {
         condition()
     }
 
-    /** Treino "Força" com Supino (3 séries, 60 s, 20kg, com guia) e Prancha (1 série, sem descanso), iniciado. */
-    private fun showSession(): Triple<Long, Long, Long> {
+    /** Treino "Força" com Supino (3 séries, [supinoRest] s, 20kg, com guia) e Prancha (1 série, sem descanso), iniciado. */
+    private fun showSession(supinoRest: Int = 60): Triple<Long, Long, Long> {
         val db = testDb.db
         val (sessionId, supino, prancha) = runBlocking {
             val routineId = db.routineDao().insert(
@@ -102,7 +102,7 @@ class WorkoutScreensTest {
             )
             val supino = db.exerciseItemDao().insert(
                 ExerciseItem(
-                    routineId = routineId, name = "Supino", sets = 3, reps = 10, load = "20kg", restSeconds = 60,
+                    routineId = routineId, name = "Supino", sets = 3, reps = 10, load = "20kg", restSeconds = supinoRest,
                     position = 0, createdAt = 0, guide = "Escápulas presas.",
                 ),
             )
@@ -204,6 +204,21 @@ class WorkoutScreensTest {
 
         setBox(supino, 1).performClick() // a mesma série de novo: mesmo exercício e mesma contagem
         waitFor { text() == "Descanso de 1 min começou" }
+    }
+
+    @Test
+    fun `o anuncio diz a duracao lida do relogio na hora, nao o agora parado da tela (BUG1 da W5)`() {
+        val (_, supino, _) = showSession(supinoRest = 25)
+        val announcement = compose.onNodeWithTag("workout_rest_announcement")
+        fun text() = announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+
+        // 1 min com a tela aberta e sem descanso: o "agora" da tela não anda.
+        clock.advanceBy(Duration.ofMinutes(1))
+        compose.mainClock.advanceTimeBy(500)
+
+        setBox(supino, 1).performClick()
+        waitFor { text().isNotEmpty() }
+        assertEquals("Descanso de 25 s começou", text())
     }
 
     @Test
