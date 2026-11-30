@@ -105,6 +105,9 @@ android {
         unitTests {
             // Robolectric precisa dos recursos/assets mesclados (schemas, manifest) no classpath.
             isIncludeAndroidResources = true
+            // JVM de teste com 1 GB (ADR-0004, seção 9): o padrão de 512 MB ficou apertado com a suíte
+            // inteira (GC cheio e espera de Compose estourando o tempo).
+            all { it.maxHeapSize = "1g" }
         }
     }
 }
