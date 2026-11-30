@@ -298,6 +298,34 @@ conclusão feita à mão. Regra:
 - A remoção continua pelo `RoutineRepository.uncomplete`, que não muda. O treino só ganha uma
   **leitura** nova no DAO das conclusões (a linha de uma rotina num dia).
 
+#### 5.2.2 Revisão da W3 (2026-11-30)
+
+Revisão de aderência em `dev/brasa`, commit 02d996c: **aprovada com um ajuste,** ainda a entrar
+quando esta nota foi escrita. As telas leem o banco pelos repositórios e pela regra do domínio,
+sem cópia da sessão; o tempo vem do relógio único; a lista da 5.3 não foi tocada.
+
+- **Ajuste:** o anúncio de início do descanso é guardado por exercício e quantidade de séries
+  feitas. Desmarcar uma série e marcá-la de novo inicia um descanso novo com a mesma chave, e o
+  leitor de tela não anuncia. A marca do que já foi anunciado é limpa quando o descanso acaba ou
+  é cancelado.
+
+Decisões fechadas na revisão:
+
+- **Iniciar com outro treino em andamento:** a tela pergunta. Continuar o atual, ou encerrá-lo e
+  iniciar o novo; encerrar é concluir, se há série feita, ou descartar, se não há. Esse concluir
+  **não oferece Desfazer:** o novo treino já começou, e o desfazer não reabre com outro em
+  andamento (5.2.1).
+- **Rotina pausada** aparece em "Outros treinos", marcada como pausada, e pode treinar (P55).
+- **Leitor de tela:** o início é anunciado a cada descanso novo, não a cada "+30 s"; o fim, só
+  quando o descanso acaba sozinho ("Pular" não anuncia).
+- **Rotas:** aba, treino por rotina, modo treino por sessão e exercícios salvos. Abrir o modo
+  treino tira a tela do treino da pilha, para o voltar cair na aba.
+- **Guia:** o diálogo do exercício mostra e devolve o guia, no editor e nos salvos; não existe
+  mais o padrão "o guia do item que a tela tinha" (5.1.1).
+
+Para a W4: o link da notificação abre o modo treino **com a aba Treino por baixo**; e o alarme
+do descanso é agendado ao sair da tela só se a conta do descanso diz que ele está em curso.
+
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
 As duas branches saem de 1f59736 e a v1.11.0 é publicada primeiro; a do Treino é atualizada
