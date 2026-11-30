@@ -17,6 +17,9 @@ class ExerciseRepository(
 
     fun observeItems(routineId: Long): Flow<List<ExerciseItem>> = dao.observeByRoutine(routineId)
 
+    /** Todos os exercícios de todas as rotinas (a aba Treino conta os de cada uma; v1.12.0). */
+    val allItems: Flow<List<ExerciseItem>> = dao.observeAll()
+
     /** Os exercícios da rotina agora, na ordem (o Duplicar copia daqui). */
     suspend fun itemsOf(routineId: Long): List<ExerciseItem> = dao.byRoutine(routineId)
 
@@ -34,7 +37,8 @@ class ExerciseRepository(
     /**
      * Edita nome/séries/reps/carga/descanso do exercício [item] (pelo id), preservando rotina, posição e
      * criação como estão no BANCO: o [item] da tela pode estar velho, logo depois de um mover (NB-E3-A).
-     * [guide] por padrão é o do [item]: editar pelo diálogo, que ainda não tem o campo (W3), PRESERVA o guia.
+     * [guide] é o que o diálogo mostrou e a pessoa confirmou (v1.12.0, W3; O2 da revisão da W1): não há
+     * padrão "o guia do item que a tela tinha", que podia estar velho.
      */
     suspend fun update(
         item: ExerciseItem,
@@ -43,7 +47,7 @@ class ExerciseRepository(
         reps: Int,
         load: String?,
         restSeconds: Int?,
-        guide: String = item.guide,
+        guide: String,
     ) {
         val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide).normalized()
         dao.updateFields(

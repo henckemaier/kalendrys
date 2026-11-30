@@ -69,7 +69,8 @@ class LegacyNavStateRestoreTest {
     @Test
     fun `a Hoje e a primeira aba e o destino inicial`() {
         assertEquals(AppTab.Today, AppTab.entries.first())
-        // v1.10.0 (ADR-0002 16.10.1): três abas; a rota "lists" continua registrada e cai em Tarefas.
-        assertEquals(listOf("Today", "Tasks", "Calendar"), AppTab.entries.map { it.name })
+        // v1.10.0 (ADR-0002 16.10.1): a rota "lists" continua registrada e cai em Tarefas. v1.12.0 (ADR-0004
+        // 4.4): Treino é a quarta aba, depois de Calendário.
+        assertEquals(listOf("Today", "Tasks", "Calendar", "Workout"), AppTab.entries.map { it.name })
     }
 }

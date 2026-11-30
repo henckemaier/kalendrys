@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Treino (v1.12.0, ADR-0004): aba Treino, tela do treino, modo treino, exercícios salvos e o guia.
+     Arquivo próprio para não disputar o strings.xml com a v1.11.0. -->
+<resources>
+    <string name="tab_workout">Treino</string>
+
+    <!-- Guia do exercício ("Como fazer") -->
+    <string name="exercise_item_guide_label">Como fazer (opcional)</string>
+    <string name="workout_guide_title">Como fazer: %1$s</string>
+    <string name="workout_guide_empty">Este exercício ainda não tem guia. Escreva um em “Como fazer”, no editor da rotina ou nos exercícios salvos.</string>
+    <string name="workout_guide_open">Ver como fazer %1$s</string>
+    <string name="close">Fechar</string>
+
+    <!-- Aba Treino -->
+    <string name="workout_tab_title">Treino</string>
+    <string name="workout_saved_action">Exercícios salvos</string>
+    <string name="workout_section_in_progress">Em andamento</string>
+    <string name="workout_section_today">Hoje</string>
+    <string name="workout_section_other">Outros treinos</string>
+    <string name="workout_continue">Continuar</string>
+    <string name="workout_discard">Descartar treino</string>
+    <string name="workout_discard_title">Descartar o treino?</string>
+    <string name="workout_discard_message">As séries marcadas de %1$s serão apagadas. Nada é concluído.</string>
+    <string name="workout_in_progress_sets">%1$d de %2$d séries feitas</string>
+    <plurals name="workout_exercise_count">
+        <item quantity="one">%d exercício</item>
+        <item quantity="other">%d exercícios</item>
+    </plurals>
+    <string name="workout_never_done">Ainda não treinado</string>
+    <string name="workout_last_done">Último: %1$s</string>
+    <string name="workout_last_done_today">Último: hoje</string>
+    <string name="workout_paused">Rotina pausada</string>
+    <string name="workout_empty_title">Nenhum treino ainda</string>
+    <string name="workout_empty_message">Um treino é uma rotina do tipo Exercício. Crie uma rotina, escolha o tipo Exercício e monte os exercícios.</string>
+    <string name="workout_empty_action">Nova rotina</string>
+    <string name="workout_open">Abrir treino %1$s</string>
+
+    <!-- Tela do treino -->
+    <string name="workout_start">Iniciar treino</string>
+    <string name="workout_edit_routine">Editar rotina</string>
+    <string name="workout_no_exercises_title">Sem exercícios</string>
+    <string name="workout_no_exercises_message">Este treino ainda não tem exercícios. Monte a lista no editor da rotina.</string>
+    <string name="workout_other_in_progress_title">Treino em andamento</string>
+    <string name="workout_other_in_progress_message">%1$s está em andamento. Continue nele ou encerre para iniciar este.</string>
+    <string name="workout_other_continue">Continuar %1$s</string>
+    <string name="workout_other_finish_and_start">Concluir o atual e iniciar</string>
+    <string name="workout_other_discard_and_start">Descartar o atual e iniciar</string>
+    <string name="workout_unavailable">Este treino não está disponível.</string>
+
+    <!-- Modo treino -->
+    <string name="workout_finish">Concluir treino</string>
+    <string name="workout_finished">Treino concluído</string>
+    <string name="workout_closed">Este treino já foi encerrado.</string>
+    <string name="workout_exercise_progress">%1$d de %2$d séries</string>
+    <string name="workout_exercise_done">Exercício feito</string>
+    <string name="workout_set_label">Série %1$d</string>
+    <string name="workout_set_description">%1$s, série %2$d de %3$d, %4$d repetições</string>
+    <string name="workout_set_description_load">%1$s, série %2$d de %3$d, %4$d repetições, %5$s</string>
+    <string name="workout_set_done">feita</string>
+    <string name="workout_set_not_done">não feita</string>
+    <string name="workout_set_mark">Marcar</string>
+    <string name="workout_set_unmark">Desmarcar</string>
+    <string name="workout_rest_title">Descanso · %1$s</string>
+    <string name="workout_rest_remaining">Faltam %1$s de descanso</string>
+    <string name="workout_rest_started">Descanso de %1$s começou</string>
+    <string name="workout_rest_ended">Descanso terminou</string>
+    <string name="workout_rest_extend">+30 s</string>
+    <string name="workout_rest_extend_description">Mais 30 segundos de descanso</string>
+    <string name="workout_rest_skip">Pular</string>
+    <string name="workout_rest_skip_description">Pular o descanso</string>
+    <string name="workout_seconds">%1$d s</string>
+    <string name="workout_minutes_seconds">%1$d min %2$d s</string>
+    <string name="workout_minutes">%1$d min</string>
+
+    <!-- Exercícios salvos (P54) -->
+    <string name="workout_saved_title">Exercícios salvos</string>
+    <string name="workout_saved_empty_title">Nenhum exercício salvo</string>
+    <string name="workout_saved_empty_message">No editor de uma rotina, marque “Salvar para reutilizar” ao criar ou editar um exercício.</string>
+    <string name="workout_saved_has_guide">Com guia</string>
+</resources>
