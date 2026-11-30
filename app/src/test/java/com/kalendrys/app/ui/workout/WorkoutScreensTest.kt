@@ -34,6 +34,7 @@ import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.testutil.FakeAppClock
+import com.kalendrys.app.testutil.FakeRestAlerts
 import com.kalendrys.app.testutil.TEST_CREATED_AT
 import com.kalendrys.app.testutil.ViewModelTestDatabase
 import com.kalendrys.app.testutil.testRoutineRepository
@@ -116,6 +117,8 @@ class WorkoutScreensTest {
                 workouts,
                 ExerciseRepository(db.exerciseItemDao(), clock),
                 offers,
+                FakeRestAlerts(),
+                testDb.appScope(),
             ),
         )
         compose.setContent {
@@ -184,6 +187,23 @@ class WorkoutScreensTest {
         compose.mainClock.advanceTimeBy(500)
         waitFor { compose.onAllNodes(hasTestTag("workout_rest")).fetchSemanticsNodes().isEmpty() }
         waitFor { announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString() == "Descanso terminou" }
+    }
+
+    @Test
+    fun `marcar, desmarcar e marcar de novo a mesma serie anuncia o descanso de novo (A1 da W3)`() {
+        val (_, supino, _) = showSession()
+        val announcement = compose.onNodeWithTag("workout_rest_announcement")
+        fun text() = announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+
+        setBox(supino, 1).performClick()
+        waitFor { text() == "Descanso de 1 min começou" }
+
+        setBox(supino, 1).performClick() // desmarca: o descanso dela é cancelado
+        waitFor { setBox(supino, 1).state() == "não feita" }
+        waitFor { text() == "" }
+
+        setBox(supino, 1).performClick() // a mesma série de novo: mesmo exercício e mesma contagem
+        waitFor { text() == "Descanso de 1 min começou" }
     }
 
     @Test

@@ -63,6 +63,11 @@
             android:name=".reminder.RoutineAlarmReceiver"
             android:exported="false" />
 
+        <!-- Fim do descanso do treino com o app fora da tela (v1.12.0, ADR-0004 4.3). -->
+        <receiver
+            android:name=".reminder.RestAlarmReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".reminder.BootReceiver"
             android:exported="false">

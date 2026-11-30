@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -53,6 +55,13 @@ fun WorkoutRoutineScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val openSession by viewModel.openSession.collectAsStateWithLifecycle()
     var guideFor by rememberSaveable { mutableStateOf<Long?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val endFailedMessage = stringResource(R.string.workout_other_end_failed)
+    LaunchedEffect(state.endFailed) {
+        if (!state.endFailed) return@LaunchedEffect
+        viewModel.onEndFailureShown()
+        snackbar.showSnackbar(endFailedMessage)
+    }
 
     LaunchedEffect(openSession) {
         val id = openSession ?: return@LaunchedEffect
@@ -63,6 +72,7 @@ fun WorkoutRoutineScreen(
     val routine = state.routine
     val editLabel = stringResource(R.string.workout_edit_routine)
     AppScaffold(
+        snackbarHostState = snackbar,
         topBar = {
             AppTopBar(
                 title = routine?.title ?: stringResource(R.string.workout_tab_title),
@@ -124,7 +134,15 @@ fun WorkoutRoutineScreen(
         AlertDialog(
             onDismissRequest = viewModel::dismissConflict,
             title = { Text(stringResource(R.string.workout_other_in_progress_title)) },
-            text = { Text(stringResource(R.string.workout_other_in_progress_message, conflict.session.routineName)) },
+            text = {
+                // Concluir o atual marca a rotina dele de hoje (O3 da revisão da W3); descartar apaga as séries.
+                Text(
+                    stringResource(
+                        if (conflict.hasSets) R.string.workout_other_in_progress_finish_message else R.string.workout_other_in_progress_message,
+                        conflict.session.routineName,
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = viewModel::continueOther) {
                     Text(stringResource(R.string.workout_other_continue, conflict.session.routineName))

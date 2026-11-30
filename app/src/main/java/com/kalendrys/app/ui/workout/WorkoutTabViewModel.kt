@@ -20,6 +20,7 @@ import com.kalendrys.app.domain.AppLocale
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.domain.RoutineSchedule
 import com.kalendrys.app.domain.WorkoutRules
+import com.kalendrys.app.reminder.WorkoutRestAlerts
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -45,6 +46,7 @@ class WorkoutTabViewModel(
     exercises: ExerciseRepository,
     private val workouts: WorkoutRepository,
     private val clock: AppClock,
+    private val restAlerts: WorkoutRestAlerts,
 ) : ViewModel() {
 
     /** Um treino da lista. [lastFinishedAt]: fim do último treino feito, ou null se nunca. */
@@ -130,7 +132,10 @@ class WorkoutTabViewModel(
 
     /** Descarta o treino em andamento (a tela confirma antes). */
     fun discard(sessionId: Long) {
-        viewModelScope.launch { workouts.discard(sessionId) }
+        viewModelScope.launch {
+            // O aviso agendado é deste treino (um por vez): sai com ele (O2 da revisão da W4).
+            if (workouts.discard(sessionId)) restAlerts.cancel()
+        }
     }
 
     companion object {
@@ -140,7 +145,7 @@ class WorkoutTabViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
-                WorkoutTabViewModel(app.routineRepository, app.exerciseRepository, app.workoutRepository, app.clock)
+                WorkoutTabViewModel(app.routineRepository, app.exerciseRepository, app.workoutRepository, app.clock, app.restAlerts)
             }
         }
     }
