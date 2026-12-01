@@ -379,6 +379,49 @@ não fica ícone de despertador.
 Para o fechamento: com alarmes no horário exato negados no sistema, o aviso do descanso vira
 aproximado e pode atrasar minutos, como os lembretes. Entra no CHANGELOG e num caso de emulador.
 
+#### 5.2.4 Achados da matriz no emulador (2026-11-30)
+
+A matriz foi aprovada no emulador (atualização real da v1.11.0 sem perda, modo treino, aviso do
+descanso em todos os caminhos, backup versão 8 e restauro da 7), com três defeitos e três
+achados menores. Decisão:
+
+**Entram na v1.12.0:**
+
+- **O anúncio do início do descanso dizia a duração errada** (25 s anunciados como 30 a 53). O
+  "agora" da tela só anda enquanto um descanso corre; no primeiro quadro de um descanso novo ele
+  ainda é o do descanso anterior, e o anúncio fazia a conta com ele. Regra: **o número anunciado
+  é o tempo restante lido do relógio no momento de anunciar,** nunca o "agora" que a tela guarda
+  para desenhar. O mesmo vale para qualquer texto calculado uma vez só. Teste: com o relógio
+  falso, passar um minuto sem descanso, marcar uma série com descanso de 25 s e conferir "25 s".
+- **Painel do descanso em 320dp com fonte 2.0:** o rótulo e o tempo ficavam numa coluna de um
+  caractere e o painel escondia as séries. Regra: quando os dois botões não cabem ao lado do
+  texto, **eles descem para a linha de baixo.** Ficam ao lado só se sobra para o texto a largura
+  inteira do tempo e a do botão mais largo (exigir a soma dos dois botões fazia o painel crescer
+  já num aparelho comum com fonte normal). O nome do exercício ocupa uma linha, com reticências.
+- **Painel do descanso com pouca altura (paisagem):** painel e "Concluir" tomavam dois terços da
+  tela. Regra: com altura compacta, **painel e "Concluir" cabem numa faixa só** (tempo em letra
+  menor, sem a linha do nome do exercício, que continua na leitura do leitor de tela; os três
+  botões na mesma linha). A altura é lida da janela, sem dependência nova.
+- **Aceite dos dois casos de painel:** durante o descanso, pelo menos um exercício inteiro, com a
+  linha de séries, fica visível e marcável, em 320dp com fonte 2.0 e em paisagem.
+- **Contorno do "+30 s" no tema escuro:** quase sumia sobre o fundo do painel. O contorno passa a
+  usar a cor de conteúdo do painel. Entra junto porque o painel já está sendo mexido.
+
+Entregue em `dev/brasa`, commit 95da845, só na tela do modo treino, e **conferido: conforme.**
+Há teste de layout em 320dp com fonte 2.0, em 411dp com fonte normal e em paisagem. Fica sem
+cobertura a janela ao mesmo tempo baixa e estreita (tela dividida) com fonte grande, onde a
+faixa única pode apertar o tempo; o tempo é cortado, não empilhado.
+
+**Viram limite conhecido da v1.12.0** (aparência, nada fica ilegível nem inalcançável):
+
+- Barra de abas em 320dp com fonte 2.0, agora com quatro abas: um rótulo sai em letra menor e
+  outro encosta na borda. Fica para a versão do layout adaptativo.
+- "Descartar treino" quebra no meio da palavra em 320dp com fonte 2.0.
+
+**Confirmado, não é defeito:** ao iniciar outro treino com um em andamento que já tem série
+feita, a pergunta só oferece concluir o atual (5.2.2). Quem quer descartar usa o menu do modo
+treino.
+
 ### 5.3 O que a v1.12.0 não toca enquanto a v1.11.0 está aberta
 
 As duas branches saem de 1f59736 e a v1.11.0 é publicada primeiro; a do Treino é atualizada
@@ -421,7 +464,7 @@ Registrar repetições e carga realmente feitas em cada série; tela de históri
 evolução; catálogo de exercícios com imagens; cronômetro de treino total; treino sem rotina (só
 com salvos); atalho estático; widget.
 
-## 9. Melhorias registradas, a decidir
+## 9. Melhorias registradas
 
 - **Memória do JVM dos testes.** Com 193 classes de teste, a suíte usa cerca de 345 MB dos 512 MB
   do JVM de teste e passa por 9 coletas completas de lixo. Ainda cabe, mas a folga encolhe a cada
@@ -429,5 +472,53 @@ com salvos); atalho estático; widget.
   Melhoria possível: subir o limite do JVM de teste para 1 GB (`maxHeapSize` nas opções de teste
   do Gradle). Custo: cerca de 0,5 GB a mais na máquina de build enquanto a suíte roda, na mesma
   máquina cuja vigia de memória interrompeu a geração do perfil da v1.11.0 (ADR-0002, 17.9). Não
-  é dependência nova nem muda o app. **Não decidido;** números medidos pelo time, não por esta
-  revisão.
+  é dependência nova nem muda o app. Números medidos pelo time, não por esta revisão.
+  **Feito na v1.12.0** (commit 1827c65): o JVM dos testes passou a 1 GB.
+
+## 10. Fechamento da v1.12.0 (2026-11-30)
+
+Commit final `a929ba8` (versionCode 11200). CI verde nesse commit: 194 suítes, 1625 testes, 0
+falhas; lint sem erro. Banco 13 e backup versão 8.
+
+**O que entrou.** W1 (dados), W2 (domínio e repositório), W3 (telas) e W4 (aviso do descanso),
+todas aprovadas na revisão, com os ajustes entregues e conferidos (5.1.1 a 5.2.4). Nada foi
+cortado. Sem serviço em primeiro plano, sem permissão nova e sem dependência nova.
+
+**Testes.** Os dois testadores aprovaram. A matriz no emulador foi no commit 3bdb572, com
+**atualização real do APK de release da v1.11.0 para a v1.12.0, sem perda de dados** e com os
+alarmes iguais; o reteste dos achados da 5.2.4 foi no commit 1c56bf0. Sem falha fatal nem
+aplicativo sem resposta.
+
+**Migração e backup conferidos no emulador.** Restaurar um backup da versão 7 dá o mesmo
+resultado da migração. A v1.11.0 recusa o backup da versão 8 sem tocar nos dados.
+
+**Baseline Profile: regerado,** com a jornada do Treino (commits a2f73b4 e 1c56bf0), como a 17.9
+do ADR-0002 pedia. Linhas: `ui/workout` de 0 para 576; `ui/today` com 520; total de 4907 para
+6050. Para não repetir a interrupção da v1.11.0, a geração foi feita com o projeto já compilado,
+o que evita o pico de memória na máquina de build. Regra que fica: gerar o perfil sempre assim.
+Fora do perfil: a linha de fim de bloco da trilha da Hoje (`BlockEndRow`).
+
+**APK de release com R8.** 3.454.475 B, contra 3.379.531 B da v1.11.0: 74.944 B a mais (2,22%).
+Verificação do R8 sem erro.
+
+**Também entraram no fechamento:** o JVM dos testes com 1 GB (seção 9, commit 1827c65) e a
+duração do descanso numa regra só para a tela e para o anúncio (commit 440e2c7, conferido).
+
+**Abertura a frio: NÃO MEDIDA,** pela quinta versão seguida. O aparelho do usuário não foi
+liberado e no emulador não se tenta.
+
+**Limites conhecidos, com que a versão sai:**
+
+- **Aviso do descanso com alarmes no horário exato negados** no sistema: vira aproximado; no
+  emulador atrasou cerca de 18 s (5.2.3).
+- **Reiniciar o aparelho no meio de um descanso** não reagenda o aviso; o descanso vencido é
+  visto ao abrir o app (5.2.3).
+- **Concluir o treino e concluir a rotina não são uma operação só** (5.2.1): uma falha entre as
+  duas deixa o treino concluído e a rotina sem a marca do dia.
+- **Barra de quatro abas em 320dp com fonte 2.0:** um rótulo em letra menor e outro encostado na
+  borda. Fica para a versão do layout adaptativo (5.2.4).
+- **"Descartar treino"** quebra no meio da palavra em 320dp com fonte 2.0 (5.2.4).
+- **Modo treino em 320dp com fonte 2.0:** durante o descanso, sem rolar, só o primeiro exercício
+  fica inteiro à vista. É o aceite da 5.2.4, no mínimo dele.
+- **Janela baixa e estreita ao mesmo tempo** (tela dividida) com fonte grande: sem teste e sem
+  conferência no emulador (5.2.4).

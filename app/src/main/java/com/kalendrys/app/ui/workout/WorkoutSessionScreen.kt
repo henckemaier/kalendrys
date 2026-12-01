@@ -1,6 +1,5 @@
 package com.kalendrys.app.ui.workout
 
-import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -303,7 +302,7 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEnd
                 if (end == null || !RestTimer.isRunning(end, now)) return@LaunchedEffect
                 announcedKey = restKey
                 val seconds = (RestTimer.remainingMillis(end, now) + 999) / 1000
-                text = resources.getString(R.string.workout_rest_started, restDurationText(resources, seconds))
+                text = resources.getString(R.string.workout_rest_started, resources.restDurationLabel(seconds))
             }
             !running && restKey == announcedKey -> {
                 announcedKey = null
@@ -490,18 +489,6 @@ private fun SkipRestButton(onSkip: () -> Unit) {
             .heightIn(min = 48.dp)
             .semantics { contentDescription = description },
     ) { Text(stringResource(R.string.workout_rest_skip), maxLines = 1) }
-}
-
-/** A mesma conta de [restDurationLabel], fora da composição (o anúncio monta o texto na hora). */
-private fun restDurationText(resources: Resources, totalSeconds: Long): String {
-    val seconds = totalSeconds.coerceAtLeast(0L)
-    val minutes = (seconds / 60).toInt()
-    val rest = (seconds % 60).toInt()
-    return when {
-        minutes == 0 -> resources.getString(R.string.workout_seconds, rest)
-        rest == 0 -> resources.getString(R.string.workout_minutes, minutes)
-        else -> resources.getString(R.string.workout_minutes_seconds, minutes, rest)
-    }
 }
 
 /** Um exercício: cabeçalho (toque abre o guia) e uma caixa por série. */
