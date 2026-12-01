@@ -1,5 +1,6 @@
 package com.kalendrys.app.ui.workout
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -9,19 +10,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.kalendrys.app.R
 
 /** "45 s", "1 min 30 s", "2 min": a duração de um descanso, para ver e para o leitor de tela. */
 @Composable
-internal fun restDurationLabel(totalSeconds: Long): String {
+internal fun restDurationLabel(totalSeconds: Long): String = LocalResources.current.restDurationLabel(totalSeconds)
+
+/**
+ * O mesmo [restDurationLabel] fora da composição (o anúncio do descanso monta o texto na hora, num
+ * efeito). Uma regra só para as duas formas (O1 do Esquadro na W5, como o dateLabel da v1.11.0).
+ */
+internal fun Resources.restDurationLabel(totalSeconds: Long): String {
     val seconds = totalSeconds.coerceAtLeast(0L)
     val minutes = (seconds / 60).toInt()
     val rest = (seconds % 60).toInt()
     return when {
-        minutes == 0 -> stringResource(R.string.workout_seconds, rest)
-        rest == 0 -> stringResource(R.string.workout_minutes, minutes)
-        else -> stringResource(R.string.workout_minutes_seconds, minutes, rest)
+        minutes == 0 -> getString(R.string.workout_seconds, rest)
+        rest == 0 -> getString(R.string.workout_minutes, minutes)
+        else -> getString(R.string.workout_minutes_seconds, minutes, rest)
     }
 }
 
