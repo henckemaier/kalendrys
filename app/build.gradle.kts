@@ -32,7 +32,7 @@ val hasUploadKeystore = uploadStoreFile != null && uploadStorePassword != null &
 // mesmo espírito (SemVer + código monotônico), mecânica agora automática. Para subir de versão,
 // edite SOMENTE appVersionName; o release é publicado por push da tag "v$appVersionName"
 // (ver .github/workflows/release.yml).
-val appVersionName = "1.11.0"
+val appVersionName = "1.12.0"
 val appVersionCode = appVersionName.split(".").let { parts ->
     require(parts.size == 3) { "versionName deve ser MAJOR.MINOR.PATCH, recebido: $appVersionName" }
     val (major, minor, patch) = parts.map(String::toInt)
@@ -105,6 +105,9 @@ android {
         unitTests {
             // Robolectric precisa dos recursos/assets mesclados (schemas, manifest) no classpath.
             isIncludeAndroidResources = true
+            // JVM de teste com 1 GB (ADR-0004, seção 9): o padrão de 512 MB ficou apertado com a suíte
+            // inteira (GC cheio e espera de Compose estourando o tempo).
+            all { it.maxHeapSize = "1g" }
         }
     }
 }

@@ -15,6 +15,10 @@ interface ExerciseItemDao {
     @Query("SELECT * FROM exercise_item WHERE routineId = :routineId ORDER BY position, id")
     fun observeByRoutine(routineId: Long): Flow<List<ExerciseItem>>
 
+    /** Todos os exercícios, reativo (a aba Treino conta os de cada rotina; v1.12.0). */
+    @Query("SELECT * FROM exercise_item ORDER BY routineId, position, id")
+    fun observeAll(): Flow<List<ExerciseItem>>
+
     /** A lista de uma rotina, leitura única (sem Flow). */
     @Query("SELECT * FROM exercise_item WHERE routineId = :routineId ORDER BY position, id")
     suspend fun byRoutine(routineId: Long): List<ExerciseItem>
@@ -30,12 +34,12 @@ interface ExerciseItemDao {
     // O item que a tela tem pode estar velho (outra mudança já passou pela fila): nada aqui regrava a
     // linha inteira a partir dele.
 
-    /** Edita nome, séries, repetições, carga e descanso; id, rotina, posição e criação ficam. */
+    /** Edita nome, séries, repetições, carga, descanso e guia; id, rotina, posição e criação ficam. */
     @Query(
         "UPDATE exercise_item SET name = :name, sets = :sets, reps = :reps, load = :load, " +
-            "restSeconds = :restSeconds WHERE id = :id",
+            "restSeconds = :restSeconds, guide = :guide WHERE id = :id",
     )
-    suspend fun updateFields(id: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?)
+    suspend fun updateFields(id: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String)
 
     @Query("UPDATE exercise_item SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)

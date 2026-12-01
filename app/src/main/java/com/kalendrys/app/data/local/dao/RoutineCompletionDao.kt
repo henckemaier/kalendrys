@@ -28,6 +28,13 @@ interface RoutineCompletionDao {
     @Query("SELECT * FROM routine_completion WHERE epochDay >= :startEpochDay AND epochDay < :endEpochDay")
     fun observeBetween(startEpochDay: Long, endEpochDay: Long): Flow<List<RoutineCompletion>>
 
+    /**
+     * A conclusão de [routineId] no dia [epochDay], ou null (v1.12.0, A2 da revisão da W2: o treino guarda o
+     * id da conclusão que gravou, e o desfazer só a tira se ainda for a mesma linha).
+     */
+    @Query("SELECT * FROM routine_completion WHERE routineId = :routineId AND epochDay = :epochDay")
+    suspend fun on(routineId: Long, epochDay: Long): RoutineCompletion?
+
     @Query("SELECT routineId FROM routine_completion WHERE epochDay = :epochDay")
     suspend fun doneOn(epochDay: Long): List<Long>
 

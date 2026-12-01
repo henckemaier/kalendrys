@@ -385,11 +385,11 @@ private fun EditorContent(
             stateKey = "exercise-${editing?.id}",
             titleRes = if (editing == null) R.string.exercise_add_title else R.string.exercise_edit_title,
             offerSaveForReuse = true,
-            onConfirm = { name, sets, reps, load, restSeconds, saveForReuse ->
+            onConfirm = { f, saveForReuse ->
                 if (editing == null) {
-                    viewModel.addExerciseItem(name, sets, reps, load, restSeconds, saveForReuse)
+                    viewModel.addExerciseItem(f.name, f.sets, f.reps, f.load, f.restSeconds, saveForReuse, guide = f.guide)
                 } else {
-                    viewModel.updateExerciseItem(editing, name, sets, reps, load, restSeconds, saveForReuse)
+                    viewModel.updateExerciseItem(editing, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide, saveForReuse = saveForReuse)
                 }
                 showExerciseDialog = false
                 editingExerciseId = null
@@ -435,12 +435,13 @@ private fun EditorContent(
     val editingSaved = editingSavedId?.let { id -> state.savedExercises.firstOrNull { it.id == id } }
     if (editingSaved != null) {
         ExerciseItemDialog(
-            initial = ExerciseFields(editingSaved.name, editingSaved.sets, editingSaved.reps, editingSaved.load, editingSaved.restSeconds),
+            // Com o guia (O2 da revisão da W1): o diálogo mostra e devolve o guia do salvo.
+            initial = ExerciseFields.of(editingSaved),
             stateKey = "saved-${editingSaved.id}",
             titleRes = R.string.saved_exercise_edit_title,
             offerSaveForReuse = false,
-            onConfirm = { name, sets, reps, load, restSeconds, _ ->
-                viewModel.updateSavedExercise(editingSaved, name, sets, reps, load, restSeconds)
+            onConfirm = { f, _ ->
+                viewModel.updateSavedExercise(editingSaved, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide)
                 editingSavedId = null
             },
             onDismiss = { editingSavedId = null },

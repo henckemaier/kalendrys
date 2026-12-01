@@ -7,6 +7,7 @@ import com.kalendrys.app.data.local.AppDatabase
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.SystemAppClock
 import com.kalendrys.app.data.repository.TaskRepository
+import com.kalendrys.app.data.repository.WorkoutRepository
 
 /** [RoutineRepository] de teste sobre [db], com alarmes, avisos e marca de catch-up falsos. */
 fun testRoutineRepository(db: AppDatabase, alarms: FakeRoutineAlarms? = null): RoutineRepository {
@@ -33,7 +34,9 @@ fun testUndoOffers(
     routines: RoutineRepository = testRoutineRepository(testDb.db),
     clock: () -> Long = { System.currentTimeMillis() },
     tasks: TaskRepository = testTaskRepository(testDb.db),
-): UndoOffers = UndoOffers(tasks, routines, testDb.appScope(), clockOf(now = clock))
+    /** O treino (v1.12.0): concluir o treino com Desfazer; nulo nos testes que não o usam. */
+    workouts: WorkoutRepository? = null,
+): UndoOffers = UndoOffers(tasks, routines, testDb.appScope(), clockOf(now = clock), workouts)
 
 /** [TaskRepository] de teste sobre [db], com agendador falso. */
 fun testTaskRepository(db: AppDatabase): TaskRepository {

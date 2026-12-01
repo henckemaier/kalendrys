@@ -3,6 +3,85 @@
 Mudanças visíveis do Kalendrys por versão. Regra de versão em `docs/VERSIONING.md`; fluxo de
 publicação em `docs/RELEASING.md`.
 
+## v1.12.0 — Treino (versionCode 11200)
+
+> **⚠️ Antes de atualizar, exporte o backup na v1.11.0** (Configurações → Dados → Exportar backup)
+> se quiser poder voltar a ela. Esta versão muda o banco (**12 → 13**) e o backup (**versão 8**).
+> A migração **só acrescenta** (guia nos exercícios, treinos e séries): nada se perde na
+> atualização. Mas a **v1.11.0 e as anteriores recusam o backup versão 8**; sem um backup
+> exportado antes, não há volta para elas.
+
+Decisão de arquitetura: `docs/architecture/ADR-0004-treino.md`. Sem dependência nova e sem
+permissão nova; o manifesto ganha só o receiver do fim do descanso, não exportado.
+
+### Novidades
+
+- **Aba Treino**, a quarta (Hoje, Tarefas, Calendário, Treino). Lista os treinos, que são as
+  rotinas do tipo Exercício com os exercícios delas: os de hoje primeiro, cada um com a quantidade
+  de exercícios e o último treino feito. Um treino em andamento aparece no topo, com Continuar e
+  Descartar. A aba também dá acesso aos **exercícios salvos** (ver, editar, escrever o guia).
+- **Iniciar treino** em qualquer dia e hora, pela tela do treino, que mostra os exercícios.
+- **Modo treino**: uma caixa por série; as séries de um exercício são marcadas em ordem, os
+  exercícios em qualquer ordem, e só a última série feita de um exercício pode ser desmarcada.
+  Marcar grava a série com as repetições e a carga cadastradas.
+- **Descanso**: o cadastrado no exercício começa ao marcar a série, com o tempo restante, **+30 s**
+  e **Pular**; sem descanso cadastrado, não há temporizador. A série que completa o treino não
+  inicia descanso.
+- **Aviso de fim do descanso**: notificação no canal novo **"Descanso do treino"** (som e
+  vibração regulados no sistema), também com o app fora da tela ou com a tela apagada; tocar
+  nela abre o modo treino, e voltar cai na aba Treino. Enquanto um descanso corre com o app fora
+  da tela, aparece o ícone de despertador. Sem permissão de notificação, só o aviso na tela.
+- **Tela ligada** enquanto o modo treino está aberto.
+- **Concluir treino** conclui também a rotina de hoje, quando ela ocorre hoje e ainda não está
+  concluída, com **Desfazer**. Sem nenhuma série feita, o treino só pode ser descartado.
+- **Um treino por vez**: o treino interrompido (app fechado, aparelho desligado) fica em
+  andamento até ser concluído ou descartado. Iniciar outro pergunta se encerra o atual.
+- **Mini guia "Como fazer"**: texto livre por exercício, no exercício da rotina e no salvo
+  (aplicar um salvo copia o guia). No modo treino, um toque no exercício abre o guia.
+- **Histórico**: todo treino feito é gravado (sessão e séries); a aba mostra o último de cada
+  treino.
+- **Leitor de tela**: cada série é lida inteira; o início do descanso é anunciado com a duração e
+  o fim quando acaba sozinho, sem anúncio a cada segundo.
+
+### Limitações conhecidas
+
+- Com o alarme no horário exato negado no sistema, o aviso do fim do descanso vira aproximado e
+  pode atrasar (cerca de 18 s na conferência no emulador; pode chegar a minutos, como os
+  lembretes).
+- Reiniciar o aparelho (ou trocar a hora) no meio de um descanso não reagenda o aviso; o descanso
+  vencido aparece ao abrir o app.
+- Concluir o treino e concluir a rotina são duas gravações: se o app for encerrado entre elas, o
+  treino fica concluído e a rotina sem a marca do dia (conclua na Hoje).
+- No modo treino em 320dp com fonte 2.0, durante o descanso, só o primeiro exercício fica
+  inteiro à vista sem rolar. Tela dividida (janela baixa e estreita) com fonte grande não foi
+  conferida.
+- Barra de quatro abas apertada em 320dp com fonte 2.0: um rótulo sai em letra menor e outro
+  encosta na borda (fica para a versão do layout adaptativo).
+- "Descartar treino" quebra no meio da palavra em 320dp com fonte 2.0.
+- Ao iniciar outro treino com um em andamento que já tem série feita, a pergunta só oferece
+  concluir o atual; para descartar, use o menu do modo treino.
+
+### Interno
+
+- **Banco 13** (migração automática, só acrescenta): `guide` em `exercise_item` e
+  `saved_exercise`; tabelas `workout_session` e `workout_set`, com índice único por sessão,
+  exercício e número da série (o toque duplo grava uma série só). Nome do treino, do exercício,
+  repetições e carga são copiados para o histórico não mudar quando a rotina for editada.
+- **Backup versão 8**, com guias, sessões e séries. Backup da versão 7 ou anterior restaura sem
+  treinos e com guias vazios; treino em andamento no backup volta encerrado (com séries) ou não
+  volta (sem séries). A regra é pura (`domain/WorkoutRestore`).
+- **Descanso** sem serviço em primeiro plano: com o app na tela o temporizador é da tela; fora
+  dela, o fim é um alarme pelo mesmo mecanismo dos lembretes (`reminder/RestAlarms`), e o
+  receiver só avisa se a sessão ainda está naquele descanso.
+- **Testes** com 1 GB de memória no JVM de teste (ADR-0004, seção 9).
+- **Baseline Profile** regerado com a jornada do Treino e as telas da v1.11.0 (linha da tarefa na
+  Hoje e estado do detalhe): 6.050 linhas de `com.kalendrys.app`, com `ui/workout` (576),
+  `ui/routines` e `ui/routineeditor`.
+- **APK de release** com R8: 3.454.475 B (+74.944 B, +2,22%, sobre os 3.379.531 B da v1.11.0).
+- **Abertura a frio**: **não medida**.
+- **Acessibilidade**: leitor de tela com fala real não verificado, coberto por testes de
+  semântica.
+
 ## v1.11.0 — Tarefas repetidas (versionCode 11100)
 
 Decisão de arquitetura: `docs/architecture/ADR-0002-design-system-e-roteiro-de-ui.md` (seção 17,

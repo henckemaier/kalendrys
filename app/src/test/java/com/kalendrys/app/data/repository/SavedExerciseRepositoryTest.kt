@@ -73,4 +73,22 @@ class SavedExerciseRepositoryTest {
         repository.delete(b)
         assertEquals(listOf("A"), repository.saved.first().map { it.name })
     }
+
+    // --- Guia "Como fazer" (v1.12.0, W1, ADR-0004 4.1) ---------------------------------------------
+
+    @Test
+    fun `guia - salvar grava o guia aparado e editar troca o guia`() = runTest {
+        val id = repository.save(ExerciseFields("Prancha", sets = 3, reps = 1, guide = "  Corpo reto. "))!!
+        assertEquals("Corpo reto.", db.savedExerciseDao().byId(id)!!.guide)
+
+        repository.update(id, ExerciseFields("Prancha lateral", sets = 3, reps = 1, guide = "De lado."))
+        assertEquals("De lado.", db.savedExerciseDao().byId(id)!!.guide)
+    }
+
+    @Test
+    fun `guia - salvar sem guia fica vazio`() = runTest {
+        val id = repository.save(ExerciseFields("Remada", sets = 3, reps = 10))!!
+
+        assertEquals("", db.savedExerciseDao().byId(id)!!.guide)
+    }
 }

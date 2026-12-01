@@ -34,15 +34,17 @@ app/src/main/java/com/kalendrys/app/
 │   ├── local/
 │   │   ├── AppDatabase.kt
 │   │   ├── entity/          # Task, CompletionLog (log imutável), Routine, RoutineCompletion,
-│   │   │                    # ShoppingList + ShoppingItem (lista de uma tarefa só), SavedExercise
+│   │   │                    # ShoppingList + ShoppingItem (lista de uma tarefa só), SavedExercise,
+│   │   │                    # WorkoutSession + WorkoutSet (treinos feitos)
 │   │   └── dao/             # TaskDao, CompletionLogDao, RoutineDao, RoutineCompletionDao,
-│   │                        # ShoppingListDao, ShoppingItemDao
+│   │                        # ShoppingListDao, ShoppingItemDao, WorkoutDao
 │   ├── repository/
 │   │   ├── TaskRepository.kt    # tarefas: banco + alarmes de lembrete sempre em sincronia
 │   │   ├── RoutineRepository.kt # rotinas: banco + alarme do próximo início + notificações
 │   │   ├── ShoppingRepository.kt # listas: itens, progresso, dona e reinício reversível
 │   │   ├── SavedExerciseRepository.kt # exercícios salvos para reutilizar nas rotinas
-│   │   ├── BackupManager.kt  # backup/restauro em JSON (schemaVersion 7, lê os antigos pelas regras do banco 12)
+│   │   ├── WorkoutRepository.kt # treino: iniciar, séries, descanso, concluir com a rotina, descartar
+│   │   ├── BackupManager.kt  # backup/restauro em JSON (schemaVersion 8, lê os antigos pelas regras do banco 13)
 │   │   ├── TodayRepository.kt   # retrato do dia (tarefas + rotinas) para o resumo e os widgets
 │   │   └── Clock.kt             # relógio único do app (AppClock): agora, fuso e a data de hoje
 │   └── settings/            # AppSettings + SettingsRepository (DataStore)
@@ -54,12 +56,13 @@ app/src/main/java/com/kalendrys/app/
 │   ├── DayTimeline.kt        # linha do tempo do dia: blocos, ligações e tempo livre
 │   ├── RoutineDays/Icon/Color.kt, DurationFormat.kt
 │   ├── ShoppingReset.kt, ShoppingProgress.kt, LegacyShoppingLists.kt, ListOwnership.kt # regras das listas
+│   ├── WorkoutRules.kt, WorkoutRestore.kt # regra do treino e conta do descanso; restauro dos treinos
 │   ├── AppLocale.kt          # idioma fixo do app (pt-BR, semana começando no domingo)
 │   └── TodayOverview.kt      # retrato do dia: pendentes, rotinas de hoje, "a seguir"
 ├── ui/
 │   ├── theme/               # Paleta azul-ardósia (Material 3), Aparência (Sistema/Claro/Escuro, Material You), formas, tipografia
 │   ├── components/          # Design system: AppScaffold, AppTopBar, CollapsingFab, SwipeRow, ListRow, QuickAddField, GroupedCard, EmptyState...
-│   ├── navigation/          # Bottom bar: Hoje | Tarefas | Calendário; painel de nova tarefa e Desfazer no topo
+│   ├── navigation/          # Bottom bar: Hoje | Tarefas | Calendário | Treino; painel de nova tarefa e Desfazer no topo
 │   ├── today/               # Tela Hoje (inicial): progresso, próximo, linha do tempo, tarefas do dia, Concluídas
 │   ├── tasks/               # Lista em seções, arrastar p/ excluir, desfazer, NewTaskSheet, ReminderPicker
 │   ├── edit/                # Salvar na hora dos editores: buffer de campo de texto e fila de gravações
@@ -68,6 +71,7 @@ app/src/main/java/com/kalendrys/app/
 │   ├── routineeditor/       # Criar (rascunho + "Criar rotina") e editar rotina (grava na hora), por seção
 │   ├── shopping/            # Tela da lista (aberta pela tarefa dona), cartão-resumo e Excluir lista
 │   ├── calendar/            # Mês com marcadores, agenda do dia (rotinas, lembretes, conclusões)
+│   ├── workout/             # Aba Treino, tela do treino, modo treino com descanso, exercícios salvos
 │   └── settings/            # Configurações: resumo diário (liga/desliga, horário), notificações, sobre
 ├── reminder/
 │   ├── ReminderScheduler.kt # AlarmManager (setAlarmClock), só a próxima ocorrência
@@ -75,6 +79,7 @@ app/src/main/java/com/kalendrys/app/
 │   ├── ReminderCatchUpRunner.kt + AndroidCatchUpNotifier.kt # entrega atrasados, "N perdidos", reagenda
 │   ├── RoutineAlarms.kt     # Dois alarmes de rotina: o do próximo aviso e o silencioso dos widgets
 │   ├── RoutineAlarmReceiver.kt + RoutineNotifications.kt # aviso de início e "Concluir"
+│   ├── RestAlarms.kt + RestAlarmReceiver.kt + RestNotifications.kt # fim do descanso do treino
 │   └── BootReceiver.kt      # Catch-up e reagenda após reiniciar, atualizar o app ou mudar relógio/fuso
 ├── summary/                 # Resumo diário (alarme, horário das configurações, catch-up) + virada do dia
 └── widget/                  # Widgets Glance: "Hoje" e "Resumo do dia"
@@ -89,7 +94,8 @@ v11, da v1.8.0, é automática e só acrescenta ao `completion_log` três coluna
 data e o lembrete que uma conclusão adiantada sobrescreveu, para o Desfazer devolvê-los; a
 v12, da v1.10.0, é automática e apaga dados: tipo na rotina, exercícios salvos, fim da lista em
 rotina e das listas sem tarefa, cópia da lista compartilhada por várias tarefas e índice único no
-vínculo da tarefa — ver ADR-0002, 16.10.3).
+vínculo da tarefa — ver ADR-0002, 16.10.3; a v13, da v1.12.0, é automática e só acrescenta: o
+guia nos exercícios e as tabelas dos treinos — ver ADR-0004, 4.1).
 
 ## Tarefas
 
@@ -195,9 +201,30 @@ sem tarefa não existe (ADR-0001, seção 9; ADR-0002, 16.10.4).
   (`ListOwnership`): lista de rotina e lista avulsa são apagadas com os itens; lista usada por
   várias tarefas fica com a mais antiga, e cada uma das outras recebe uma cópia. Exporte o backup
   na versão anterior antes de atualizar.
-- **Backup**: o formato é o v7 (tipo da rotina e exercícios salvos; sem lista em rotina). A
-  v1.10.0 lê os backups antigos aplicando as regras acima; um backup v7 não abre em versão
-  anterior.
+- **Backup**: o v7 (v1.10.0) trouxe o tipo da rotina e os exercícios salvos, sem lista em
+  rotina; os backups antigos são lidos aplicando as regras acima. Desde a v1.12.0 o formato é o
+  v8 (ver Treino). Um backup não abre em versão anterior à que o gerou.
+
+## Treino
+
+Aba **Treino** (quarta aba, desde a v1.12.0; ADR-0004). Um treino é uma rotina do tipo
+Exercício com os exercícios dela; não há entidade nova de "treino".
+
+- **Aba**: os treinos de hoje primeiro, depois os outros (rotina pausada aparece marcada), cada
+  um com a quantidade de exercícios e o último treino feito. O treino em andamento fica no topo,
+  com Continuar e Descartar. Dá acesso aos **exercícios salvos**.
+- **Modo treino**: uma caixa por série (em ordem dentro do exercício; só a última feita
+  desmarca). Marcar inicia o **descanso** cadastrado no exercício, com o tempo restante,
+  "+30 s" e "Pular". A tela fica ligada. **Concluir** conclui também a rotina de hoje, quando ela
+  ocorre hoje, com Desfazer. Um treino por vez; o interrompido fica em andamento até concluir ou
+  descartar.
+- **Fim do descanso** com o app fora da tela: alarme pelo mesmo mecanismo dos lembretes e
+  notificação no canal "Descanso do treino", que abre o modo treino. Sem serviço em primeiro
+  plano e sem permissão nova; sem permissão de notificação, só o aviso na tela.
+- **"Como fazer"**: guia em texto livre por exercício (na rotina e no salvo); um toque no
+  exercício, no modo treino, abre o guia.
+- **Histórico**: sessão e séries gravadas (com cópia do nome, repetições e carga); a aba mostra o
+  último. **Banco 13** e **backup v8**: a v1.11.0 e as anteriores recusam o backup v8.
 
 ## Resumo diário e widgets
 
@@ -305,9 +332,9 @@ Macrobenchmark (mesmo build): 2.583 ms sem compilação → 2.049 ms com o Basel
   uma chave de upload própria.
 - **Baseline Profile** (`baselineprofile/`): percorre lista, detalhe, rotinas (criando um
   bloco pelo editor), listas pela tarefa, calendário e configurações; toda jornada falha quando
-  não acha o caminho. O perfil em uso é o da v1.11.0 (ADR-0002 17.9), que cobre as telas de
-  rotinas; ficam de fora a linha da tarefa na Hoje e o estado do detalhe da v1.11.0 (regeração
-  no fechamento da v1.12.0). Regerar após mudanças grandes de UI, com um emulador ou aparelho Android 13+
+  não acha o caminho, e a do Treino passa pela aba, pelo modo treino e pelo descanso. O perfil em
+  uso é o da v1.12.0 (ADR-0004, seção 10), com as rotinas, o Treino e as telas da v1.11.0;
+  gerado com o projeto já compilado, para evitar o pico de memória. Regerar após mudanças grandes de UI, com um emulador ou aparelho Android 13+
   conectado: `./gradlew :app:generateReleaseBaselineProfile`. Medir a abertura:
   `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest`. Requer benchmark 1.4.1+
   (a 1.3.x não entende o `pm dump-profiles` do Android 16+). Com o plugin 1.5.0 e o AGP 9.5.1

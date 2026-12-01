@@ -459,6 +459,43 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `cadeia completa v1 ate v13 preserva tarefa, conclusao e exercicio, com guia vazio`() {
+        // v1.12.0 (ADR-0004 5.1): da versão mais antiga coberta (1) até o banco do treino.
+        val name = "kalendrys-migration-v1-v13"
+        helper.createDatabase(name, 1).use { v1 ->
+            v1.execSQL("INSERT INTO tasks (id, title, notes, createdAt, reminderAt) VALUES (1, 'Tarefa v1', 'nota', 0, 1000)")
+            v1.execSQL("INSERT INTO completion_log (id, taskId, completedAt) VALUES (3, 1, 777)")
+        }
+        // No 9 (fundação de exercícios) entram a rotina e o exercício, que seguem até o 13.
+        helper.runMigrationsAndValidate(name, 9, true, AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).use { v9 ->
+            v9.execSQL(
+                "INSERT INTO routines (id, title, notes, icon, color, startMinute, durationMinutes, daysOfWeek, remind, createdAt) " +
+                    "VALUES (5, 'Treino', '', 'DEFAULT', 'DEFAULT', 420, 60, 127, 1, 0)",
+            )
+            v9.execSQL(
+                "INSERT INTO exercise_item (id, routineId, name, sets, reps, load, restSeconds, position, createdAt) " +
+                    "VALUES (8, 5, 'Supino', 3, 10, '20kg', 90, 0, 1)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(
+            name, 13, true, AppDatabase.MIGRATION_9_10, Migration11To12, Migration12To13,
+        ).use { v13 ->
+            assertEquals(listOf("Tarefa v1"), v13.rows("SELECT title FROM tasks") { it.getString(0) })
+            assertEquals(listOf(3L), v13.rows("SELECT id FROM completion_log") { it.getLong(0) })
+            assertEquals(listOf("Treino"), v13.rows("SELECT title FROM routines") { it.getString(0) })
+            assertEquals(
+                listOf(listOf<Any?>(8L, "Supino", "20kg", 90L, "")),
+                v13.rows("SELECT id, name, load, restSeconds, guide FROM exercise_item") {
+                    listOf<Any?>(it.getLong(0), it.getString(1), it.getString(2), it.getLong(3), it.getString(4))
+                },
+            )
+            assertTrue(hasTable(v13, "workout_session"))
+            assertTrue(hasTable(v13, "workout_set"))
+        }
+    }
+
     private fun hasTable(db: SupportSQLiteDatabase, table: String): Boolean =
         db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf<Any>(table))
             .use { it.moveToFirst() }
