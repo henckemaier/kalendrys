@@ -477,7 +477,8 @@ com salvos); atalho estático; widget.
 
 ## 10. Fechamento da v1.12.0 (2026-11-30)
 
-Banco 13 e backup versão 8.
+Commit final `a929ba8` (versionCode 11200). CI verde nesse commit: 194 suítes, 1625 testes, 0
+falhas; lint sem erro. Banco 13 e backup versão 8.
 
 **O que entrou.** W1 (dados), W2 (domínio e repositório), W3 (telas) e W4 (aviso do descanso),
 todas aprovadas na revisão, com os ajustes entregues e conferidos (5.1.1 a 5.2.4). Nada foi
