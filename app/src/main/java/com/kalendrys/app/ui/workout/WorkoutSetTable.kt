@@ -4,13 +4,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -54,8 +59,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -69,7 +77,10 @@ import com.kalendrys.app.R
 import com.kalendrys.app.domain.AppLocale
 import com.kalendrys.app.domain.SetValues
 import com.kalendrys.app.domain.WeightText
-import com.kalendrys.app.ui.theme.Spacing
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /** O estado de uma série na tabela (ADR-0005 14.2). */
 enum class SetStatus { DONE, CURRENT, PENDING }
@@ -81,21 +92,26 @@ enum class SetStatus { DONE, CURRENT, PENDING }
 data class SetRowState(val number: Int, val reps: Int, val load: String?, val status: SetStatus, val canToggle: Boolean)
 
 /**
- * A tabela de séries do modo treino por páginas (v1.13.0, ADR-0005 14.2, 14.4 e 14.5). Sem estado de
- * negócio: mostra [rows] e devolve os toques; quem chama decide o que gravar. O único estado interno é o do
- * diálogo de editar o peso (aberto e o texto digitado), que o componente abre e fecha.
+ * A tabela de séries do modo treino por páginas (v1.13.0, ADR-0005 14.2, 14.4, 14.5, 14.12 e 14.13). Sem
+ * estado de negócio: mostra [rows] e devolve os toques; quem chama decide o que gravar. O único estado
+ * interno é o do diálogo de editar o peso (aberto e o texto digitado), que o componente abre e fecha.
  *
  * - Cada linha: número; menos/mais das repetições (1 a [SetValues.MAX_REPS]); o peso com menos/mais quando o
- *   texto é numérico ([WeightText]) e cabe no limite, com a unidade embaixo do número em letra menor (só
- *   apresentação; lido inteiro), senão o texto (ou "Sem peso") e Editar; o Feito.
- *   Tocar no peso numérico também abre o editar.
+ *   texto é numérico ([WeightText]) e cabe no limite, senão o texto (ou "Sem peso") e o botão Editar; o Feito.
+ *   O número do peso não é tocável (14.13).
+ * - Menos e mais: um toque = um passo; segurar repete o passo (depois de [REPEAT_START_MS], a cada
+ *   [REPEAT_EVERY_MS]). No limite o botão fica desligado de verdade: não responde, aparece apagado e o leitor
+ *   o diz desligado.
  * - Linha da vez em destaque (borda primária); feita com fundo de container; por fazer com o Feito desligado.
- * - Layout (14.4): se número, repetições, peso e Feito não cabem lado a lado na largura, repetições e peso
- *   quebram em duas linhas (repetições em cima), com o Feito ao lado, centralizado na altura. A decisão é da
- *   tabela inteira (todas as linhas e o cabeçalho iguais), medindo o texto de verdade.
+ * - Layout, decidido pela tabela inteira medindo o texto de verdade (14.4, 14.12 e 14.13):
+ *   1. tudo numa linha com a unidade do peso AO LADO do número ("20 kg"), se cabe (a partir de ~380dp);
+ *   2. senão, numa linha com a unidade EMBAIXO do número, em letra menor (360dp com fonte 1.0);
+ *   3. senão, repetições e peso em duas linhas (repetições em cima), com o Feito ao lado, SEM o cabeçalho de
+ *      colunas: cada valor leva a sua legenda embaixo ("repetições"; a unidade, ou "peso").
  * - Leitor de tela: cada linha é um grupo; menos/mais dizem o que fazem ("Diminuir repetições da série 3");
- *   os valores são regiões vivas (lidos depois de cada toque); o Feito é caixa de seleção com a descrição da
- *   série e o estado "feita"/"não feita". O cabeçalho é só visual.
+ *   os valores dizem o que são e de qual série ("Repetições da série 2: 10", "Peso da série 2: 22 kg") e são
+ *   regiões vivas (lidos depois de cada toque); o Feito é caixa de seleção com a descrição da série e o estado
+ *   "feita"/"não feita". Cabeçalho, número da série e legendas são só visuais.
  * - Tags: Feito `${testTagPrefix}_N`; linha `_N_row`; repetições `_N_reps`, `_N_reps_minus`, `_N_reps_plus`;
  *   peso `_N_load`, `_N_load_minus`, `_N_load_plus`, `_N_load_edit` (e `_N_load_number`/`_N_load_unit`); no
  *   diálogo `_N_load_field` e `_N_load_save`.
@@ -125,37 +141,41 @@ fun WorkoutSetTable(
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier) {
-        val columns = with(density) {
+        val layout = with(density) {
             fun width(text: String, style: TextStyle): Dp =
-                measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp() + 1.dp
+                if (text.isEmpty()) 0.dp else measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp() + 1.dp
+            val shown = rows.map { LoadShown.of(it.load) }
             val number = maxOf(NUMBER_MIN, rows.maxOfOrNull { width(it.number.toString(), styles.number) } ?: 0.dp, width(headers[0], styles.header))
             val reps = maxOf(STEP_TOUCH * 2 + (rows.maxOfOrNull { width(it.reps.toString(), styles.value) } ?: 0.dp), width(headers[1], styles.header))
-            val load = maxOf(
-                rows.maxOfOrNull { row ->
-                    val shown = LoadShown.of(row.load)
-                    if (shown.stepper) {
-                        STEP_TOUCH * 2 + maxOf(width(shown.number, styles.value), if (shown.unit.isEmpty()) 0.dp else width(shown.unit, styles.unit))
-                    } else width(shown.text.ifEmpty { noLoad }, styles.noLoad) + STEP_TOUCH
+            val done = maxOf(STEP_TOUCH, width(headers[3], styles.header))
+            fun load(unitBeside: Boolean): Dp = maxOf(
+                shown.maxOfOrNull { s ->
+                    when {
+                        !s.stepper -> width(s.text.ifEmpty { noLoad }, styles.noLoad) + STEP_TOUCH
+                        unitBeside -> STEP_TOUCH * 2 + width(s.number, styles.value) + (if (s.unit.isEmpty()) 0.dp else UNIT_GAP + width(s.unit, styles.legend))
+                        else -> STEP_TOUCH * 2 + maxOf(width(s.number, styles.value), width(s.unit, styles.legend))
+                    }
                 } ?: 0.dp,
                 width(headers[2], styles.header),
             )
-            val done = maxOf(STEP_TOUCH, width(headers[3], styles.header))
-            val needed = (ROW_PADDING + ROW_BORDER) * 2 + number + reps + load + done + COLUMN_GAP * 3
-            if (!constraints.hasBoundedWidth || needed <= maxWidth) {
+            fun columnsIfFit(unitBeside: Boolean): TableLayout? {
+                val load = load(unitBeside)
+                val needed = ROW_BORDER * 2 + number + reps + load + done
+                if (constraints.hasBoundedWidth && needed > maxWidth) return null
                 val extra = if (constraints.hasBoundedWidth) (maxWidth - needed) / 2 else 0.dp
-                Columns(number, reps + extra, load + extra, done)
-            } else {
-                null
+                return TableLayout(Columns(number, reps + extra, load + extra, done), unitBeside)
             }
+            columnsIfFit(unitBeside = true) ?: columnsIfFit(unitBeside = false) ?: TableLayout(columns = null, unitBeside = false)
         }
         Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
-            Header(headers, columns, styles.header)
+            // Em duas linhas o cabeçalho deixaria de corresponder às colunas: sai, e cada valor leva a sua legenda.
+            layout.columns?.let { Header(headers, it, styles.header) }
             rows.forEach { row ->
                 SetRow(
                     row = row,
                     exerciseName = exerciseName,
                     totalSets = totalSets,
-                    columns = columns,
+                    layout = layout,
                     styles = styles,
                     tag = "${testTagPrefix}_${row.number}",
                     modifier = if (row.status == SetStatus.CURRENT) currentRowModifier else Modifier,
@@ -182,10 +202,13 @@ fun WorkoutSetTable(
     }
 }
 
-/** Larguras das colunas quando tudo cabe numa linha; `null` = repetições e peso em duas linhas. */
+/** Larguras das colunas quando tudo cabe numa linha. */
 private class Columns(val number: Dp, val reps: Dp, val load: Dp, val done: Dp)
 
-private class TableStyles(val header: TextStyle, val number: TextStyle, val value: TextStyle, val unit: TextStyle, val noLoad: TextStyle) {
+/** [columns] `null` = repetições e peso em duas linhas; [unitBeside] = a unidade do peso ao lado do número. */
+private class TableLayout(val columns: Columns?, val unitBeside: Boolean)
+
+private class TableStyles(val header: TextStyle, val number: TextStyle, val value: TextStyle, val legend: TextStyle, val noLoad: TextStyle) {
     companion object {
         @Composable
         fun current(): TableStyles {
@@ -194,7 +217,7 @@ private class TableStyles(val header: TextStyle, val number: TextStyle, val valu
                 header = typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
                 number = typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 value = typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                unit = typography.labelMedium,
+                legend = typography.labelMedium,
                 noLoad = typography.bodyMedium,
             )
         }
@@ -224,25 +247,18 @@ private class LoadShown(
 }
 
 @Composable
-private fun Header(labels: List<String>, columns: Columns?, style: TextStyle) {
+private fun Header(labels: List<String>, columns: Columns, style: TextStyle) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    val padding = Modifier.padding(horizontal = ROW_PADDING + ROW_BORDER)
-    // Só visual: cada linha já diz ao leitor o que é cada valor.
-    val hidden = Modifier.semantics { hideFromAccessibility() }
-    if (columns != null) {
-        Row(padding.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP)) {
-            listOf(columns.number, columns.reps, columns.load, columns.done).forEachIndexed { i, width ->
-                Text(labels[i], style = style, color = color, textAlign = TextAlign.Center, modifier = hidden.width(width))
-            }
-        }
-    } else {
-        // Em duas linhas as colunas do meio não se alinham ao cabeçalho: os rótulos correm e quebram entre si.
-        FlowRow(
-            padding.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            labels.forEach { Text(it, style = style, color = color, modifier = hidden) }
+    Row(Modifier.padding(horizontal = ROW_BORDER).fillMaxWidth()) {
+        listOf(columns.number, columns.reps, columns.load, columns.done).forEachIndexed { i, width ->
+            Text(
+                labels[i],
+                style = style,
+                color = color,
+                textAlign = TextAlign.Center,
+                // Só visual: cada valor já diz ao leitor o que é.
+                modifier = Modifier.semantics { hideFromAccessibility() }.width(width),
+            )
         }
     }
 }
@@ -252,7 +268,7 @@ private fun SetRow(
     row: SetRowState,
     exerciseName: String,
     totalSets: Int,
-    columns: Columns?,
+    layout: TableLayout,
     styles: TableStyles,
     tag: String,
     modifier: Modifier,
@@ -267,6 +283,7 @@ private fun SetRow(
         SetStatus.DONE -> colors.surfaceContainer to Color.Transparent
         SetStatus.PENDING -> colors.surface to colors.outlineVariant
     }
+    val columns = layout.columns
     Surface(
         shape = RoundedCornerShape(ROW_RADIUS),
         color = background,
@@ -274,11 +291,7 @@ private fun SetRow(
         border = BorderStroke(ROW_BORDER, border),
         modifier = modifier.fillMaxWidth().heightIn(min = ROW_MIN_HEIGHT).testTag("${tag}_row"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP),
-            modifier = Modifier.padding(horizontal = ROW_PADDING),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = row.number.toString(),
                 style = styles.number,
@@ -287,15 +300,13 @@ private fun SetRow(
                 modifier = Modifier.semantics { hideFromAccessibility() }
                     .then(columns?.let { Modifier.width(it.number) } ?: Modifier.widthIn(min = NUMBER_MIN)),
             )
-            val reps = @Composable { m: Modifier -> RepsStepper(row, styles, tag, onRepsStep, m) }
-            val load = @Composable { m: Modifier -> LoadCell(row, styles, tag, onLoadStep, onLoadEditRequest, m) }
             if (columns != null) {
-                reps(Modifier.width(columns.reps))
-                load(Modifier.width(columns.load))
+                RepsCell(row, styles, tag, legend = false, onRepsStep, Modifier.width(columns.reps))
+                LoadCell(row, styles, tag, unitBeside = layout.unitBeside, legend = false, onLoadStep, onLoadEditRequest, Modifier.width(columns.load))
             } else {
                 Column(Modifier.weight(1f)) {
-                    reps(Modifier.fillMaxWidth())
-                    load(Modifier.fillMaxWidth())
+                    RepsCell(row, styles, tag, legend = true, onRepsStep, Modifier.fillMaxWidth())
+                    LoadCell(row, styles, tag, unitBeside = false, legend = true, onLoadStep, onLoadEditRequest, Modifier.fillMaxWidth())
                 }
             }
             DoneButton(row, exerciseName, totalSets, tag, onToggle, Modifier.width(columns?.done ?: STEP_TOUCH))
@@ -303,36 +314,51 @@ private fun SetRow(
     }
 }
 
+/** A legenda embaixo de um valor, em duas linhas (14.13): só visual, centrada na largura toda da célula. */
 @Composable
-private fun RepsStepper(row: SetRowState, styles: TableStyles, tag: String, onStep: (Int) -> Unit, modifier: Modifier) {
-    val description = pluralStringResource(R.plurals.workout_table_reps_value, row.reps, row.reps)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        StepButton(
-            icon = Icons.Filled.Remove,
-            label = stringResource(R.string.workout_table_reps_decrease, row.number),
-            enabled = row.reps > 1,
-            tag = "${tag}_reps_minus",
-            onClick = { onStep(-1) },
-        )
-        Text(
-            text = row.reps.toString(),
-            style = styles.value,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .weight(1f)
-                .semantics {
-                    contentDescription = description
-                    liveRegion = LiveRegionMode.Polite
-                }
-                .testTag("${tag}_reps"),
-        )
-        StepButton(
-            icon = Icons.Filled.Add,
-            label = stringResource(R.string.workout_table_reps_increase, row.number),
-            enabled = row.reps < SetValues.MAX_REPS,
-            tag = "${tag}_reps_plus",
-            onClick = { onStep(+1) },
-        )
+private fun Legend(text: String, style: TextStyle) {
+    Text(
+        text = text,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { hideFromAccessibility() },
+    )
+}
+
+@Composable
+private fun RepsCell(row: SetRowState, styles: TableStyles, tag: String, legend: Boolean, onStep: (Int) -> Unit, modifier: Modifier) {
+    val description = stringResource(R.string.workout_table_reps_spoken, row.number, row.reps)
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton(
+                icon = Icons.Filled.Remove,
+                label = stringResource(R.string.workout_table_reps_decrease, row.number),
+                enabled = row.reps > 1,
+                tag = "${tag}_reps_minus",
+                onStep = { onStep(-1) },
+            )
+            Text(
+                text = row.reps.toString(),
+                style = styles.value,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        contentDescription = description
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                    .testTag("${tag}_reps"),
+            )
+            StepButton(
+                icon = Icons.Filled.Add,
+                label = stringResource(R.string.workout_table_reps_increase, row.number),
+                enabled = row.reps < SetValues.MAX_REPS,
+                tag = "${tag}_reps_plus",
+                onStep = { onStep(+1) },
+            )
+        }
+        if (legend) Legend(pluralStringResource(R.plurals.workout_table_reps_legend, row.reps), styles.legend)
     }
 }
 
@@ -341,93 +367,179 @@ private fun LoadCell(
     row: SetRowState,
     styles: TableStyles,
     tag: String,
+    unitBeside: Boolean,
+    legend: Boolean,
     onStep: (Int) -> Unit,
     onEditRequest: () -> Unit,
     modifier: Modifier,
 ) {
     val shown = LoadShown.of(row.load)
-    val editLabel = stringResource(R.string.workout_table_load_edit, row.number)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (shown.stepper) {
-            StepButton(
-                icon = Icons.Filled.Remove,
-                label = stringResource(R.string.workout_table_load_decrease, row.number),
-                enabled = shown.canDecrease,
-                tag = "${tag}_load_minus",
-                onClick = { onStep(-1) },
-            )
-            // Tocar no peso abre o editar; o valor é lido depois de cada toque.
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = STEP_TOUCH)
-                    .clip(RoundedCornerShape(STEP_RADIUS))
-                    .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onEditRequest)
-                    .semantics {
-                        // Lido inteiro ("20 kg"), embora a unidade fique embaixo.
-                        contentDescription = shown.text
-                        liveRegion = LiveRegionMode.Polite
+    val spokenValue = shown.text.ifEmpty { stringResource(R.string.workout_table_no_load_spoken) }
+    val description = stringResource(R.string.workout_table_load_spoken, row.number, spokenValue)
+    val loadLegend = stringResource(R.string.workout_table_load_legend)
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (shown.stepper) {
+                StepButton(
+                    icon = Icons.Filled.Remove,
+                    label = stringResource(R.string.workout_table_load_decrease, row.number),
+                    enabled = shown.canDecrease,
+                    tag = "${tag}_load_minus",
+                    onStep = { onStep(-1) },
+                )
+                // Não é tocável (14.13: o toque na borda diminuía o peso). Lido inteiro, com a série.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            contentDescription = description
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                        .testTag("${tag}_load"),
+                ) {
+                    val number = @Composable {
+                        Text(shown.number, style = styles.value, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_number"))
                     }
-                    .testTag("${tag}_load"),
-            ) {
-                // A unidade embaixo do número, menor (A2 do Esquadro, 14.12): a linha cabe em 360dp.
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { hideFromAccessibility() }) {
-                    Text(shown.number, style = styles.value, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_number"))
-                    if (shown.unit.isNotEmpty()) {
-                        Text(shown.unit, style = styles.unit, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_unit"))
+                    val unit = @Composable {
+                        Text(shown.unit, style = styles.legend, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_unit"))
+                    }
+                    val hidden = Modifier.semantics { hideFromAccessibility() }
+                    when {
+                        // Em duas linhas a unidade vai na legenda, embaixo da célula.
+                        legend -> Box(hidden) { number() }
+                        unitBeside && shown.unit.isNotEmpty() -> Row(hidden, verticalAlignment = Alignment.Bottom) {
+                            number()
+                            Box(Modifier.padding(start = UNIT_GAP, bottom = 2.dp)) { unit() }
+                        }
+                        else -> Column(hidden, horizontalAlignment = Alignment.CenterHorizontally) {
+                            number()
+                            if (shown.unit.isNotEmpty()) unit()
+                        }
                     }
                 }
+                StepButton(
+                    icon = Icons.Filled.Add,
+                    label = stringResource(R.string.workout_table_load_increase, row.number),
+                    enabled = shown.canIncrease,
+                    tag = "${tag}_load_plus",
+                    onStep = { onStep(+1) },
+                )
+            } else {
+                Text(
+                    text = shown.text.ifEmpty { stringResource(R.string.workout_table_no_load) },
+                    style = styles.noLoad,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            contentDescription = description
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                        .testTag("${tag}_load"),
+                )
+                EditButton(label = stringResource(R.string.workout_table_load_edit, row.number), tag = "${tag}_load_edit", onClick = onEditRequest)
             }
-            StepButton(
-                icon = Icons.Filled.Add,
-                label = stringResource(R.string.workout_table_load_increase, row.number),
-                enabled = shown.canIncrease,
-                tag = "${tag}_load_plus",
-                onClick = { onStep(+1) },
-            )
-        } else {
-            Text(
-                text = shown.text.ifEmpty { stringResource(R.string.workout_table_no_load) },
-                style = styles.noLoad,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .testTag("${tag}_load"),
-            )
-            StepButton(icon = Icons.Outlined.Edit, label = editLabel, enabled = true, tag = "${tag}_load_edit", onClick = onEditRequest)
+        }
+        if (legend) {
+            val text = if (shown.stepper && shown.unit.isNotEmpty()) shown.unit else loadLegend
+            Legend(text, styles.legend)
         }
     }
 }
 
-/** Botão de menos/mais/editar: desenhado com 40x44dp, toque de 48dp. */
+/**
+ * Menos ou mais: desenhado com 40x44dp, toque de 48dp. Um toque = um passo (ao soltar, para não dar passo
+ * ao rolar a página); segurar repete o passo depois de [REPEAT_START_MS], a cada [REPEAT_EVERY_MS], até
+ * soltar ou o botão desligar no limite. Desligado não responde, aparece apagado e o leitor diz desligado. Para
+ * o leitor, o toque duplo dá um passo.
+ */
 @Composable
-private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, tag: String, onStep: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val step by rememberUpdatedState(onStep)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(STEP_TOUCH)
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                coroutineScope {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val press = PressInteraction.Press(down.position)
+                        interaction.tryEmit(press)
+                        var repeated = false
+                        val repeat = launch {
+                            delay(REPEAT_START_MS)
+                            while (isActive) {
+                                repeated = true
+                                step()
+                                delay(REPEAT_EVERY_MS)
+                            }
+                        }
+                        val up = waitForUpOrCancellation()
+                        repeat.cancel()
+                        if (up != null) {
+                            up.consume()
+                            interaction.tryEmit(PressInteraction.Release(press))
+                            if (!repeated) step()
+                        } else {
+                            interaction.tryEmit(PressInteraction.Cancel(press))
+                        }
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                if (enabled) {
+                    onClick {
+                        step()
+                        true
+                    }
+                } else {
+                    disabled()
+                }
+            }
+            .testTag(tag),
+    ) {
+        StepIcon(icon, enabled, interaction)
+    }
+}
+
+/** Editar o peso não numérico: um toque abre o diálogo. */
+@Composable
+private fun EditButton(label: String, tag: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(STEP_TOUCH)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(width = 40.dp, height = 44.dp)
-                .clip(RoundedCornerShape(STEP_RADIUS))
-                .indication(interaction, ripple()),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
-                tint = LocalContentColor.current,
-            )
-        }
+        StepIcon(Icons.Outlined.Edit, enabled = true, interaction)
+    }
+}
+
+@Composable
+private fun StepIcon(icon: ImageVector, enabled: Boolean, interaction: MutableInteractionSource) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 40.dp, height = 44.dp)
+            .clip(RoundedCornerShape(STEP_RADIUS))
+            .indication(interaction, ripple()),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
+            tint = LocalContentColor.current,
+        )
     }
 }
 
@@ -506,6 +618,12 @@ private fun LoadEditDialog(number: Int, initial: String, tag: String, onSave: (S
     )
 }
 
+/** Segurar o menos ou o mais: começa a repetir depois disto. */
+private const val REPEAT_START_MS = 400L
+
+/** E repete a cada isto, enquanto segura. */
+private const val REPEAT_EVERY_MS = 100L
+
 private val STEP_TOUCH = 48.dp
 private val STEP_RADIUS = 12.dp
 private val DONE_SIZE = 44.dp
@@ -513,9 +631,6 @@ private val ROW_MIN_HEIGHT = 52.dp
 private val NUMBER_MIN = 28.dp
 private val ROW_RADIUS = 14.dp
 private val ROW_BORDER = 2.dp
-// Sem respiro entre colunas nem na borda: os botões de 48dp de toque já têm margem em volta do desenho
-// (40x44 e 44), e cada dp conta para a linha caber inteira.
-private val ROW_PADDING = 0.dp
 private val ROW_GAP = 6.dp
-private val COLUMN_GAP = 0.dp
+private val UNIT_GAP = 4.dp
 private const val DISABLED_ALPHA = 0.38f

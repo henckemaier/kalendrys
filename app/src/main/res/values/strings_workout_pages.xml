@@ -15,11 +15,18 @@
     <string name="workout_table_load_increase">Aumentar peso da série %1$d</string>
     <string name="workout_table_load_edit">Editar peso da série %1$d</string>
 
-    <!-- Leitor de tela: o valor das repetições, lido depois de cada toque. -->
-    <plurals name="workout_table_reps_value">
-        <item quantity="one">%1$d repetição</item>
-        <item quantity="other">%1$d repetições</item>
+    <!-- Leitor de tela: o valor com o que é e de qual série, lido depois de cada toque (14.13). -->
+    <string name="workout_table_reps_spoken">Repetições da série %1$d: %2$d</string>
+    <!-- %2$s = o peso como escrito ("22 kg", "corporal") ou workout_table_no_load_spoken. -->
+    <string name="workout_table_load_spoken">Peso da série %1$d: %2$s</string>
+    <string name="workout_table_no_load_spoken">sem peso</string>
+
+    <!-- Legendas embaixo dos valores quando a tabela está em duas linhas (14.13). -->
+    <plurals name="workout_table_reps_legend">
+        <item quantity="one">repetição</item>
+        <item quantity="other">repetições</item>
     </plurals>
+    <string name="workout_table_load_legend">peso</string>
 
     <!-- Peso em branco. -->
     <string name="workout_table_no_load">Sem peso</string>

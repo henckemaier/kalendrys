@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -150,7 +153,41 @@ class WorkoutSetTableTest {
         node("2_reps_minus").assertIsEnabled()
         node("2_load_plus").assertIsNotEnabled().performClick()
         node("2_load_minus").assertIsEnabled()
+        // Nem segurando.
+        for (suffix in listOf("1_reps_minus", "1_load_minus", "2_reps_plus", "2_load_plus")) hold(suffix, 900)
         assertTrue(events.toString(), events.isEmpty())
+    }
+
+    /** Segura o botão por [ms] e solta. */
+    private fun hold(suffix: String, ms: Long) {
+        node(suffix).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(ms)
+        node(suffix).performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `segurar o mais repete o passo, um toque e um passo so`() {
+        show()
+        node("2_reps_plus").performClick()
+        assertEquals(listOf("reps 2 1"), events)
+        events.clear()
+        // Começa em 400 ms e repete a cada 100 ms: 400, 500, 600 e 700 em 750 ms.
+        hold("2_load_plus", 750)
+        assertEquals(listOf("load 2 1", "load 2 1", "load 2 1", "load 2 1"), events)
+        events.clear()
+        // Soltar antes de 400 ms: um passo.
+        hold("2_reps_minus", 300)
+        assertEquals(listOf("reps 2 -1"), events)
+    }
+
+    @Test
+    fun `segurar para no limite`() {
+        show(listOf(row(1, reps = 997, status = SetStatus.CURRENT, canToggle = true)), applySteps = true)
+        hold("1_reps_plus", 1_500)
+        assertEquals(listOf("reps 1 1", "reps 1 1"), events)
+        node("1_reps").assertTextEquals("999")
+        node("1_reps_plus").assertIsNotEnabled()
     }
 
     // --- Peso: editar ---
@@ -181,16 +218,25 @@ class WorkoutSetTableTest {
     }
 
     @Test
-    fun `tocar no peso numerico abre o mesmo dialogo, e em branco devolve vazio`() {
+    fun `editar em branco devolve vazio`() {
+        show(listOf(row(1, load = null, status = SetStatus.CURRENT, canToggle = true)))
+        node("1_load_edit").performClick()
+        compose.waitForIdle()
+        assertEquals("", fieldText("1_load_field"))
+        node("1_load_field").performTextInput("   ")
+        node("1_load_save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("edit 1 []"), events)
+    }
+
+    @Test
+    fun `o numero do peso nao e tocavel`() {
         show()
+        assertEquals(null, node("2_load").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick))
         node("2_load").performClick()
         compose.waitForIdle()
-        assertEquals("20 kg", fieldText("2_load_field"))
-        node("2_load_field").performTextClearance()
-        node("2_load_field").performTextInput("   ")
-        node("2_load_save").performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("edit 2 []"), events)
+        assertTrue(events.toString(), events.isEmpty())
+        assertTrue("sem diálogo", compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, "workout_set_7_2_load_field")).fetchSemanticsNodes().isEmpty())
     }
 
     // --- Leitor de tela ---
@@ -203,8 +249,15 @@ class WorkoutSetTableTest {
         assertEquals("Diminuir peso da série 1", description("1_load_minus"))
         assertEquals("Aumentar peso da série 1", description("1_load_plus"))
         assertEquals("Editar peso da série 3", description("3_load_edit"))
-        // O peso numérico: tocar edita, com o nome da ação.
-        assertEquals("Editar peso da série 1", node("1_load").fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        // Os valores com o que são e de qual série.
+        assertEquals("Repetições da série 1: 10", description("1_reps"))
+        assertEquals("Peso da série 1: 20 kg", description("1_load"))
+        assertEquals("Peso da série 2: sem peso", description("2_load"))
+        assertEquals("Peso da série 3: corporal", description("3_load"))
+        // Os botões são botões, e o desligado é dito desligado.
+        assertEquals(Role.Button, node("1_reps_minus").fetchSemanticsNode().config[SemanticsProperties.Role])
+        assertTrue(node("2_reps_minus").fetchSemanticsNode().config.contains(SemanticsProperties.Disabled))
+        assertFalse(node("1_reps_minus").fetchSemanticsNode().config.contains(SemanticsProperties.Disabled))
 
         val done = node("1").fetchSemanticsNode().config
         assertEquals(Role.Checkbox, done[SemanticsProperties.Role])
@@ -221,11 +274,11 @@ class WorkoutSetTableTest {
         show(applySteps = true)
         val before = node("2_reps").fetchSemanticsNode().config
         assertEquals(LiveRegionMode.Polite, before[SemanticsProperties.LiveRegion])
-        assertEquals("10 repetições", before[SemanticsProperties.ContentDescription].joinToString())
+        assertEquals("Repetições da série 2: 10", before[SemanticsProperties.ContentDescription].joinToString())
         node("2_reps_plus").performClick()
         compose.waitForIdle()
         node("2_reps").assertTextEquals("11")
-        assertEquals("11 repetições", description("2_reps"))
+        assertEquals("Repetições da série 2: 11", description("2_reps"))
         assertEquals(LiveRegionMode.Polite, node("2_load").fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
         // E o Feito já descreve o valor novo.
         assertEquals("Supino reto, série 2 de 4, 11 repetições, 20 kg", description("2"))
@@ -248,7 +301,7 @@ class WorkoutSetTableTest {
         val rootWidth = compose.onRoot().fetchSemanticsNode().size.width
         val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
-        // Cabeçalho (4), número (4), repetições (4) e peso (4).
+        // Número (4), repetições (4) e peso (4), mais o cabeçalho ou as legendas.
         assertTrue("textos medidos: ${nodes.size}", nodes.size >= 16)
         nodes.forEach { n ->
             val results = mutableListOf<TextLayoutResult>()
@@ -259,6 +312,10 @@ class WorkoutSetTableTest {
             assertTrue("texto com reticências: $label", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
             assertTrue("texto fora da largura: $label", n.positionInRoot.x >= 0f && n.positionInRoot.x + n.size.width <= rootWidth + 1)
             assertTrue("texto sem largura: $label", layout.size.width > 0)
+            for (line in 0 until layout.lineCount - 1) {
+                val end = layout.getLineEnd(line)
+                assertTrue("palavra quebrada no meio: $label", label[end - 1].isWhitespace() || label.getOrNull(end)?.isWhitespace() == true)
+            }
         }
         // Nenhum botão fora da largura, todos com 48dp de toque.
         val px48 = with(compose.density) { 48.dp.toPx() } - 1f
@@ -280,6 +337,14 @@ class WorkoutSetTableTest {
         val done = bounds("2")
         assertTrue("Feito à direita", done.left >= maxOf(reps.right, load.right) - 1)
         assertEquals("Feito centrado na linha", row.center.y, done.center.y, 2f)
+        // Em duas linhas sem cabeçalho e com as legendas; numa linha, o cabeçalho.
+        val texts = nodes.map { n ->
+            val results = mutableListOf<TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            results.single().layoutInput.text.text
+        }
+        assertEquals("cabeçalho só numa linha", !stacked, "SÉRIE" in texts)
+        assertEquals("legendas só em duas linhas", stacked, "repetições" in texts)
         return stacked
     }
 
@@ -322,6 +387,7 @@ class WorkoutSetTableTest {
             row(4, reps = 10, load = "20 kg"),
         )
         val stacked = checkLayout(ThemeMode.LIGHT, 1f, rows)
+        // 360dp: a unidade embaixo (V6).
         // As medidas por coluna (dp), para o Esquadro.
         val d = compose.density.density
         val row = bounds("2_row")
@@ -343,7 +409,7 @@ class WorkoutSetTableTest {
         assertTrue("kg embaixo de 20", unit.top >= number.bottom - 1)
         node("2_load_number").assertTextEquals("20")
         node("2_load_unit").assertTextEquals("kg")
-        assertEquals("20 kg", description("2_load"))
+        assertEquals("Peso da série 2: 20 kg", description("2_load"))
     }
 
     @Test
@@ -357,5 +423,27 @@ class WorkoutSetTableTest {
             row(4, reps = 8, load = null),
         )
         assertFalse("em 411dp com fonte 1.0 cabe numa linha", checkLayout(ThemeMode.LIGHT, 1f, typical))
+        // A partir de ~380dp a unidade vai ao lado do número (V6).
+        val number = bounds("2_load_number")
+        val unit = bounds("2_load_unit")
+        assertTrue("kg ao lado de 22,5: $number $unit", unit.left >= number.right - 1 && unit.top < number.bottom && number.top < unit.bottom)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h740dp-port")
+    fun `no limite o botao aparece apagado`() {
+        show(listOf(row(1, reps = 1), row(2, reps = 10)))
+        fun contrast(suffix: String): Float {
+            val pixels = node(suffix).captureToImage().toPixelMap()
+            fun lum(x: Int, y: Int) = pixels[x, y].let { 0.299f * it.red + 0.587f * it.green + 0.114f * it.blue }
+            val background = lum(1, 1)
+            var max = 0f
+            for (x in 0 until pixels.width) for (y in 0 until pixels.height) max = maxOf(max, kotlin.math.abs(lum(x, y) - background))
+            return max
+        }
+        val off = contrast("1_reps_minus")
+        val on = contrast("2_reps_minus")
+        assertTrue("apagado: $off contra $on", off < on * 0.6f)
     }
 }
