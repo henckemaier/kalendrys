@@ -16,8 +16,11 @@ internal object GuideCatalogLot4 {
 
     // ---- Bases (antes de [entries]: o objeto inicializa na ordem do arquivo) ----
 
-    /** Elevação de joelhos: o tornozelo solto, com a ponta do pé caída (−30°), parado. */
-    private const val HANG_ANKLE = -30.0
+    /**
+     * Elevação de joelhos: o tornozelo neutro (0°), parado. O2 (14.37): o pé neutro em todos os passos, e a sola
+     * fica acima do chão pelo menos a altura do próprio pé ([Skeleton.ANKLE_HEIGHT]).
+     */
+    private const val HANG_ANKLE = 0.0
 
     /** Elevação de joelhos: a altura da barra de pendurar: os pés pendurados ficam no ar. */
     private const val HANG_BAR = 1.28
