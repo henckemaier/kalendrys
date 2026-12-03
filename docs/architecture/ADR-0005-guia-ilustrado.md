@@ -1444,3 +1444,42 @@ costas).
 - elevação de quadril, embaixo: a forma do quadril encostada no chão não pode aparecer abaixo
   da linha do chão; e o banco, mais baixo que nos outros exercícios (0,22 contra 0,25), não deve
   parecer outro aparelho.
+
+### 14.25 Revisão do lote 3, pelo código (2026-12-03)
+
+Lido em `dev/forja`, commit b95629c: supino inclinado com halteres, desenvolvimento sentado com
+halteres e agachamento goblet com kettlebell. **Código aprovado; o lote só fecha com as
+capturas,** pendentes como as do lote 2.
+
+Chave, nome, vista e acessórios como nas fichas. Dois acessórios novos, cada um com regra e
+desenho:
+
+- **Banco inclinado,** com o apoio "sentado no banco inclinado" (quadril no assento, costas no
+  encosto). Segue a 14.11: a estrutura toda na camada do aparelho, e a escora do encosto sai da
+  armação do assento, não do corpo. Entrou na travessia (assento e encosto) e no enquadramento.
+- **Kettlebell,** preso à mão e pendurado ao longo do tronco, conferido pela regra de contato da
+  14.11 contra a frente do tronco (tangente, sem entrar), e desenhado na camada do braço.
+
+**Mudança em regra existente, aceita:** o contato passa a dizer contra o que encosta ("na perna",
+"no peito"). Só muda o texto da mensagem; os limites são os mesmos.
+
+**Escolhas.**
+
+| Escolha | Decisão |
+|---|---|
+| Supino inclinado com o encosto a 30 graus do chão e o cotovelo a 5 graus em cima | Aceito: "encosto pouco inclinado" e "sem travar os cotovelos" |
+| Desenvolvimento com o encosto a 10 graus da vertical e, embaixo, o cotovelo abaixo da mão, um pouco à frente do ombro | Aceito. De lado, o braço aberto para o lado não tem comprimento; mostrar o cotovelo sob a mão é a leitura possível sem encurtamento, e é o que a ficha diz |
+| Goblet com o kettlebell tangente ao peito e, embaixo, o tornozelo a 28 graus | Aceito: dentro do limite de 30, e é o que deixa o calcanhar no chão com o joelho à frente |
+
+**O que olhar nas capturas.**
+
+- **Supino inclinado:** a cabeça apoiada no encosto (a regra confere o ombro, não a cabeça);
+  embaixo, o braço deitado ao longo do tronco tem de se ler como cotovelo dobrado ao lado do
+  peito, e não como braço sumido dentro do corpo.
+- **Desenvolvimento:** embaixo, o halter na altura do ombro sem cobrir o rosto; em cima, o braço
+  passando pela cabeça tem de se ler como "acima da cabeça".
+- **Goblet:** para onde aponta o cotovelo (a conta de alcance o põe para trás e para baixo; tem
+  de se ler como cotovelo junto ao corpo); o kettlebell no peito, sem subir ao queixo; a alça e a
+  mão legíveis em 320dp; embaixo, calcanhar no chão e o boneco sem parecer cair para trás.
+- **Banco inclinado:** tem de parecer da mesma família do banco reto, e a escora não pode parecer
+  atravessar o corpo.
