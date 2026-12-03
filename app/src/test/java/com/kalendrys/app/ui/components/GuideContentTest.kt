@@ -1,0 +1,137 @@
+package com.kalendrys.app.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kalendrys.app.data.settings.ThemeMode
+import com.kalendrys.app.domain.guide.GuideCatalog
+import com.kalendrys.app.domain.guide.GuideEntry
+import com.kalendrys.app.ui.theme.KalendrysTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Conteúdo do guia (ADR-0005 6 e 13.5): cada passo lido "Passo 1 de 3: <frase>" num nó só, a figura fora da
+ * leitura, títulos das listas como cabeçalhos, o aviso presente; nos dois temas e em 320dp com fonte 2.0
+ * nenhum texto cortado.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w320dp-h800dp-port")
+// Texto medido com fonte de verdade (no modo padrão do Robolectric a largura do texto é 0).
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class GuideContentTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun render(entry: GuideEntry, theme: ThemeMode, fontScale: Float) {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                KalendrysTheme(themeMode = theme) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        GuideContent(entry = entry, texts = GuideTexts.of(entry.key)!!)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun text(id: Int) = androidx.test.core.app.ApplicationProvider
+        .getApplicationContext<android.content.Context>().getString(id)
+
+    private fun checkReadingAndLayout(entry: GuideEntry) {
+        val texts = GuideTexts.of(entry.key)!!
+        val total = entry.steps.size
+        // Cada passo: UM nó lido "Passo i de n" e a frase, nessa ordem; a figura não entra na leitura.
+        texts.steps.forEachIndexed { i, id ->
+            val reading = listOf("Passo ${i + 1} de $total", text(id))
+            val node = compose.onNode(SemanticsMatcher("passo ${i + 1}") { n ->
+                n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } == reading
+            }).fetchSemanticsNode()
+            assertEquals("passo ${i + 1}: figura fora da leitura", null, node.config.getOrNull(SemanticsProperties.ContentDescription))
+        }
+        // Dicas e erros: títulos como cabeçalho, itens lidos.
+        for (title in listOf("Dicas", "Erros comuns")) {
+            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit) and androidx.compose.ui.test.hasText(title)).assertExists()
+        }
+        (texts.tips + texts.errors).forEach { compose.onNodeWithText(text(it)).assertExists() }
+        // O aviso fixo, visível ao rolar até ele.
+        compose.onNodeWithText(text(com.kalendrys.app.R.string.guide_disclaimer)).performScrollTo().assertIsDisplayed()
+
+        // Nada cortado: todo texto cabe na largura e não transborda (nem reticências).
+        val rootWidth = compose.onRoot().fetchSemanticsNode().size.width
+        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertTrue("sem textos medidos", nodes.isNotEmpty())
+        // Os títulos dos passos, as frases, as dicas, os erros e o aviso: todos medidos.
+        assertTrue("textos medidos: ${nodes.size}", nodes.size >= total * 2 + texts.tips.size + texts.errors.size + 1)
+        nodes.forEach { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val label = layout.layoutInput.text.text
+            // Cortado = reticências numa linha, ou altura transbordando; e o nó do texto (posição e tamanho
+            // dele mesmo) tem de caber na largura da tela.
+            assertFalse("texto cortado na altura: $label", layout.didOverflowHeight)
+            assertTrue("texto com reticências: $label", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+            assertTrue("texto mais largo que a tela: $label", node.positionInRoot.x + node.size.width <= rootWidth + 1)
+            assertTrue("texto sem largura: $label", layout.size.width > 0)
+        }
+    }
+
+    private fun check(key: String, theme: ThemeMode, fontScale: Float) {
+        val entry = GuideCatalog.find(key)!!
+        render(entry, theme, fontScale)
+        checkReadingAndLayout(entry)
+    }
+
+    @Test
+    fun `supino - claro, fonte 1_0`() = check("supino_reto_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `supino - escuro, fonte 2_0`() = check("supino_reto_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `supino - claro, fonte 2_0`() = check("supino_reto_halteres", ThemeMode.LIGHT, 2f)
+
+    @Test
+    fun `terra romeno - claro, fonte 1_0`() = check("levantamento_terra_romeno_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `terra romeno - escuro, fonte 2_0`() = check("levantamento_terra_romeno_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `todo exercicio do catalogo tem conteudo renderizavel`() {
+        // Um por teste (uma composição por teste): os do catálogo são os dois acima.
+        assertEquals(
+            setOf("supino_reto_halteres", "levantamento_terra_romeno_halteres"),
+            GuideCatalog.entries.map { it.key }.toSet(),
+        )
+    }
+}
