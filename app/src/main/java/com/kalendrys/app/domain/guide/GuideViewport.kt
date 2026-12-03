@@ -46,7 +46,12 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                     include(s.hand, Skeleton.HAND_RADIUS)
                 }
                 for (prop in pose.props) when (prop) {
-                    is Prop.Dumbbell -> include(p.side(prop.side).hand, Skeleton.DUMBBELL_EXTENT)
+                    is Prop.Dumbbell -> if (prop.grip == DumbbellGrip.END_ON) {
+                        include(p.side(prop.side).hand, Skeleton.DUMBBELL_EXTENT)
+                    } else {
+                        // De lado (14.26): as duas anilhas, com o raio delas.
+                        PoseGeometry.dumbbellPlates(p, prop).toList().forEach { include(it, Skeleton.DUMBBELL_RADIUS) }
+                    }
                     is Prop.FlatBench -> {
                         include(Point(prop.left, prop.top), 0.0)
                         include(Point(prop.right, prop.top), 0.0)
@@ -54,9 +59,13 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                     is Prop.MachineChair -> {
                         include(Point(prop.seatBack, prop.seatTop), 0.0)
                         include(Point(prop.seatFront, prop.seatTop), 0.0)
-                        include(prop.backTop, MACHINE_HALF_WIDTH)
-                        include(prop.pivot, MACHINE_HALF_WIDTH)
-                        include(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
+                        prop.backTop?.let { include(it, MACHINE_HALF_WIDTH) }
+                        prop.pivot?.let {
+                            include(it, MACHINE_HALF_WIDTH)
+                            include(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
+                        }
+                        if (prop.thighPad) include(PoseGeometry.thighPad(p, prop), Skeleton.THIGH_PAD_RADIUS)
+                        prop.footPlate?.let { include(Point(it, 0.0), MACHINE_HALF_WIDTH) }
                     }
                     is Prop.InclineBench -> {
                         include(Point(prop.seatBack, prop.seatTop), 0.0)
@@ -71,6 +80,10 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                         include(PoseGeometry.hangBar(prop), Skeleton.RUNG_RADIUS)
                     }
                     is Prop.AbWheel -> include(p.side(prop.side).hand, Skeleton.WHEEL_RADIUS)
+                    is Prop.Cable -> {
+                        include(prop.pulley, PoseCheck.PULLEY_RADIUS)
+                        include(Point(PoseGeometry.cableColumn(prop), 0.0), MACHINE_HALF_WIDTH)
+                    }
                 }
             }
             var left = minX - MARGIN

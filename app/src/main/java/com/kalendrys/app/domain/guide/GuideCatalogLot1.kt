@@ -29,6 +29,9 @@ internal object GuideCatalogLot1 {
     /** Em cima, na rosca: cotovelo dobrado o bastante para o halter ficar perto do ombro. */
     private const val CURL_TOP = 140.0
 
+    /** Rosca alternada: o braço de trás, parado, levemente à frente (14.26, O-f). */
+    private const val ALTERNATE_FAR_SHOULDER = 10.0
+
     /** O braço parado do tríceps testa: para cima, um pouco para o lado da cabeça. */
     private const val TESTA_SHOULDER = 95.0
 
@@ -36,21 +39,28 @@ internal object GuideCatalogLot1 {
     private const val FRANCES_SHOULDER = 170.0
 
     val entries: List<GuideEntry> = listOf(
-        curl(key = "rosca_direta", name = "Rosca direta"),
-        curl(key = "rosca_martelo", name = "Rosca martelo"),
+        curl(key = "rosca_direta", name = "Rosca direta", grip = DumbbellGrip.END_ON),
+        curl(key = "rosca_martelo", name = "Rosca martelo", grip = DumbbellGrip.SIDE_ON),
         alternatingCurl(),
         neutralGripBenchPress(),
         lyingTricepsExtension(),
         overheadTricepsExtension(),
     )
 
-    /** Deitado como no supino reto; só ombro e cotovelo variam. */
+    /**
+     * Deitado como no supino reto; só ombro e cotovelo variam. Os dois exercícios deitados deste lote seguram os
+     * halteres com as palmas uma para a outra: de lado, a haste atravessada ([DumbbellGrip.SIDE_ON], 14.26).
+     */
     private fun lying(shoulder: Double, elbow: Double) = Pose(
         hip = Point(0.78, LYING_BENCH.top + Skeleton.BACK_OFFSET),
         trunk = -90.0,
         near = Limbs(shoulder = shoulder, elbow = elbow, hip = -5.0, knee = 85.0, ankle = 0.0),
         supports = setOf(Support.FEET_ON_FLOOR, Support.BACK_ON_BENCH),
-        props = listOf(LYING_BENCH, Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)),
+        props = listOf(
+            LYING_BENCH,
+            Prop.Dumbbell(Side.FAR, grip = DumbbellGrip.SIDE_ON),
+            Prop.Dumbbell(Side.NEAR, grip = DumbbellGrip.SIDE_ON),
+        ),
     )
 
     // ---- Roscas ----
@@ -69,15 +79,16 @@ internal object GuideCatalogLot1 {
      * 2. "Tronco reto, sem balançar": visível; o tronco é fixo e vertical em todos os passos.
      * 3. "Punhos retos" (na martelo, "punhos retos, palmas viradas para o corpo"): o punho é reto por construção
      * (sem articulação de punho); as palmas estão no texto (passo 1; na martelo também o passo 2, "sem girar os
-     * punhos").
+     * punhos") e, desde a 14.26 (O-e), no desenho: a rosca direta (palmas para a frente) tem o halter de ponta; a
+     * martelo (palmas para o corpo), de lado, atravessado em relação ao antebraço, em todos os passos ([grip]).
      */
-    private fun curl(key: String, name: String): GuideEntry {
+    private fun curl(key: String, name: String, grip: DumbbellGrip): GuideEntry {
         fun standing(elbow: Double) = Pose(
             hip = STANDING_HIP,
             trunk = 0.0,
             near = Limbs(shoulder = 0.0, elbow = elbow, hip = 0.0, knee = 0.0, ankle = 0.0),
             supports = setOf(Support.FEET_ON_FLOOR),
-            props = listOf(Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)),
+            props = listOf(Prop.Dumbbell(Side.FAR, grip = grip), Prop.Dumbbell(Side.NEAR, grip = grip)),
         )
         val down = standing(elbow = 0.0)
         val up = standing(elbow = CURL_TOP)
@@ -92,13 +103,15 @@ internal object GuideCatalogLot1 {
 
     /**
      * Rosca alternada (ficha rosca_alternada): um braço de cada vez, então os dois lados são declarados
-     * separados (bilateral = false). O braço de trás ([Side.FAR]) fica estendido, IGUAL em todos os passos; só o
-     * cotovelo do braço da frente se move ([nearElbow]). A virada da palma não aparece de lado e está no texto.
+     * separados (bilateral = false). O braço de trás ([Side.FAR]) fica estendido, IGUAL em todos os passos, 10° à
+     * frente (14.26, O-f: o halter dele aparece à frente da coxa, e continua ao lado do corpo). Movem-se só o
+     * cotovelo do braço da frente ([nearElbow]) e o punho dele, que vira a palma para cima ([nearGrip], 14.26 O-e):
+     * de lado (palma para o corpo) embaixo, de ponta (palma para cima) em cima. O halter de trás fica de lado.
      * 1. os dois braços estendidos, halteres ao lado do corpo; 2. o braço da frente dobrado (140°), halter perto
      * do ombro, o de trás estendido; 3. de volta, os dois estendidos ("faça o mesmo com o outro braço" é do texto).
      *
      * Pontos de postura:
-     * 1. "Cotovelos junto ao corpo": visível; os dois ombros fixos em 0° por construção.
+     * 1. "Cotovelos junto ao corpo": visível; os ombros fixos por construção (o da frente em 0°, o de trás em 10°).
      * 2. "Tronco reto, sem balançar": visível; tronco fixo e vertical.
      * 3. "Um braço de cada vez": visível no passo 2 (um dobrado, o outro estendido) e dito nos passos 2 e 3.
      * O destaque é por segmento, não por lado: o braço de trás também fica na cor primária, apagado como todo o
@@ -106,16 +119,16 @@ internal object GuideCatalogLot1 {
      */
     private fun alternatingCurl(): GuideEntry {
         val still = Limbs(shoulder = 0.0, elbow = 0.0, hip = 0.0, knee = 0.0, ankle = 0.0)
-        fun standing(nearElbow: Double) = Pose(
+        fun standing(nearElbow: Double, nearGrip: DumbbellGrip) = Pose(
             hip = STANDING_HIP,
             trunk = 0.0,
             near = still.copy(elbow = nearElbow),
-            far = still,
+            far = still.copy(shoulder = ALTERNATE_FAR_SHOULDER),
             supports = setOf(Support.FEET_ON_FLOOR),
-            props = listOf(Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)),
+            props = listOf(Prop.Dumbbell(Side.FAR, grip = DumbbellGrip.SIDE_ON), Prop.Dumbbell(Side.NEAR, grip = nearGrip)),
         )
-        val down = standing(nearElbow = 0.0)
-        val up = standing(nearElbow = CURL_TOP)
+        val down = standing(nearElbow = 0.0, nearGrip = DumbbellGrip.SIDE_ON)
+        val up = standing(nearElbow = CURL_TOP, nearGrip = DumbbellGrip.END_ON)
         return GuideEntry(
             key = "rosca_alternada",
             name = "Rosca alternada",
@@ -138,7 +151,9 @@ internal object GuideCatalogLot1 {
      * 1. "Cabeça, costas e quadril apoiados no banco": visível; o apoio BACK_ON_BENCH confere quadril e ombro no
      * tampo, e a cabeça, em linha com o tronco, fica sobre o banco.
      * 2. "Pés firmes no chão": visível; o apoio FEET_ON_FLOOR.
-     * 3. "Palmas viradas uma para a outra o tempo todo": no texto (passo 1) e nos erros ("Girar os punhos").
+     * 3. "Palmas viradas uma para a outra o tempo todo": no texto (passo 1) e nos erros ("Girar os punhos"), e,
+     * desde a 14.26 (O-e), no desenho: o halter de lado, atravessado, em todos os passos. É o que o distingue do
+     * supino reto, que tem o halter de ponta.
      */
     private fun neutralGripBenchPress(): GuideEntry {
         val up = lying(shoulder = 90.0, elbow = 0.0)
@@ -164,7 +179,8 @@ internal object GuideCatalogLot1 {
      * 1. "Cotovelos apontando para cima, sem abrir": apontando para cima, visível (ombro fixo); "sem abrir" é de
      * frente, não aparece de lado, e está nos erros ("Abrir os cotovelos para os lados").
      * 2. "Costas e quadril apoiados no banco": visível; o apoio BACK_ON_BENCH.
-     * 3. "Punhos retos": por construção.
+     * 3. "Punhos retos": por construção. As palmas uma para a outra (ficha, posição inicial): o halter de lado
+     * (14.26, O-e).
      */
     private fun lyingTricepsExtension(): GuideEntry {
         fun extension(elbow: Double) = lying(shoulder = TESTA_SHOULDER, elbow = elbow)
