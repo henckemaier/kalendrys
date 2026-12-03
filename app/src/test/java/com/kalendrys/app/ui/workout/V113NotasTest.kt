@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -131,18 +133,21 @@ class V113NotasTest {
         val supino = exercise(routineId, "Supino", sets = 2)
         val sessionId = workouts.start(routineId)!!.session.id
         val saved = handle(sessionId)
+        // UMA thread para o ViewModel, como no aparelho (lá tudo dele roda na principal). Com o despachante solto, a
+        // volta da gravação rodava na thread do banco ENQUANTO o teste tocava o +1 em outra: o rascunho podia ser
+        // posto depois de a volta já tê-lo conferido, e o teste esperava para sempre (falha no CI, run 47124954121).
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm = sessionVm(saved)
-        vm.uiState.await { it.exercises.isNotEmpty() }
+        pump { vm.uiState.value.exercises.isNotEmpty() }
 
         vm.toggleSet(supino, 1)
+        // O Feito saiu para gravar (o banco trabalha na thread dele); o +1 chega com a gravação em andamento.
+        testScheduler.runCurrent()
         vm.stepReps(supino, 1, +1)
 
-        eventually { sets(sessionId).size == 1 }
-        vm.uiState.await { it.rows(supino)[0].done }
-        // Sem tempo fixo (era 300 ms de relógio de verdade, instável no CI): o rascunho da série só sai depois de a
-        // correção terminar (na mesma trava), então "rascunho vazio" quer dizer "o +1 já foi tratado". Sem a
-        // correção do N1 o rascunho sai logo após o Feito, e a asserção abaixo pega o 10.
-        eventually { savedLines(saved).isEmpty() }
+        // O rascunho da série só sai depois de a correção terminar (na mesma trava): "série gravada e rascunho
+        // vazio" quer dizer "o +1 já foi tratado". Sem a correção do N1 a asserção abaixo pega o 10.
+        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
         val set = sets(sessionId).single()
         println("NOTA N1 gravado=${set.reps} linha=${vm.uiState.value.rows(supino)[0].values} guardado=${savedLines(saved)}")
         assertEquals("N1: o +1 tocado logo depois do Feito tem de ficar gravado", 11, set.reps)
@@ -166,7 +171,18 @@ class V113NotasTest {
         assertEquals("N2: o começo do descanso é a hora da série 2, que o abriu (a série 1 foi em $first)", second, state.restStartedAt)
     }
 
+    /** Faz o despachante de teste andar até [condition], esperando também as threads do banco. */
+    private fun TestScope.pump(condition: () -> Boolean) {
+        repeat(PUMP_ROUNDS) {
+            testScheduler.advanceUntilIdle()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("condição não satisfeita")
+    }
+
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val PUMP_ROUNDS = 1_500
     }
 }

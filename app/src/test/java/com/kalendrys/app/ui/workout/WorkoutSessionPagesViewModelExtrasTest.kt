@@ -26,6 +26,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -493,20 +495,36 @@ class WorkoutSessionPagesViewModelExtrasTest {
         val supino = exercise(routineId, "Supino", sets = 2)
         val sessionId = workouts.start(routineId)!!.session.id
         val saved = handle(sessionId)
+        // UMA thread para o ViewModel, como no aparelho. Com o despachante solto a volta da gravação rodava na
+        // thread do banco enquanto o teste tocava os ajustes em outra, e o teste falhava de vez em quando no CI.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm = sessionVm(saved)
-        vm.uiState.await { it.exercises.isNotEmpty() }
+        pump { vm.uiState.value.exercises.isNotEmpty() }
         val now = clock.nowMillis()
 
         vm.toggleSet(supino, 1)
+        // O Feito saiu para gravar; os ajustes chegam com a gravação em andamento.
+        testScheduler.runCurrent()
         repeat(5) { vm.stepReps(supino, 1, +1) }
         repeat(2) { vm.stepLoad(supino, 1, -1) }
 
-        eventually { sets(sessionId).singleOrNull()?.let { it.reps == 15 && it.load == "18 kg" } == true }
-        eventually { savedLines(saved).isEmpty() }
-        assertEquals("a hora da série é a do Feito", now, sets(sessionId).single().doneAt)
+        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
+        val set = sets(sessionId).single()
+        assertEquals(15 to "18 kg", set.reps to set.load)
+        assertEquals("a hora da série é a do Feito", now, set.doneAt)
         assertEquals(now + 60_000, db.workoutDao().sessionById(sessionId)!!.restEndsAt)
-        val state = vm.uiState.await { it.rows(supino)[0].done && it.rows(supino)[0].values == SetValues(15, "18 kg") }
-        assertEquals("a série 2 não foi tocada", SetValues(10, "20 kg"), state.rows(supino)[1].values)
+        pump { vm.uiState.value.rows(supino)[0].let { it.done && it.values == SetValues(15, "18 kg") } }
+        assertEquals("a série 2 não foi tocada", SetValues(10, "20 kg"), vm.uiState.value.rows(supino)[1].values)
+    }
+
+    /** Faz o despachante de teste andar até [condition], esperando também as threads do banco. */
+    private fun TestScope.pump(condition: () -> Boolean) {
+        repeat(PUMP_ROUNDS) {
+            testScheduler.advanceUntilIdle()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("condição não satisfeita")
     }
 
     @Test
@@ -515,18 +533,21 @@ class WorkoutSessionPagesViewModelExtrasTest {
         val supino = exercise(routineId, "Supino", sets = 2)
         val sessionId = workouts.start(routineId)!!.session.id
         val saved = handle(sessionId)
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm = sessionVm(saved)
-        vm.uiState.await { it.exercises.isNotEmpty() }
+        pump { vm.uiState.value.exercises.isNotEmpty() }
 
         vm.stepReps(supino, 1, -2)
         vm.editLoad(supino, 1, "corporal")
         vm.toggleSet(supino, 1)
+        testScheduler.runCurrent()
         vm.stepReps(supino, 1, -1)
         vm.editLoad(supino, 1, "  30 kg ")
         vm.stepLoad(supino, 1, +1)
 
-        eventually { sets(sessionId).singleOrNull()?.let { it.reps == 7 && it.load == "31 kg" } == true }
-        eventually { savedLines(saved).isEmpty() }
+        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
+        val set = sets(sessionId).single()
+        assertEquals(7 to "31 kg", set.reps to set.load)
     }
 
     @Test
@@ -605,5 +626,6 @@ class WorkoutSessionPagesViewModelExtrasTest {
     private companion object {
         const val TIMEOUT_MS = 10_000L
         const val SETTLE_MS = 300L
+        const val PUMP_ROUNDS = 1_500
     }
 }

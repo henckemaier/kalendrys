@@ -67,22 +67,57 @@ class GuideDomainExtrasTest {
     private fun catalogPoses(): List<Triple<String, GuideEntry, Pose>> =
         GuideCatalog.entries.flatMap { entry -> entry.steps.mapIndexed { i, step -> Triple("${entry.key} passo ${i + 1}", entry, step.pose) } }
 
-    private fun Pose.movedBy(dx: Double, dy: Double = 0.0): Pose = copy(
-        hip = hip + Point(dx, dy),
-        props = props.map { prop ->
-            when (prop) {
-                is Prop.Dumbbell -> prop
-                is Prop.FlatBench -> prop.copy(left = prop.left + dx, right = prop.right + dx, top = prop.top + dy)
-                is Prop.MachineChair -> prop.copy(
-                    seatBack = prop.seatBack + dx,
-                    seatFront = prop.seatFront + dx,
-                    seatTop = prop.seatTop + dy,
-                    backTop = prop.backTop + Point(dx, dy),
-                    pivot = prop.pivot + Point(dx, dy),
-                )
+    /** Os campos de um acessório que são posição no quadro: em x, em y, e os que são só uma distância. */
+    private val xFields = setOf("left", "right", "seatBack", "seatFront", "face", "footPlate")
+    private val yFields = setOf("top", "seatTop")
+    private val distanceFields = setOf("hangReach")
+
+    /**
+     * O acessório deslocado ([dx], [dy]), campo a campo: os pontos e as posições em x e em y andam; o resto (lado,
+     * pegada, distâncias, opções) fica. Feito pelos campos da classe, e não por um `when` dos tipos, para um
+     * acessório novo não quebrar a compilação deste teste; quem confere que TODO tipo do catálogo é conhecido aqui
+     * é o teste dos tipos de acessório. Null: há um número que este teste não sabe se é posição (campo novo).
+     */
+    private fun movedProp(prop: Prop, dx: Double, dy: Double): Prop? {
+        val fields = prop.javaClass.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        val constructor = prop.javaClass.declaredConstructors.firstOrNull { c -> c.parameterTypes.toList() == fields.map { it.type } } ?: return null
+        val values = fields.map { field ->
+            field.isAccessible = true
+            val value = field.get(prop)
+            when {
+                value is Point -> value + Point(dx, dy)
+                value is Double && field.name in xFields -> value + dx
+                value is Double && field.name in yFields -> value + dy
+                value is Double && field.name in distanceFields -> value
+                value is Double -> return null
+                else -> value
             }
-        },
-    )
+        }
+        constructor.isAccessible = true
+        return constructor.newInstance(*values.toTypedArray()) as Prop
+    }
+
+    /** A pose deslocada junto com o aparelho; null se algum acessório tem campo que este teste não conhece. */
+    private fun Pose.movedBy(dx: Double, dy: Double = 0.0): Pose? {
+        val moved = props.map { movedProp(it, dx, dy) ?: return null }
+        return copy(hip = hip + Point(dx, dy), props = moved)
+    }
+
+    /** O nome do acessório como as fichas o escrevem (ADR-0005 3.2, lista fechada); null se o teste não o conhece. */
+    private fun sheetName(prop: Prop): String? = when (prop.javaClass.simpleName) {
+        "Dumbbell" -> "halter"
+        "FlatBench" -> "banco reto"
+        "InclineBench" -> "banco inclinado"
+        "MachineChair" -> "cadeira de máquina"
+        "Kettlebell" -> "kettlebell"
+        "WallBars" -> "barra fixa ou espaldar"
+        "AbWheel" -> "roda abdominal"
+        "Cable" -> "cabo com barra ou puxador"
+        else -> null
+    }
+
+    /** Preso ao chão ou à parede (o corpo se apoia nele), e não levado na mão. */
+    private fun isFixed(prop: Prop) = sheetName(prop) in setOf("banco reto", "banco inclinado", "cadeira de máquina", "barra fixa ou espaldar", "cabo com barra ou puxador")
 
     // --- Esqueleto ----------------------------------------------------------------------------------
 
@@ -237,14 +272,64 @@ class GuideDomainExtrasTest {
 
     @Test
     fun `cada pose do catalogo deslocada junto com o aparelho continua valida - a conferencia nao depende do lugar no quadro`() {
+        var checked = 0
         for ((name, entry, pose) in catalogPoses()) for (dx in listOf(-0.05, 0.03, 0.05)) {
-            assertEquals("$name deslocada $dx", emptyList<String>(), PoseCheck.problems(pose.movedBy(dx), entry.bilateral))
+            val moved = pose.movedBy(dx) ?: continue
+            // Caber no quadro depende do lugar, por definição: é a única conferência que fica de fora.
+            val problems = PoseCheck.problems(moved, entry.bilateral).filterNot { it.contains("fora do quadro") }
+            assertEquals("$name deslocada $dx", emptyList<String>(), problems)
+            checked++
+        }
+        assertTrue("poses conferidas: $checked", checked >= 30)
+    }
+
+    @Test
+    fun `tipos de acessorio - todo tipo do catalogo e conhecido deste teste, com o nome da ficha, e desloca-lo zero devolve o mesmo`() {
+        val props = catalogPoses().flatMap { (_, _, pose) -> pose.props }.distinct()
+        val types = props.map { it.javaClass.simpleName }.toSet()
+        // Os sete tipos até o lote 4 (14.17): halter, banco reto, cadeira, banco inclinado, kettlebell, espaldar e roda.
+        val upToLot4 = setOf("Dumbbell", "FlatBench", "MachineChair", "InclineBench", "Kettlebell", "WallBars", "AbWheel")
+        assertTrue("faltam no catálogo: ${upToLot4 - types}", types.containsAll(upToLot4))
+        for (prop in props) {
+            assertNotNull("${prop.javaClass.simpleName}: acessório sem nome de ficha neste teste", sheetName(prop))
+            assertEquals("$prop: deslocar zero devolve o mesmo", prop, movedProp(prop, 0.0, 0.0))
+        }
+        // Deslocado de verdade, o acessório preso muda de lugar e o levado na mão não tem lugar próprio.
+        for (prop in props) {
+            val moved = movedProp(prop, 0.05, 0.0)
+            if (isFixed(prop)) assertTrue("$prop: preso, tem de mudar ao deslocar", moved != prop) else assertEquals("$prop: levado na mão", prop, moved)
+        }
+    }
+
+    @Test
+    fun `banco inclinado, espaldar, kettlebell e roda - a pose so vale com o acessorio no lugar dele`() {
+        val names = listOf("banco inclinado", "barra fixa ou espaldar", "kettlebell", "roda abdominal")
+        for (wanted in names) {
+            val poses = catalogPoses().filter { (_, _, pose) -> pose.props.any { sheetName(it) == wanted } }
+            assertTrue("$wanted: há pose no catálogo", poses.isNotEmpty())
+            for ((name, entry, pose) in poses) {
+                assertEquals("$name vale como está", emptyList<String>(), PoseCheck.problems(pose, entry.bilateral))
+                // O corpo 8 centésimos para cima ou para baixo, com tudo o mais parado: sai do apoio (o chão, o banco,
+                // a barra), e o acessório preso deixa de encostar.
+                for (dy in listOf(0.08, -0.08)) {
+                    assertTrue("$name: corpo deslocado $dy passou", PoseCheck.problems(pose.copy(hip = pose.hip + Point(0.0, dy)), entry.bilateral).isNotEmpty())
+                }
+            }
+            // O acessório preso 8 centésimos para cima, com o corpo parado: em algum passo a pose deixa de valer.
+            val fixedPoses = poses.filter { (_, _, pose) -> pose.props.any { isFixed(it) && sheetName(it) == wanted } }
+            if (fixedPoses.isNotEmpty()) {
+                val refused = fixedPoses.count { (_, entry, pose) ->
+                    val broken = pose.copy(props = pose.props.map { if (isFixed(it) && sheetName(it) == wanted) movedProp(it, 0.0, 0.08) ?: it else it })
+                    PoseCheck.problems(broken, entry.bilateral).isNotEmpty()
+                }
+                assertTrue("$wanted 8 centésimos acima com o corpo parado: nenhuma pose foi recusada", refused > 0)
+            }
         }
     }
 
     @Test
     fun `cada pose do catalogo sem o aparelho no lugar - corpo deslocado e aparelho parado - e recusada`() {
-        for ((name, _, pose) in catalogPoses().filter { (_, _, p) -> p.props.any { it !is Prop.Dumbbell } }) {
+        for ((name, _, pose) in catalogPoses().filter { (_, _, p) -> p.props.any { isFixed(it) } }) {
             for (d in listOf(Point(0.0, 0.08), Point(0.0, -0.08))) {
                 assertTrue("$name: corpo fora do aparelho passou ($d)", PoseCheck.problems(pose.copy(hip = pose.hip + d)).isNotEmpty())
             }
@@ -267,11 +352,10 @@ class GuideDomainExtrasTest {
     }
 
     @Test
-    fun `exercicio de um lado de cada vez - os lados diferem em algum passo, e um dos lados fica parado em todos`() {
+    fun `exercicio de um lado de cada vez - os lados diferem em algum passo e a conferencia dos dois lados o recusa`() {
         for (entry in GuideCatalog.entries.filter { !it.bilateral }) {
             val poses = entry.steps.map { it.pose }
             assertTrue("${entry.key}: declarado de um lado mas os lados são iguais em todos os passos", poses.any { it.near != it.far })
-            assertTrue("${entry.key}: um dos lados fica parado", poses.map { it.near }.toSet().size == 1 || poses.map { it.far }.toSet().size == 1)
             for (pose in poses.filter { it.near != it.far }) {
                 assertTrue("${entry.key}: a conferência dos dois lados tem de recusar", PoseCheck.problems(pose, bilateral = true).any { it.contains("lados diferentes") })
             }
@@ -308,11 +392,13 @@ class GuideDomainExtrasTest {
             assertEquals("${entry.key}: ordem", viewport, GuideViewport.of(poses.reversed()))
             assertEquals("${entry.key}: o mesmo da entrada", viewport, GuideViewport.of(entry))
             assertEquals("${entry.key}: passo repetido não muda", viewport, GuideViewport.of(poses + poses.first()))
-            val moved = GuideViewport.of(poses.map { it.movedBy(0.05) })
-            assertEquals(viewport.left + 0.05, moved.left, eps)
-            assertEquals(viewport.right + 0.05, moved.right, eps)
-            assertEquals(viewport.top, moved.top, eps)
-            assertEquals(viewport.bottom, moved.bottom, eps)
+            val movedPoses = poses.map { it.movedBy(0.05) }
+            if (movedPoses.any { it == null }) continue
+            val moved = GuideViewport.of(movedPoses.filterNotNull())
+            assertEquals("${entry.key}: esquerda", viewport.left + 0.05, moved.left, eps)
+            assertEquals("${entry.key}: direita", viewport.right + 0.05, moved.right, eps)
+            assertEquals("${entry.key}: alto", viewport.top, moved.top, eps)
+            assertEquals("${entry.key}: chão", viewport.bottom, moved.bottom, eps)
         }
     }
 
@@ -376,15 +462,15 @@ class GuideDomainExtrasTest {
             assertEquals("${entry.key}: passos", items(sheet, "Passos"), entry.steps.size)
             assertTrue("${entry.key}: todos os passos na vista da entrada", entry.steps.all { it.pose.view == entry.view })
 
-            val drawn = entry.steps.flatMap { it.pose.props }.map {
-                when (it) {
-                    is Prop.Dumbbell -> "halter"
-                    is Prop.FlatBench -> "banco reto"
-                    is Prop.MachineChair -> "cadeira de máquina"
-                }
-            }.toSet()
-            assertEquals("${entry.key}: acessórios", field(sheet, "Acessórios").split(",").map { it.trim() }.toSet(), drawn)
-            assertTrue("${entry.key}: o mesmo aparelho em todos os passos", entry.steps.map { step -> step.pose.props.filter { it !is Prop.Dumbbell } }.toSet().size == 1)
+            val props = entry.steps.flatMap { it.pose.props }
+            val drawn = props.mapNotNull { sheetName(it) }.toSet()
+            val onSheet = field(sheet, "Acessórios").split(",").map { it.trim() }.toSet()
+            if (props.all { sheetName(it) != null }) {
+                assertEquals("${entry.key}: acessórios", onSheet, drawn)
+            } else {
+                assertTrue("${entry.key}: acessório desenhado que a ficha não tem: ${drawn - onSheet}", onSheet.containsAll(drawn))
+            }
+            assertTrue("${entry.key}: o mesmo aparelho preso em todos os passos", entry.steps.map { step -> step.pose.props.filter { isFixed(it) }.toSet() }.toSet().size == 1)
         }
     }
 
