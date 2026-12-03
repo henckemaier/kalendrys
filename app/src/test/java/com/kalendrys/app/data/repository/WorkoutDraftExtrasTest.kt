@@ -276,7 +276,7 @@ class WorkoutDraftExtrasTest {
     // --- Backup -----------------------------------------------------------------------------------------
 
     @Test
-    fun `backup e restaurar - o arquivo nao leva os ajustes, restaurar esvazia a tabela, e o treino em andamento segue marcando`() = runBlocking {
+    fun `backup e restaurar - o arquivo nao leva os ajustes, restaurar esvazia a tabela, e o treino seguinte parte do que foi feito`() = runBlocking {
         val routineId = routine()
         val supino = exercise(routineId)
         val id = start(routineId)
@@ -295,11 +295,17 @@ class WorkoutDraftExtrasTest {
         backup.restore(text)
 
         assertEquals("restaurar esvazia a tabela", 0, draftRows())
-        val restored = db.workoutDao().inProgress()
-        assertNotNull("o treino em andamento voltou do arquivo", restored)
-        assertEquals(listOf<Pair<Int, String?>>(8 to "22 kg"), values(restored!!.id, supino))
-        assertTrue(workouts.markSet(restored.id, supino, 2))
-        assertEquals("sem o ajuste, a série 2 parte da rotina", listOf<Pair<Int, String?>>(8 to "22 kg", 10 to "20 kg"), values(restored.id, supino))
+        // O treino em andamento do arquivo volta ENCERRADO (regra da v1.12.0: aparelho novo não herda treino aberto),
+        // com a série que tinha.
+        assertEquals("nenhum treino em andamento depois de restaurar", null, db.workoutDao().inProgress())
+        assertEquals(listOf<Pair<Int, String?>>(8 to "22 kg"), values(id, supino))
+        assertFalse("treino restaurado está encerrado: não aceita ajuste", workouts.saveDraft(id, supino, 2, SetValues(4, "x")))
+        // O treino seguinte parte do que foi FEITO no restaurado; o ajuste que não foi no arquivo não aparece.
+        val next = start(routineId)
+        assertTrue(workouts.markSet(next, supino, 1))
+        assertTrue(workouts.markSet(next, supino, 2))
+        assertEquals(listOf<Pair<Int, String?>>(10 to "22 kg", 10 to "22 kg"), values(next, supino))
+        assertEquals(0, draftRows())
     }
 
     // --- A rotina não muda --------------------------------------------------------------------------------
