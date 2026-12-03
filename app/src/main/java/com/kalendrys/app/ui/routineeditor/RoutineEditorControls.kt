@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -79,6 +80,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -99,11 +102,15 @@ import com.kalendrys.app.domain.ExerciseFormat
 import com.kalendrys.app.domain.RoutineColor
 import com.kalendrys.app.domain.RoutineDays
 import com.kalendrys.app.domain.RoutineIcon
+import com.kalendrys.app.domain.guide.GuideCatalog
+import com.kalendrys.app.domain.guide.GuideMatch
+import com.kalendrys.app.domain.guide.GuideState
 import com.kalendrys.app.ui.components.AppScaffold
 import com.kalendrys.app.ui.components.AppTopBar
 import com.kalendrys.app.ui.components.Dot
 import com.kalendrys.app.ui.components.EmptyState
 import com.kalendrys.app.ui.components.LocalAppClock
+import com.kalendrys.app.ui.components.GuidePickerDialog
 import com.kalendrys.app.ui.components.TimePickerDialog
 import com.kalendrys.app.ui.components.TopBarAction
 import com.kalendrys.app.ui.components.WeekdayToggleRow
@@ -259,6 +266,11 @@ internal const val ROW_MENU_TAG = "exercise_row_menu"
  * "Salvar para reutilizar" (v1.10.0, 16.10.5: os salvos nascem daqui), desmarcado a cada abertura.
  * "Como fazer" (v1.12.0, ADR-0004 3) é o guia, texto livre de várias linhas: o confirmar devolve o guia
  * que a pessoa VÊ no campo (O2 da revisão da W1), não o do item que a tela tinha.
+ *
+ * "Guia ilustrado" (v1.13.0, ADR-0005 14.15): abaixo do "Como fazer", o estado do guia e a escolha numa lista
+ * ([GuidePickerDialog]). O estado automático acompanha o nome enquanto ele é digitado. A escolha fica com os
+ * outros campos e sobrevive a girar a tela; confirmar SEM abrir a lista devolve a chave que o exercício tinha,
+ * a desconhecida inclusive. Escolher uma entrada com o nome vazio preenche o nome.
  */
 @Composable
 internal fun ExerciseItemDialog(
@@ -276,6 +288,8 @@ internal fun ExerciseItemDialog(
     var restText by rememberSaveable(stateKey) { mutableStateOf(initial?.restSeconds?.toString() ?: "") }
     var guideText by rememberSaveable(stateKey) { mutableStateOf(initial?.guide ?: "") }
     var saveForReuse by rememberSaveable(stateKey) { mutableStateOf(false) }
+    var catalogKey by rememberSaveable(stateKey) { mutableStateOf(initial?.catalogKey) }
+    var picking by rememberSaveable(stateKey) { mutableStateOf(false) }
     // Séries/reps caem no mínimo 1 quando em branco; carga e descanso em branco = sem valor (null).
     val sets = setsText.toIntOrNull()?.coerceAtLeast(1) ?: 1
     val reps = repsText.toIntOrNull()?.coerceAtLeast(1) ?: 1
@@ -342,6 +356,7 @@ internal fun ExerciseItemDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                GuidePickRow(state = GuideMatch.state(name, catalogKey), onPick = { picking = true })
                 if (offerSaveForReuse) {
                     // A linha inteira é o alvo (um nó só, papel de caixa de seleção).
                     Row(
@@ -364,7 +379,10 @@ internal fun ExerciseItemDialog(
                 onClick = {
                     val load = loadText.trim().takeIf { it.isNotEmpty() }
                     val rest = restText.toIntOrNull()
-                    onConfirm(ExerciseFields(name.trim(), sets, reps, load, rest, guideText.trim()), offerSaveForReuse && saveForReuse)
+                    onConfirm(
+                        ExerciseFields(name.trim(), sets, reps, load, rest, guideText.trim(), catalogKey = catalogKey),
+                        offerSaveForReuse && saveForReuse,
+                    )
                 },
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(R.string.save)) }
@@ -373,6 +391,62 @@ internal fun ExerciseItemDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+    if (picking) {
+        GuidePickerDialog(
+            current = catalogKey,
+            onPick = { key ->
+                catalogKey = key
+                // Com o nome vazio, escolher uma entrada preenche o nome; com nome escrito, ele não muda.
+                if (name.isBlank()) GuideCatalog.find(key.orEmpty())?.let { name = it.name }
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+/**
+ * A linha "Guia ilustrado" do diálogo do exercício (ADR-0005 14.15): o rótulo, o estado e a seta; um nó só para
+ * o leitor ("Guia ilustrado, <estado>"), com a ação "Escolher guia ilustrado" e 48dp.
+ */
+@Composable
+private fun GuidePickRow(state: GuideState, onPick: () -> Unit) {
+    val text = when (state) {
+        is GuideState.Automatic -> stringResource(R.string.guide_state_automatic, state.entry.name)
+        GuideState.AutomaticNone -> stringResource(R.string.guide_state_automatic_none)
+        is GuideState.Chosen -> state.entry.name
+        GuideState.NoIllustration -> stringResource(R.string.guide_state_none)
+        is GuideState.UnknownKey -> stringResource(R.string.guide_state_unknown)
+    }
+    val description = stringResource(R.string.guide_pick_row_description, text)
+    val action = stringResource(R.string.guide_pick_action)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .testTag("guide_pick_row")
+            .clickable(onClickLabel = action, role = Role.Button, onClick = onPick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = action) {
+                    onPick()
+                    true
+                }
+            },
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(
+                stringResource(R.string.guide_pick_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("guide_pick_state"))
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    }
 }
 
 /**
