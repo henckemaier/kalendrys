@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -76,10 +77,13 @@ fun GuidePickerDialog(
         val sorted = remember(entries) { entries.sortedBy { GuideMatch.normalize(it.name) } }
         val needle = GuideMatch.normalize(query)
         val found = if (needle.isEmpty()) sorted else sorted.filter { needle in GuideMatch.normalize(it.name) }
+        // O-b (14.26): o título do painel para o leitor.
+        val title = stringResource(R.string.guide_pick_label)
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxSize()
+                .semantics { paneTitle = title }
                 .testTag("guide_picker"),
         ) {
             Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -109,7 +110,20 @@ fun GuideStepCard(
                     )
                 }
                 Text(title, style = MaterialTheme.typography.titleSmall, color = colors.primary)
-                Text(sentence, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("guide_step_sentence"))
+                // O-c (14.26): as frases de TODOS os passos empilhadas no mesmo lugar, só a atual visível: o cartão
+                // reserva a altura da mais longa, e a tabela embaixo não pula ao trocar de passo. A leitura é a do
+                // estado do nó (a área já limpa a semântica de dentro).
+                Box {
+                    texts.steps.forEachIndexed { i, id ->
+                        Text(
+                            text = stringResource(id),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .alpha(if (i == index) 1f else 0f)
+                                .then(if (i == index) Modifier.testTag("guide_step_sentence") else Modifier),
+                        )
+                    }
+                }
             }
             DotsAndButton(
                 dots = { StepDots(total, index) },
