@@ -58,12 +58,30 @@ object Skeleton {
     /** A diagonal do halter visto quase de ponta: a anilha da frente para a direita e para baixo (unitária). */
     val DUMBBELL_DIAGONAL = Point(0.8, -0.6)
 
+    /**
+     * Com o peito do pé deitado num apoio (o pé de trás do agachamento búlgaro), quanto o tornozelo fica acima
+     * dele: a forma do pé, perto do tornozelo, encosta no apoio.
+     */
+    const val INSTEP = 0.02
+
+    /** Espaldar: o raio de cada barra, vista de ponta, e a distância entre elas. */
+    const val RUNG_RADIUS = 0.015
+    const val RUNG_SPACING = 0.09
+
+    /** Roda abdominal: o raio dela. */
+    const val WHEEL_RADIUS = 0.05
+
+    /** Kettlebell: o raio do corpo dele e a altura da alça acima dele, até o centro da mão. */
+    const val KETTLEBELL_RADIUS = 0.045
+    const val KETTLEBELL_HANDLE = 0.03
+
     /** Espessura do tampo do banco e do assento da máquina. */
     const val BENCH_THICKNESS = 0.03
 
     /** O quadro do mundo: todo ponto da pose cabe nele. O desenho recorta por exercício ([GuideViewport]). */
     const val FRAME_WIDTH = 1.4
-    const val FRAME_HEIGHT = 1.05
+    /** Cabe quem está pendurado no espaldar (B3, lote 4): as mãos na barra, os pés no ar. */
+    const val FRAME_HEIGHT = 1.30
 
     /** O comprimento de cada segmento ([Segment]); a cabeça entra pela altura. */
     fun length(segment: Segment): Double = when (segment) {

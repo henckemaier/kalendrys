@@ -63,7 +63,15 @@ class GuideTextsTest {
 
     @Test
     fun `a chave, a vista e os acessorios sao os da ficha`() {
-        val props = mapOf("halter" to "Dumbbell", "banco reto" to "FlatBench", "cadeira de máquina" to "MachineChair")
+        val props = mapOf(
+            "halter" to "Dumbbell",
+            "banco reto" to "FlatBench",
+            "cadeira de máquina" to "MachineChair",
+            "banco inclinado" to "InclineBench",
+            "kettlebell" to "Kettlebell",
+            "barra fixa ou espaldar" to "WallBars",
+            "roda abdominal" to "AbWheel",
+        )
         for (entry in GuideCatalog.entries) {
             val sheet = sheet(entry.key)
             assertEquals("${entry.key}: chave", entry.key, field(sheet, "Chave").trim('`'))

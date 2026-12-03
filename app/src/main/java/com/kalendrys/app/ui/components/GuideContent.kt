@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,8 +58,8 @@ fun GuideContent(
                 .semantics(mergeDescendants = true) {}
             if (sideBySide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l), modifier = stepModifier) {
-                    // Paisagem: a figura limitada pela altura da tela (o passo inteiro à vista), centrada na metade.
-                    val maxHeight = (LocalConfiguration.current.screenHeightDp * SIDE_FIGURE_HEIGHT_FRACTION).dp
+                    // Paisagem: a figura limitada pela altura da janela (o passo inteiro à vista), centrada na metade.
+                    val maxHeight = (windowHeightDp() * SIDE_FIGURE_HEIGHT_FRACTION).dp
                     Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.weight(1f)) {
                         GuideFigure(
                             pose = step.pose,
@@ -127,7 +126,7 @@ private fun GuideList(title: String, items: List<Int>) {
     }
 }
 
-/** Em paisagem, a figura de cada passo fica limitada a esta fração da altura da tela. */
+/** Em paisagem, a figura de cada passo fica limitada a esta fração da altura da janela ([windowHeightDp]). */
 private const val SIDE_FIGURE_HEIGHT_FRACTION = 0.6f
 
 /** O marcador dos itens: um ponto, alinhado com o meio da primeira linha do texto. */

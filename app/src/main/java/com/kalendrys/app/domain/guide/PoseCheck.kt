@@ -63,14 +63,18 @@ object PoseLimits {
  * - nenhum ponto abaixo do chão nem fora do quadro (cabeça e halter com o raio);
  * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo; sentado na máquina tem o
  *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho; sentado no banco tem o quadril
- *   no tampo, dentro do comprimento dele;
+ *   no tampo, dentro do comprimento dele; sentado no banco inclinado tem o quadril no assento e as costas no
+ *   encosto; os apoios do lote 2 (um pé só no chão, joelho e mão no banco, peito
+ *   do pé no banco, costas na borda do banco) conferem cada um o seu contato;
  * - EQUILÍBRIO (14.1): em pose cujo ÚNICO apoio são os pés, o centro de massa cai entre o calcanhar e a
- *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada;
- * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado, e o rolo
+ *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada. Pé no
+ *   banco também é pé: no búlgaro a base vai do pé de trás, no banco, à ponta do pé da frente;
+ * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado (na remada, a
+ *   perna da frente fica ao lado do banco, [Support.FAR_KNEE_AND_HAND_ON_BENCH]), e o rolo
  *   da máquina não entra nas pernas (14.11); os braços podem passar na frente do aparelho na projeção (a
  *   ordem das camadas do desenho resolve);
  * - CONTATO SEM SOBREPOSIÇÃO (14.11): o que encosta no corpo ou passa rente a ele ([contacts]: o rolo na
- *   perna, o halter rente às pernas) fica à frente da forma do corpo e tangente a ela: a distância é a soma
+ *   perna, o halter rente às pernas, o kettlebell no peito) fica à frente da forma do corpo e tangente a ela: a distância é a soma
  *   das meias-larguras, com no máximo [CONTACT_GAP] de folga e sem entrar;
  * - exercício dos dois lados ([bilateral]) tem os dois lados iguais.
  */
@@ -89,7 +93,14 @@ object PoseCheck {
      * Um contato declarado pela pose: [gap] é a distância da borda do objeto à borda da forma do corpo mais
      * próxima (negativa se entra nela) e [inFront] diz se o objeto está à frente dela.
      */
-    data class Contact(val name: String, val gap: Double, val inFront: Boolean)
+    data class Contact(
+        val name: String,
+        val gap: Double,
+        val inFront: Boolean,
+        /** Contra o que, nas mensagens: "da perna" / "na perna", "do peito" / "no peito". */
+        val of: String = "da perna",
+        val into: String = "na perna",
+    )
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
         val limits = PoseLimits.of(pose.view)
@@ -128,6 +139,25 @@ object PoseCheck {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento fora do quadro")
                 if (!inFrame(prop.backTop, 0.0) || !inFrame(prop.pivot, 0.0)) add("encosto ou eixo fora do quadro")
             }
+            is Prop.InclineBench -> {
+                if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento do banco inclinado fora do quadro")
+                if (!inFrame(prop.backTop, 0.0)) add("encosto do banco inclinado fora do quadro")
+            }
+            is Prop.WallBars -> {
+                if (prop.face < 0 || prop.face > Skeleton.FRAME_WIDTH) add("espaldar fora do quadro")
+                if (prop.top <= 0 || prop.top + Skeleton.RUNG_RADIUS > Skeleton.FRAME_HEIGHT + EPS) add("alto do espaldar fora do quadro")
+                if (!inFrame(PoseGeometry.hangBar(prop), Skeleton.RUNG_RADIUS)) add("barra de pendurar fora do quadro")
+            }
+            is Prop.AbWheel -> {
+                val c = p.side(prop.side).hand
+                if (!inFrame(c, Skeleton.WHEEL_RADIUS)) add("roda fora do quadro")
+                if (abs(c.y - Skeleton.WHEEL_RADIUS) > TOLERANCE) add("roda fora do chão (centro y=${c.y})")
+            }
+            is Prop.Kettlebell -> {
+                val c = PoseGeometry.kettlebellCenter(p, prop.side)
+                if (!inFrame(c, Skeleton.KETTLEBELL_RADIUS)) add("kettlebell fora do quadro")
+                if (c.y - Skeleton.KETTLEBELL_RADIUS < -EPS) add("kettlebell abaixo do chão")
+            }
         }
 
         if (Support.FEET_ON_FLOOR in pose.supports) {
@@ -158,6 +188,110 @@ object PoseCheck {
                 if (p.hip.x < bench.left || p.hip.x > bench.right) add("sentado: quadril fora do comprimento do banco (x=${p.hip.x})")
             }
         }
+        if (Support.NEAR_FOOT_ON_FLOOR in pose.supports) {
+            val s = p.near
+            if (abs(s.ankle.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("NEAR tornozelo fora do chão (y=${s.ankle.y})")
+            if (abs(s.toe.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("NEAR pé fora do chão (ponta y=${s.toe.y})")
+        }
+        if (Support.FAR_KNEE_AND_HAND_ON_BENCH in pose.supports) {
+            if (bench == null) {
+                add("joelho e mão no banco sem banco")
+            } else {
+                val s = p.far
+                val shin = Skeleton.widths(View.SIDE, Segment.SHIN)
+                for ((name, point, height) in listOf(
+                    Triple("joelho", s.knee, shin.start / 2),
+                    Triple("tornozelo", s.ankle, shin.end / 2),
+                    Triple("mão", s.hand, Skeleton.HAND_RADIUS),
+                )) {
+                    if (abs(point.y - (bench.top + height)) > TOLERANCE) add("FAR $name fora do tampo do banco (y=${point.y})")
+                    if (point.x < bench.left || point.x > bench.right) add("FAR $name fora do comprimento do banco (x=${point.x})")
+                }
+            }
+        }
+        if (Support.FAR_FOOT_ON_BENCH in pose.supports) {
+            if (bench == null) {
+                add("pé no banco sem banco")
+            } else {
+                val s = p.far
+                if (abs(s.ankle.y - (bench.top + Skeleton.INSTEP)) > TOLERANCE) add("FAR peito do pé fora do tampo do banco (tornozelo y=${s.ankle.y})")
+                if (s.toe.y < bench.top - Skeleton.BENCH_THICKNESS - EPS) add("FAR ponta do pé abaixo da tábua do banco (y=${s.toe.y})")
+                for ((name, point) in listOf("tornozelo" to s.ankle, "ponta do pé" to s.toe)) {
+                    if (point.x < bench.left || point.x > bench.right) add("FAR $name fora do comprimento do banco (x=${point.x})")
+                }
+            }
+        }
+        if (Support.UPPER_BACK_ON_BENCH_EDGE in pose.supports) {
+            if (bench == null) {
+                add("costas na borda sem banco")
+            } else {
+                val edge = backEdge(pose, bench)
+                if (edge.gap < -CONTACT_OVERLAP) add("costas entram na borda do banco (folga ${edge.gap})")
+                if (edge.gap > CONTACT_GAP) add("costas longe da borda do banco (folga ${edge.gap})")
+                if (edge.fraction < 0.5) add("borda do banco abaixo da metade das costas (${edge.fraction})")
+                if (edge.inFront) add("borda do banco na frente do tronco, e não nas costas")
+            }
+        }
+        val incline = pose.props.filterIsInstance<Prop.InclineBench>().firstOrNull()
+        if (Support.SEATED_ON_INCLINE_BENCH in pose.supports) {
+            if (incline == null) {
+                add("sentado no banco inclinado sem banco inclinado")
+            } else {
+                val surface = incline.seatTop + Skeleton.BACK_OFFSET
+                if (abs(p.hip.y - surface) > TOLERANCE) add("quadril fora do assento do banco inclinado (y=${p.hip.y})")
+                if (p.hip.x < incline.seatBack || p.hip.x > incline.seatFront) add("quadril fora do comprimento do assento do banco inclinado (x=${p.hip.x})")
+                val back = distanceToSegment(p.shoulder, Point(incline.seatBack, incline.seatTop), incline.backTop)
+                if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto do banco inclinado (distância=$back)")
+            }
+        }
+        val bars = pose.props.filterIsInstance<Prop.WallBars>().firstOrNull()
+        if (Support.HANGING_BY_HANDS in pose.supports) {
+            if (bars == null) {
+                add("pendurado sem espaldar")
+            } else {
+                val bar = PoseGeometry.hangBar(bars)
+                for (side in Side.entries) {
+                    val hand = p.side(side).hand
+                    if (hand.distanceTo(bar) > TOLERANCE) add("$side mão fora da barra de pendurar ($hand x $bar)")
+                }
+            }
+        }
+        if (Support.BACK_ON_WALL_BARS in pose.supports) {
+            if (bars == null) {
+                add("costas no espaldar sem espaldar")
+            } else {
+                val toBody = if (bars.wallOnLeft) 1.0 else -1.0
+                val trunk = Skeleton.widths(p.view, Segment.TRUNK)
+                for ((name, point, half) in listOf(Triple("quadril", p.hip, trunk.start / 2), Triple("ombro", p.shoulder, trunk.end / 2))) {
+                    val distance = (point.x - bars.face) * toBody
+                    if (abs(distance - half) > TOLERANCE) add("$name fora do espaldar (distância=$distance)")
+                }
+            }
+        }
+        if (Support.FAR_HAND_ON_WALL_BARS in pose.supports) {
+            if (bars == null) {
+                add("mão no espaldar sem espaldar")
+            } else {
+                val hand = p.far.hand
+                val nearest = PoseGeometry.rungs(bars).minOf { it.distanceTo(hand) }
+                if (nearest > TOLERANCE) add("FAR mão fora das barras do espaldar (distância=$nearest)")
+            }
+        }
+        if (Support.NEAR_TOES_ON_FLOOR in pose.supports) {
+            val s = p.near
+            val toe = PoseGeometry.sole(s.ankle, s.toe, s.toe)
+            val heel = PoseGeometry.sole(s.ankle, s.toe, s.heel)
+            if (abs(toe.y) > TOLERANCE) add("NEAR ponta do pé fora do chão (sola y=${toe.y})")
+            if (heel.y < -TOLERANCE) add("NEAR calcanhar abaixo do chão (sola y=${heel.y})")
+        }
+        if (Support.KNEES_ON_FLOOR in pose.supports) {
+            val knee = Skeleton.widths(View.SIDE, Segment.SHIN).start / 2
+            for (side in Side.entries) {
+                val s = p.side(side)
+                if (abs(s.knee.y - knee) > TOLERANCE) add("$side joelho fora do chão (y=${s.knee.y})")
+                if (s.toe.y < -EPS || s.toe.y > TOLERANCE) add("$side ponta do pé fora do chão (y=${s.toe.y})")
+            }
+        }
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         if (Support.SEATED_ON_MACHINE in pose.supports) {
             if (chair == null) {
@@ -173,9 +307,13 @@ object PoseCheck {
             }
         }
 
-        // Equilíbrio (14.1): só quando os pés são o único apoio declarado.
-        if (pose.supports == setOf(Support.FEET_ON_FLOOR)) {
-            val xs = Side.entries.flatMap { listOf(p.side(it).heel.x, p.side(it).toe.x) }
+        // Equilíbrio (14.1): só quando os pés são o único apoio declarado (no chão ou no banco).
+        if (pose.supports.isNotEmpty() && pose.supports.all { it in FOOT_SUPPORTS }) {
+            val xs = buildList {
+                if (Support.FEET_ON_FLOOR in pose.supports) Side.entries.forEach { add(p.side(it).heel.x); add(p.side(it).toe.x) }
+                if (Support.NEAR_FOOT_ON_FLOOR in pose.supports) { add(p.near.heel.x); add(p.near.toe.x) }
+                if (Support.FAR_FOOT_ON_BENCH in pose.supports) { add(p.far.ankle.x); add(p.far.toe.x) }
+            }
             val left = xs.min()
             val right = xs.max()
             val com = PoseGeometry.centerOfMass(p)
@@ -184,9 +322,26 @@ object PoseCheck {
 
         // Travessia (14.1): tronco, cabeça e pernas, COM A LARGURA da forma, não entram no aparelho mais que a
         // folga do contato. Os braços ficam de fora: passam ao lado do aparelho, e a camada do desenho resolve.
+        // Com joelho e mão de trás no banco (remada), a perna da frente fica AO LADO dele, mais perto de quem vê (e é
+        // desenhada na frente do aparelho): na projeção ela passa pelo banco sem atravessá-lo.
+        val besideBench = if (Support.FAR_KNEE_AND_HAND_ON_BENCH in pose.supports) setOf("NEAR coxa", "NEAR perna") else emptySet()
         for ((name, shape) in bodyShapes(p)) {
-            if (bench != null && shape.entersRect(bench.left, bench.right, bench.top - Skeleton.BENCH_THICKNESS, bench.top)) {
+            if (bench != null && name !in besideBench &&
+                shape.entersRect(bench.left, bench.right, bench.top - Skeleton.BENCH_THICKNESS, bench.top)
+            ) {
                 add("$name atravessa o banco")
+            }
+            if (bars != null) {
+                val x = PoseGeometry.rungX(bars)
+                if (shape.entersSegment(Point(x, 0.0), Point(x, bars.top)) || shape.entersRect(x - Skeleton.RUNG_RADIUS, x + Skeleton.RUNG_RADIUS, 0.0, bars.top)) {
+                    add("$name atravessa o espaldar")
+                }
+            }
+            if (incline != null) {
+                if (shape.entersRect(incline.seatBack, incline.seatFront, incline.seatTop - Skeleton.BENCH_THICKNESS, incline.seatTop)) {
+                    add("$name atravessa o assento do banco inclinado")
+                }
+                if (shape.entersSegment(Point(incline.seatBack, incline.seatTop), incline.backTop)) add("$name atravessa o encosto do banco inclinado")
             }
             if (chair != null) {
                 if (shape.entersRect(chair.seatBack, chair.seatFront, chair.seatTop - Skeleton.BENCH_THICKNESS, chair.seatTop)) {
@@ -204,9 +359,9 @@ object PoseCheck {
 
         // Contato sem sobreposição (14.11).
         for (c in contacts(pose)) {
-            if (!c.inFront) add("${c.name} atrás da perna, e não à frente")
-            if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra na perna (folga ${c.gap})")
-            if (c.gap > CONTACT_GAP) add("${c.name} longe da perna, e não rente (folga ${c.gap})")
+            if (!c.inFront) add("${c.name} atrás ${c.of}, e não à frente")
+            if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra ${c.into} (folga ${c.gap})")
+            if (c.gap > CONTACT_GAP) add("${c.name} longe ${c.of}, e não rente (folga ${c.gap})")
         }
     }
 
@@ -231,10 +386,40 @@ object PoseCheck {
                     val plates = listOf(back, front).map { c -> legs.map { it.gapTo(c, Skeleton.DUMBBELL_RADIUS) }.minBy { it.first } }
                     add(Contact("halter ${prop.side}", plates.minOf { it.first }, plates.all { it.second }))
                 }
-                is Prop.FlatBench -> Unit
+                is Prop.Kettlebell -> {
+                    // O tronco de cima para baixo, para a frente dele ser a do boneco ([PoseGeometry.front]).
+                    val w = Skeleton.widths(p.view, Segment.TRUNK)
+                    val chest = Shape(p.shoulder, p.hip, w.end / 2, w.start / 2)
+                    val (gap, front) = chest.gapTo(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
+                    add(Contact("kettlebell", gap, front, of = "do peito", into = "no peito"))
+                }
+                is Prop.FlatBench, is Prop.InclineBench, is Prop.WallBars, is Prop.AbWheel -> Unit
             }
         }
     }
+
+    /**
+     * A borda do banco nas costas ([Support.UPPER_BACK_ON_BENCH_EDGE]): [gap] é a distância da quina da frente do
+     * tampo à forma do tronco (negativa se entra), [fraction] onde ela encosta, do quadril (0) ao ombro (1), e
+     * [inFront] se a quina está na frente do tronco, e não nas costas.
+     */
+    data class Edge(val gap: Double, val fraction: Double, val inFront: Boolean)
+
+    fun backEdge(pose: Pose, bench: Prop.FlatBench): Edge {
+        val p = PoseGeometry.points(pose)
+        val corner = Point(bench.right, bench.top)
+        val ab = p.shoulder - p.hip
+        val len2 = ab.x * ab.x + ab.y * ab.y
+        val f = (((corner.x - p.hip.x) * ab.x + (corner.y - p.hip.y) * ab.y) / len2).coerceIn(0.0, 1.0)
+        val q = p.hip + ab * f
+        val gap = corner.distanceTo(q) - Skeleton.halfWidth(p.view, Segment.TRUNK, f)
+        // A frente do tronco: o eixo de cima para baixo, girado como em [PoseGeometry.front].
+        val front = PoseGeometry.front((p.hip - p.shoulder) * (1.0 / kotlin.math.sqrt(len2)))
+        return Edge(gap, f, (corner.x - q.x) * front.x + (corner.y - q.y) * front.y > 0)
+    }
+
+    /** Os apoios que são pés: com só eles declarados, a pose precisa de equilíbrio. */
+    private val FOOT_SUPPORTS = setOf(Support.FEET_ON_FLOOR, Support.NEAR_FOOT_ON_FLOOR, Support.FAR_FOOT_ON_BENCH)
 
     /** Uma forma afilada do corpo: de [a] (meia-largura [ha]) a [b] (meia-largura [hb]). */
     private class Shape(val a: Point, val b: Point, val ha: Double, val hb: Double) {

@@ -122,4 +122,103 @@
     <string name="guide_triceps_frances_halter_error_1">Abrir os cotovelos para os lados.</string>
     <string name="guide_triceps_frances_halter_error_2">Arquear as costas.</string>
     <string name="guide_triceps_frances_halter_error_3">Descer rápido demais.</string>
+
+    <!-- Remada unilateral no banco (remada_unilateral_banco) -->
+    <string name="guide_remada_unilateral_banco_step_1">Apoie um joelho e a mão do mesmo lado no banco, com o halter na outra mão.</string>
+    <string name="guide_remada_unilateral_banco_step_2">Puxe o halter até perto da cintura, levando o cotovelo para trás.</string>
+    <string name="guide_remada_unilateral_banco_step_3">Desça devagar até estender o braço e, ao terminar, repita do outro lado.</string>
+    <string name="guide_remada_unilateral_banco_tip_1">Olhe para o chão, com o pescoço reto.</string>
+    <string name="guide_remada_unilateral_banco_tip_2">Puxe com o cotovelo junto ao corpo.</string>
+    <string name="guide_remada_unilateral_banco_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_remada_unilateral_banco_error_1">Girar o tronco para subir o peso.</string>
+    <string name="guide_remada_unilateral_banco_error_2">Arredondar as costas.</string>
+    <string name="guide_remada_unilateral_banco_error_3">Subir o ombro em direção à orelha.</string>
+
+    <!-- Agachamento búlgaro com halteres (agachamento_bulgaro_halteres) -->
+    <string name="guide_agachamento_bulgaro_halteres_step_1">Fique de costas para o banco e apoie o peito de um pé nele, com os halteres ao lado do corpo.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_2">Dobre o joelho da frente e desça o joelho de trás em direção ao chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_3">Empurre o chão com o pé da frente para subir e, ao terminar, repita do outro lado.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_1">Afaste bem o pé da frente do banco antes de começar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_3">Se perder o equilíbrio, faça sem os halteres primeiro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_1">Deixar o joelho da frente cair para dentro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_2">Tirar o calcanhar da frente do chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_3">Empurrar com a perna de trás.</string>
+
+    <!-- Elevação de quadril com halter no banco (elevacao_quadril_halter_banco) -->
+    <string name="guide_elevacao_quadril_halter_banco_step_1">Sente no chão com a parte de cima das costas no banco e o halter sobre o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_2">Empurre o chão com os pés e suba o quadril até alinhar o tronco com as coxas.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_3">Desça o quadril devagar.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_1">Use algo macio entre o halter e o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_2">Segure o halter firme com as duas mãos.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_3">Pare um instante no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_1">Arquear as costas no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_2">Tirar os calcanhares do chão.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_3">Deixar o halter rolar.</string>
+
+    <!-- Supino inclinado com halteres (supino_inclinado_halteres) -->
+    <string name="guide_supino_inclinado_halteres_step_1">Deite no banco inclinado com os halteres acima do alto do peito, braços estendidos.</string>
+    <string name="guide_supino_inclinado_halteres_step_2">Dobre os cotovelos e desça os halteres devagar até a altura do alto do peito.</string>
+    <string name="guide_supino_inclinado_halteres_step_3">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_supino_inclinado_halteres_tip_1">Deixe o encosto pouco inclinado.</string>
+    <string name="guide_supino_inclinado_halteres_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_inclinado_halteres_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_inclinado_halteres_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_inclinado_halteres_error_2">Abrir os cotovelos na altura dos ombros.</string>
+    <string name="guide_supino_inclinado_halteres_error_3">Bater os halteres um no outro em cima.</string>
+
+    <!-- Desenvolvimento sentado com halteres (desenvolvimento_sentado_halteres) -->
+    <string name="guide_desenvolvimento_sentado_halteres_step_1">Sente com as costas no encosto e os halteres na altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_2">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_3">Desça devagar até a altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_1">Deixe o encosto quase reto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_2">Solte o ar ao empurrar.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_3">Use um peso que você controle na descida.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_1">Arquear as costas para longe do encosto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_2">Bater um halter no outro em cima.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_3">Descer os halteres rápido demais.</string>
+
+    <!-- Agachamento goblet com kettlebell (agachamento_goblet_kettlebell) -->
+    <string name="guide_agachamento_goblet_kettlebell_step_1">Fique em pé com os pés um pouco mais afastados que o quadril e o kettlebell junto ao peito.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_2">Desça levando o quadril para trás e dobrando os joelhos, até onde as costas ficam retas.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_3">Empurre o chão com os pés inteiros para subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_1">Segure o kettlebell pelas laterais da alça.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_1">Tirar os calcanhares do chão.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_2">Deixar os joelhos caírem para dentro.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_3">Arredondar as costas.</string>
+
+    <!-- Elevação de joelhos pendurado na espaldar (elevacao_joelhos_pendurado_espaldar) -->
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_1">Pendure-se na espaldar com as costas encostadas nela e as pernas estendidas.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_2">Dobre os joelhos e suba até as coxas ficarem na altura do quadril.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_3">Desça as pernas devagar, sem balançar.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_1">Segure firme a barra antes de tirar os pés do apoio.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_3">Comece com poucas repetições.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_1">Balançar o corpo para subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_2">Deixar as pernas caírem de uma vez.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_3">Afastar as costas da espaldar.</string>
+
+    <!-- Panturrilha unilateral com halter (panturrilha_unilateral_halter) -->
+    <string name="guide_panturrilha_unilateral_halter_step_1">Fique em um pé só, com o halter na mão do mesmo lado e a outra mão na espaldar.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_2">Suba o calcanhar o mais alto que conseguir.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_3">Desça o calcanhar devagar e, ao terminar, repita do outro lado.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_1">Segure a espaldar só para o equilíbrio.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_2">Pare um instante no alto.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_3">Faça devagar.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_1">Dobrar o joelho para ajudar a subir.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_2">Quicar, subindo e descendo rápido.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_3">Tombar o tornozelo para fora.</string>
+
+    <!-- Roda abdominal (roda_abdominal) -->
+    <string name="guide_roda_abdominal_step_1">Ajoelhe no chão e segure a roda logo abaixo dos ombros.</string>
+    <string name="guide_roda_abdominal_step_2">Role a roda para a frente devagar, só até onde as costas ficam retas.</string>
+    <string name="guide_roda_abdominal_step_3">Puxe a roda de volta até perto dos joelhos.</string>
+    <string name="guide_roda_abdominal_tip_1">Comece com distâncias curtas.</string>
+    <string name="guide_roda_abdominal_tip_2">Firme a barriga o tempo todo.</string>
+    <string name="guide_roda_abdominal_tip_3">Use algo macio sob os joelhos.</string>
+    <string name="guide_roda_abdominal_error_1">Deixar a barriga afundar.</string>
+    <string name="guide_roda_abdominal_error_2">Ir mais longe do que consegue voltar.</string>
+    <string name="guide_roda_abdominal_error_3">Dobrar os braços.</string>
 </resources>

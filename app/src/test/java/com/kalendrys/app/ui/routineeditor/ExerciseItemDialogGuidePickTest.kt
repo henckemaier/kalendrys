@@ -211,6 +211,11 @@ class ExerciseItemDialogGuidePickTest {
         assertEquals(true, selected.getOrNull(SemanticsProperties.Selected))
         assertEquals(androidx.compose.ui.semantics.Role.RadioButton, selected.getOrNull(SemanticsProperties.Role))
         assertEquals(false, compose.onNodeWithTag("guide_option_auto").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
+        // O-b (14.26): o título do painel para o leitor.
+        assertEquals(
+            "Guia ilustrado",
+            compose.onNodeWithTag("guide_picker", useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.PaneTitle),
+        )
         assertTrue(
             "o título é cabeçalho",
             compose.onAllNodes(hasText("Guia ilustrado")).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.Heading) != null },

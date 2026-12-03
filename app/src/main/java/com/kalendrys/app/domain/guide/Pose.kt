@@ -51,9 +51,71 @@ enum class Support {
      * outro apoio, declarado à parte ([FEET_ON_FLOOR]).
      */
     SEATED_ON_BENCH,
+
+    /**
+     * Só o pé do lado [Side.NEAR] no chão (B3, lote 2): tornozelo na altura dele e o pé deitado no chão. Para quem
+     * tem o outro pé ou o outro joelho noutro apoio.
+     */
+    NEAR_FOOT_ON_FLOOR,
+
+    /**
+     * O joelho e a mão do lado [Side.FAR] no tampo do banco reto (B3, lote 2, remada unilateral): o joelho e o
+     * tornozelo com a perna deitada no tampo, a mão espalmada nele, os três dentro do comprimento.
+     */
+    FAR_KNEE_AND_HAND_ON_BENCH,
+
+    /**
+     * O peito do pé do lado [Side.FAR] no tampo do banco reto, atrás do corpo (B3, lote 2, agachamento búlgaro):
+     * o tornozelo [Skeleton.INSTEP] acima do tampo, a ponta do pé não abaixo da tábua, os dois dentro do
+     * comprimento.
+     */
+    FAR_FOOT_ON_BENCH,
+
+    /**
+     * A parte de cima das costas na borda do banco reto (B3, lote 2, elevação de quadril): a quina da frente do
+     * tampo ([Prop.FlatBench.right], [Prop.FlatBench.top]) encosta nas costas, tangente à forma do tronco, sem
+     * entrar, na metade de cima dele.
+     */
+    UPPER_BACK_ON_BENCH_EDGE,
+
+    /**
+     * Sentado no banco inclinado (B3, lote 3): o quadril no assento, dentro do comprimento dele, e as costas no
+     * encosto (o ombro [Skeleton.BACK_OFFSET] à frente da linha do encosto).
+     */
+    SEATED_ON_INCLINE_BENCH,
+
+    /**
+     * Pendurado pelas mãos (B3, lote 4): as duas mãos na barra de pendurar do espaldar ([PoseGeometry.hangBar]).
+     * Os pés ficam no ar.
+     */
+    HANGING_BY_HANDS,
+
+    /**
+     * Costas encostadas no espaldar (B3, lote 4): o quadril e o ombro à meia-largura do tronco da face dele,
+     * do lado do corpo.
+     */
+    BACK_ON_WALL_BARS,
+
+    /**
+     * A ponta do pé da frente ([Side.NEAR]) no chão, o calcanhar livre para subir (B3, lote 4, panturrilha): a sola
+     * sob a ponta no chão e a do calcanhar não abaixo dele ([PoseGeometry.sole]).
+     */
+    NEAR_TOES_ON_FLOOR,
+
+    /** A mão de trás ([Side.FAR]) numa barra do espaldar, só para o equilíbrio (B3, lote 4, panturrilha). */
+    FAR_HAND_ON_WALL_BARS,
+
+    /**
+     * Ajoelhado (B3, lote 4, roda abdominal): os dois joelhos no chão (a forma da perna encostando nele) e as pontas
+     * dos pés no chão, com os dedos dobrados.
+     */
+    KNEES_ON_FLOOR,
 }
 
-/** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */
+/**
+ * Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto, cadeira de máquina e, desde os lotes 3 e 4 da
+ * B3, banco inclinado, kettlebell, espaldar (ou barra fixa) e roda abdominal.
+ */
 sealed interface Prop {
     /**
      * Halter na mão de [side]: preso ao ponto da mão, desenhado na vista de lado como o disco visto de ponta.
@@ -79,6 +141,46 @@ sealed interface Prop {
         val pivot: Point,
         val padSide: Side = Side.NEAR,
     ) : Prop
+
+    /**
+     * Banco inclinado, visto de lado (B3, lote 3: supino inclinado, desenvolvimento sentado): assento com o tampo em
+     * y = [seatTop], de x = [seatBack] a x = [seatFront]; encosto do pé dele ([seatBack], [seatTop]) até [backTop],
+     * na inclinação que a ficha pede. Como a cadeira de máquina (14.11): a estrutura toda na camada do aparelho, e
+     * nenhuma peça nasce de articulação do corpo.
+     */
+    data class InclineBench(
+        val seatBack: Double,
+        val seatFront: Double,
+        val seatTop: Double,
+        val backTop: Point,
+    ) : Prop
+
+    /**
+     * Kettlebell seguro pela alça com as mãos de [side] (as duas mãos juntas, uma cobrindo a outra de lado): a alça
+     * na mão e o corpo dele logo abaixo, na direção do tronco ([PoseGeometry.kettlebellCenter]). Junto ao peito:
+     * tangente à frente do tronco, sem entrar nele (contato sem sobreposição, 14.11, [PoseCheck]).
+     */
+    data class Kettlebell(val side: Side) : Prop
+
+    /**
+     * Espaldar ou barra fixa, visto de lado (B3, lote 4): a coluna com as barras, vistas de ponta, a cada
+     * [Skeleton.RUNG_SPACING] de [top] para baixo. [face] é a frente das barras, do lado do corpo: o corpo fica à
+     * direita dela se [wallOnLeft] (de costas para o espaldar), senão à esquerda (de frente para ele). Com
+     * [hangReach] maior que zero, a barra de pendurar sai do alto da coluna, essa distância para o lado do corpo,
+     * presa por um braço que sai da coluna (14.11: nada nasce de articulação do corpo).
+     */
+    data class WallBars(
+        val face: Double,
+        val top: Double,
+        val wallOnLeft: Boolean = true,
+        val hangReach: Double = 0.0,
+    ) : Prop
+
+    /**
+     * Roda abdominal segura pelas mãos de [side] (B3, lote 4): o eixo dela na mão, e ela no chão (o centro a
+     * [Skeleton.WHEEL_RADIUS] do chão).
+     */
+    data class AbWheel(val side: Side) : Prop
 }
 
 /**
