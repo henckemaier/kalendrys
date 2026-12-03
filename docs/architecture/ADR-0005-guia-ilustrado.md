@@ -693,7 +693,8 @@ A T1 **não tem tela.** A tela atual continua funcionando sobre ela, sem ediçã
 2. **Valores de partida de uma série.** Dados o exercício, o número da série e as séries do
    último treino concluído da rotina: repetições, as do exercício na rotina; peso, o da mesma
    série do mesmo exercício no último treino; se lá houve menos séries, o da última feita desse
-   exercício; se o exercício não aparece lá, o da rotina.
+   exercício; se o exercício não aparece lá, o da rotina. **Série gravada sem peso no último treino
+   não conta como peso:** a partida cai para o da rotina.
 3. **Próximo exercício com série a fazer.** Dados os exercícios em ordem, as séries feitas e o
    índice atual: o primeiro índice diferente do atual, para a frente e dando a volta, que ainda
    tem série a fazer; ou nenhum.
@@ -743,3 +744,63 @@ alterado, fora a consulta nova no acesso ao banco do treino; sem dependência no
 **Limite conhecido, aceito no desenho:** mudar o peso numa série não muda o valor de partida das
 séries seguintes do mesmo treino; cada uma parte do que foi usado nela da última vez. Na vez
 seguinte, todas partem do que foi feito hoje.
+
+### 14.9 Revisão da B1 (2026-12-02)
+
+Lida em `dev/forja` (commits 15450b5, 9b019fd e 0dbb285): **aprovada para o portão 2,** sem
+ajuste que o segure, com um ajuste para a B2.
+
+**Conforme a 14.1.** Larguras por segmento no domínio, uma tabela por vista; cabeça oval, mão,
+pé com calcanhar; proporção de 7,7 cabeças. Formas cheias afiladas com círculo nas articulações,
+cores opacas (o lado de trás é mistura sólida com o fundo), camadas na ordem pedida, halter com
+anilhas e a mão por cima. Quadro por exercício, calculado no domínio, o mesmo em todos os passos,
+com proporção entre 1 e 2. Vista de frente sem encurtamento, e o modelo recusa pose de frente que
+não seja em pé. A cadeira de máquina entrou como acessório e como apoio: quadril no assento,
+costas no encosto e joelho no eixo do aparelho, que é um ponto de postura da ficha.
+
+**As três regras têm teste.** Equilíbrio: com os pés como único apoio, o centro de massa cai
+entre o calcanhar e a ponta. Travessia: tronco, pescoço, cabeça e pernas, com a largura da forma,
+não entram no banco, no assento nem no encosto além da folga de contato. Enquadramento.
+
+**Terra romeno, passo 3.** A cabeça continua à frente dos pés, e isso está certo: com o tronco
+inclinado e o quadril para trás, é o que acontece num corpo de verdade. O que não podia era o
+corpo cair para a frente, e não cai: pela conta refeita nesta revisão, o centro de massa fica
+sobre os pés nos três passos, e no passo 3 perto do calcanhar. Se o usuário voltar a estranhar,
+a resposta é inclinar menos o tronco, não mexer na regra.
+
+**Ajuste para a B2, antes de qualquer outro exercício de frente: limites por vista.** Na vista de
+frente os mesmos campos da pose mudam de sentido (o ângulo do ombro e o do quadril passam a ser
+abertura para o lado), mas os limites conferidos são os da vista de lado; a abertura do quadril
+aceita hoje vai muito além do que um corpo faz. Os limites passam a ser uma tabela por vista,
+como as larguras. Não segura o portão porque a elevação lateral está dentro de qualquer faixa
+razoável.
+
+**Para o parecer do encurtamento (B2):** decidir se a pose de frente ganha campos próprios em vez
+de reaproveitar os da vista de lado com outro sentido.
+
+**Não cobertos pela regra de travessia,** por decisão: braços, mãos, pés e halteres contra o
+aparelho, e o braço da máquina contra o corpo. Ficam para a conferência visual de cada exercício.
+
+### 14.10 Revisão da T1 (2026-12-02)
+
+Lida linha a linha em `dev/forja` (commits 894848c, aa8600b, 2ef532b e e6d0770): **aprovada com
+um ajuste,** que é a decisão abaixo.
+
+**Conforme a 14.8.** Texto do peso em decimal exato, devolvendo o mesmo formato, entre 0 e 999,
+e "não se aplica" para texto que não é número. Valores de partida e normalização em funções
+puras. Próximo exercício com série a fazer, para a frente e dando a volta. No repositório: marcar
+aceita os valores e, sem eles, grava os de partida, calculados sob a trava; corrigir série feita
+troca só repetições e peso, em treino em andamento; leitura das séries do último treino
+concluído. No acesso ao banco entrou uma atualização de duas colunas. Sem esquema, migração,
+backup ou tela alterados, e sem dependência nova. Nenhum teste da v1.12.0 mudou pela P87.
+
+**Ajuste e decisão: série sem peso no último treino.** Como entregue, a série de hoje partia sem
+peso, sem olhar a rotina. Decisão: **parte do peso da rotina.** Todo treino feito na v1.12.0
+gravou o peso que a rotina tinha na hora; quem treinou sem peso cadastrado e depois cadastrou o
+peso na rotina abriria a página nova e veria a série vazia, com o peso que acabou de cadastrar
+ignorado. O caso contrário (apagar o peso de propósito na página e querer que ele continue vazio
+na vez seguinte, com peso na rotina) é raro e se resolve apagando na rotina. O teste que afirma
+o comportamento antigo passa a afirmar o novo.
+
+**Observação, sem pedido.** Um texto com número acima de 999 conta como numérico, mas o menos e
+mais não sai do lugar. Na tela (T2), esse caso mostra o editar, como texto que não é número.
