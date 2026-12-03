@@ -110,7 +110,26 @@ enum class Support {
      * dos pés no chão, com os dedos dobrados.
      */
     KNEES_ON_FLOOR,
+
+    /**
+     * Os pés na plataforma da máquina (B3, lote 5, remada baixa): as solas, sob a ponta e sob o calcanhar, na face
+     * da plataforma ([Prop.MachineChair.footPlate]).
+     */
+    FEET_ON_PLATE,
 }
+
+/**
+ * Como o halter aparece de lado (ADR-0005 14.26, O-e). [END_ON]: de ponta, com a palma para a frente ou para cima
+ * (o desenho de sempre, o padrão). [SIDE_ON]: com a pegada neutra (palmas uma para a outra), a haste fica no plano
+ * do desenho, atravessada em relação ao antebraço, com uma anilha em cada ponta.
+ */
+enum class DumbbellGrip { END_ON, SIDE_ON }
+
+/** De que lado da perna o rolo da cadeira de máquina encosta: na frente (extensora) ou atrás (flexora, 14.19 O2). */
+enum class RollerSide { FRONT, BACK }
+
+/** O que vai na ponta do cabo: a barra (puxada) ou o puxador (remada baixa). */
+enum class CableGrip { BAR, HANDLE }
 
 /**
  * Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto, cadeira de máquina e, desde os lotes 3 e 4 da
@@ -122,24 +141,31 @@ sealed interface Prop {
      * [alongLegs]: a ficha diz que ele desce RENTE às pernas; as duas anilhas ficam à frente da linha da perna,
      * encostadas ou com folga pequena, sem cobri-la (contato sem sobreposição, ADR-0005 14.11, [PoseCheck]).
      */
-    data class Dumbbell(val side: Side, val alongLegs: Boolean = false) : Prop
+    data class Dumbbell(val side: Side, val alongLegs: Boolean = false, val grip: DumbbellGrip = DumbbellGrip.END_ON) : Prop
 
     /** Banco reto: o tampo em y = [top], de x = [left] a x = [right]. */
     data class FlatBench(val left: Double, val right: Double, val top: Double) : Prop
 
     /**
-     * Cadeira de máquina, vista de lado (cadeira extensora, flexora): assento com o tampo em y = [seatTop], de
-     * x = [seatBack] a x = [seatFront]; encosto do pé dele até [backTop]; o eixo onde o braço do aparelho gira
-     * ([pivot], na altura do joelho, sustentado por uma peça que sai da armação do assento, 14.11) e o rolo,
-     * tangente à frente da perna de [padSide] perto do tornozelo, ligado ao eixo.
+     * Cadeira de máquina, vista de lado (cadeira extensora, flexora, puxada, remada baixa): assento com o tampo em
+     * y = [seatTop], de x = [seatBack] a x = [seatFront]; encosto do pé dele até [backTop], se houver; o eixo onde o
+     * braço do aparelho gira ([pivot], na altura do joelho, sustentado por uma peça que sai da armação do assento,
+     * 14.11), se houver, e o rolo tangente à perna de [padSide] perto do tornozelo, do lado [pad] dela (na frente na
+     * extensora, atrás na flexora), ligado ao eixo. Desde o lote 5 da B3: [thighPad], o rolo que prende as coxas por
+     * cima, perto dos joelhos; [footPlate], a face da plataforma dos pés (x), se houver; [handles], as alças ao
+     * lado do assento.
      */
     data class MachineChair(
         val seatBack: Double,
         val seatFront: Double,
         val seatTop: Double,
-        val backTop: Point,
-        val pivot: Point,
+        val backTop: Point? = null,
+        val pivot: Point? = null,
         val padSide: Side = Side.NEAR,
+        val pad: RollerSide = RollerSide.FRONT,
+        val thighPad: Boolean = false,
+        val footPlate: Double? = null,
+        val handles: Boolean = true,
     ) : Prop
 
     /**
@@ -181,6 +207,14 @@ sealed interface Prop {
      * [Skeleton.WHEEL_RADIUS] do chão).
      */
     data class AbWheel(val side: Side) : Prop
+
+    /**
+     * Cabo da máquina (B3, lote 5): da polia em [pulley] até as mãos de [side], esticado e reto, com a barra ou o
+     * puxador ([grip]) nas mãos. A polia fica presa à máquina por uma coluna, do chão até a altura dela, em x =
+     * [column], DECLARADA pelo exercício fora do corpo (14.28 A1), e por um braço da coluna até a polia; tudo na
+     * camada do aparelho. Nem o cabo nem a coluna passam pelo corpo ([PoseCheck]).
+     */
+    data class Cable(val pulley: Point, val grip: CableGrip, val column: Double, val side: Side = Side.NEAR) : Prop
 }
 
 /**
@@ -199,7 +233,19 @@ data class Limbs(
     val hip: Double,
     val knee: Double,
     val ankle: Double,
-)
+    /**
+     * Encurtamento (ADR-0005 14.17), só na vista de frente: quanto cada segmento sai do plano do desenho, em graus,
+     * positivo para perto de quem vê. Padrão zero: o segmento no plano, como sempre foi. É o ângulo do segmento, não
+     * relativo ao anterior; a diferença para o anterior é a flexão, conferida contra os limites de lado.
+     */
+    val upperArmDepth: Double = 0.0,
+    val forearmDepth: Double = 0.0,
+    val thighDepth: Double = 0.0,
+    val shinDepth: Double = 0.0,
+) {
+    /** Algum segmento deste lado sai do plano do desenho. */
+    val hasDepth: Boolean get() = upperArmDepth != 0.0 || forearmDepth != 0.0 || thighDepth != 0.0 || shinDepth != 0.0
+}
 
 /**
  * Uma pose: a posição do quadril, a inclinação do tronco ([trunk], graus a partir da vertical; + para a
@@ -216,6 +262,11 @@ data class Pose(
     val props: List<Prop> = emptyList(),
     /** Vista desta pose; todos os passos de um exercício têm a mesma ([GuideEntry.view]). */
     val view: View = View.SIDE,
+    /**
+     * Encurtamento do tronco (14.17), só na vista de frente: quanto o tronco, do quadril ao ombro, sai do plano do
+     * desenho, positivo para perto de quem vê (o tronco inclinado à frente de quem olha de frente). Padrão zero.
+     */
+    val trunkDepth: Double = 0.0,
 ) {
     fun limbs(side: Side): Limbs = if (side == Side.NEAR) near else far
 }

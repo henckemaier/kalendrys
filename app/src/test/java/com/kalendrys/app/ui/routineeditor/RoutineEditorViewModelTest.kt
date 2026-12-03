@@ -455,13 +455,20 @@ class RoutineEditorViewModelTest {
 
     @Test
     fun `criacao - se Criar rotina falha o botao volta a valer`() = runTest {
-        val vm = viewModel(repository = repositoryScheduling { error("agendamento falhou") })
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val vm = viewModel(repository = repositoryScheduling { attempts.incrementAndGet(); error("agendamento falhou") })
         vm.awaitLoaded()
         vm.updateTitle("Corrida")
+        // O título já aplicado antes do Criar (sem ele, o Criar não vale e o teste não diria nada).
+        vm.awaitUi { it.canCreate }
 
         vm.create()
 
-        assertTrue(vm.awaitUi { !it.creating }.canCreate)
+        // Espera a TENTATIVA acontecer e só então o estado de depois dela: "!creating" sozinho casava com o estado
+        // de antes do Criar, ou com um intermediário sem o título (instável no CI, rodada do Lince).
+        eventually { attempts.get() == 1 }
+        val after = vm.awaitUi { !it.creating && it.canCreate }
+        assertTrue(after.canCreate)
     }
 
     @Test

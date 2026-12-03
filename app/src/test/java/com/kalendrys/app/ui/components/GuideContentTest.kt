@@ -236,6 +236,26 @@ class GuideContentTest {
     @Test
     fun `roda abdominal - escuro, fonte 2_0`() = check("roda_abdominal", ThemeMode.DARK, 2f)
 
+    // B3, lote 5.
+
+    @Test
+    fun `flexora sentada - claro, fonte 1_0`() = check("flexora_sentada", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `flexora sentada - escuro, fonte 2_0`() = check("flexora_sentada", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `puxada frontal - claro, fonte 1_0`() = check("puxada_frontal", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `puxada frontal - escuro, fonte 2_0`() = check("puxada_frontal", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `remada baixa - claro, fonte 1_0`() = check("remada_baixa_sentada", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `remada baixa - escuro, fonte 2_0`() = check("remada_baixa_sentada", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
         // Um por teste (uma composição por teste): os quatro do portão 2 e os dos lotes.
@@ -247,6 +267,7 @@ class GuideContentTest {
                 "remada_unilateral_banco", "agachamento_bulgaro_halteres", "elevacao_quadril_halter_banco",
                 "supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell",
                 "elevacao_joelhos_pendurado_espaldar", "panturrilha_unilateral_halter", "roda_abdominal",
+                "flexora_sentada", "puxada_frontal", "remada_baixa_sentada",
             ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )

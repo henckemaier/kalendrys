@@ -41,6 +41,10 @@ data class BodyPoints(
  * - braço = eixo do tronco + ombro; antebraço = braço + cotovelo;
  * - coxa = eixo do tronco + quadril; perna = coxa − joelho; pé = perna + 90° + tornozelo.
  *
+ * ENCURTAMENTO (14.17), só de frente: cada segmento pode sair do plano ([Pose.trunkDepth], [Limbs.upperArmDepth] e
+ * os outros); ele aparece com o comprimento vezes o cosseno desse ângulo, com a mesma largura. O pescoço e a cabeça
+ * seguem o tronco. A ordem do desenho de frente sai da profundidade do meio de cada segmento ([frontOrder]).
+ *
  * VISTA DE FRENTE (o corpo no plano do desenho, ADR-0005 13.7 sem encurtamento): o tronco é vertical; os
  * ombros e as articulações do quadril ficam afastados para cada lado ([Skeleton.SHOULDER_HALF_WIDTH],
  * [Skeleton.HIP_HALF_WIDTH]); o lado [Side.NEAR] fica à direita de quem vê. Por lado, com σ = +1 (NEAR) ou −1:
@@ -82,22 +86,83 @@ object PoseGeometry {
     }
 
     private fun front(pose: Pose): BodyPoints {
-        val shoulder = pose.hip + Point(0.0, Skeleton.TRUNK)
-        val neckTop = shoulder + Point(0.0, Skeleton.NECK)
-        val headCenter = neckTop + Point(0.0, Skeleton.HEAD_HALF_HEIGHT)
+        // Comprimento aparente (14.17): o comprimento vezes o cosseno de quanto o segmento sai do plano.
+        fun apparent(length: Double, depth: Double) = length * cos(rad(depth))
+        val trunkScale = cos(rad(pose.trunkDepth))
+        val shoulder = pose.hip + Point(0.0, Skeleton.TRUNK * trunkScale)
+        val neckTop = shoulder + Point(0.0, Skeleton.NECK * trunkScale)
+        val headCenter = neckTop + Point(0.0, Skeleton.HEAD_HALF_HEIGHT * trunkScale)
         fun side(limbs: Limbs, sign: Double): SidePoints {
             fun dir(angle: Double) = Point(sign * sin(rad(angle)), -cos(rad(angle)))
             val shoulderJoint = shoulder + Point(sign * Skeleton.SHOULDER_HALF_WIDTH, 0.0)
             val hipJoint = pose.hip + Point(sign * Skeleton.HIP_HALF_WIDTH, 0.0)
-            val elbow = shoulderJoint + dir(limbs.shoulder) * Skeleton.UPPER_ARM
-            val hand = elbow + dir(limbs.shoulder - limbs.elbow) * Skeleton.FOREARM
-            val knee = hipJoint + dir(limbs.hip) * Skeleton.THIGH
-            val ankle = knee + dir(limbs.hip - limbs.knee) * Skeleton.SHIN
+            val elbow = shoulderJoint + dir(limbs.shoulder) * apparent(Skeleton.UPPER_ARM, limbs.upperArmDepth)
+            val hand = elbow + dir(limbs.shoulder - limbs.elbow) * apparent(Skeleton.FOREARM, limbs.forearmDepth)
+            val knee = hipJoint + dir(limbs.hip) * apparent(Skeleton.THIGH, limbs.thighDepth)
+            val ankle = knee + dir(limbs.hip - limbs.knee) * apparent(Skeleton.SHIN, limbs.shinDepth)
             val toe = ankle + Point(sign * Skeleton.FOOT_FRONT, 0.0)
             val heel = ankle - Point(sign * Skeleton.FOOT_FRONT * 0.4, 0.0)
             return SidePoints(shoulderJoint, hipJoint, elbow, hand, knee, ankle, toe, heel)
         }
         return BodyPoints(View.FRONT, pose.hip, shoulder, neckTop, headCenter, side(pose.near, 1.0), side(pose.far, -1.0))
+    }
+
+    /**
+     * As partes do desenho de frente, na ordem fixa de hoje (pernas de trás, pernas da frente, tronco e cabeça,
+     * braços de trás, braços da frente): é a ordem de desempate de [frontOrder].
+     */
+    enum class BodyPart(val side: Side?) {
+        FAR_FOOT(Side.FAR), FAR_SHIN(Side.FAR), FAR_THIGH(Side.FAR),
+        NEAR_FOOT(Side.NEAR), NEAR_SHIN(Side.NEAR), NEAR_THIGH(Side.NEAR),
+        TRUNK(null), NECK(null), HEAD(null),
+        FAR_UPPER_ARM(Side.FAR), FAR_FOREARM(Side.FAR),
+        NEAR_UPPER_ARM(Side.NEAR), NEAR_FOREARM(Side.NEAR),
+    }
+
+    /**
+     * A profundidade (perto de quem vê, positiva) do meio de cada parte, na vista de frente (14.17): a soma dos
+     * comprimentos vezes o seno de quanto cada segmento sai do plano, a partir do quadril. O pé fica na profundidade
+     * do tornozelo.
+     */
+    fun frontDepths(pose: Pose): Map<BodyPart, Double> {
+        fun out(length: Double, depth: Double) = length * sin(rad(depth))
+        val shoulder = out(Skeleton.TRUNK, pose.trunkDepth)
+        val neckTop = shoulder + out(Skeleton.NECK, pose.trunkDepth)
+        val head = neckTop + out(Skeleton.HEAD_HALF_HEIGHT, pose.trunkDepth)
+        return buildMap {
+            put(BodyPart.TRUNK, shoulder / 2)
+            put(BodyPart.NECK, (shoulder + neckTop) / 2)
+            put(BodyPart.HEAD, head)
+            for (side in Side.entries) {
+                val l = pose.limbs(side)
+                val elbow = shoulder + out(Skeleton.UPPER_ARM, l.upperArmDepth)
+                val knee = out(Skeleton.THIGH, l.thighDepth)
+                val ankle = knee + out(Skeleton.SHIN, l.shinDepth)
+                val far = side == Side.FAR
+                put(if (far) BodyPart.FAR_UPPER_ARM else BodyPart.NEAR_UPPER_ARM, (shoulder + elbow) / 2)
+                put(if (far) BodyPart.FAR_FOREARM else BodyPart.NEAR_FOREARM, elbow + out(Skeleton.FOREARM, l.forearmDepth) / 2)
+                put(if (far) BodyPart.FAR_THIGH else BodyPart.NEAR_THIGH, knee / 2)
+                put(if (far) BodyPart.FAR_SHIN else BodyPart.NEAR_SHIN, (knee + ankle) / 2)
+                put(if (far) BodyPart.FAR_FOOT else BodyPart.NEAR_FOOT, ankle)
+            }
+        }
+    }
+
+    /**
+     * Um segmento encurtado cujo comprimento aparente é menor que a própria largura aparece como a junta (14.17): a
+     * coxa vista de ponta, na abdutora. Só para segmento com profundidade: os que estão no plano se desenham como
+     * sempre.
+     */
+    fun appearsAsJoint(apparentLength: Double, segment: Segment, view: View): Boolean =
+        apparentLength < Skeleton.widths(view, segment).start
+
+    /**
+     * A ordem do desenho de frente (14.17): do mais longe para o mais perto de quem vê, pela profundidade do meio de
+     * cada parte; empate mantém a ordem fixa de hoje ([BodyPart]). Sem encurtamento, é exatamente a ordem de hoje.
+     */
+    fun frontOrder(pose: Pose): List<BodyPart> {
+        val depth = frontDepths(pose)
+        return BodyPart.entries.sortedBy { depth.getValue(it) }
     }
 
     /**
@@ -134,7 +199,33 @@ object PoseGeometry {
         val s = p.side(chair.padSide)
         val along = (s.ankle - s.knee) * (1.0 / s.ankle.distanceTo(s.knee))
         val half = Skeleton.halfWidth(View.SIDE, Segment.SHIN, 1 - PAD_FROM_ANKLE / Skeleton.SHIN)
-        return s.ankle - along * PAD_FROM_ANKLE + front(along) * (half + PAD_RADIUS)
+        // Na frente da perna (extensora) ou atrás dela (flexora, B3 lote 5).
+        val side = if (chair.pad == RollerSide.FRONT) 1.0 else -1.0
+        return s.ankle - along * PAD_FROM_ANKLE + front(along) * ((half + PAD_RADIUS) * side)
+    }
+
+    /**
+     * O centro do rolo das coxas ([Prop.MachineChair.thighPad], B3 lote 5): por cima da coxa de
+     * [Prop.MachineChair.padSide], a [Skeleton.THIGH_PAD_AT] dela a partir do quadril, tangente a ela.
+     */
+    fun thighPad(p: BodyPoints, chair: Prop.MachineChair): Point {
+        val s = p.side(chair.padSide)
+        val along = (s.knee - s.hip) * (1.0 / s.knee.distanceTo(s.hip))
+        val half = Skeleton.halfWidth(View.SIDE, Segment.THIGH, Skeleton.THIGH_PAD_AT)
+        return s.hip + along * (Skeleton.THIGH * Skeleton.THIGH_PAD_AT) + front(along) * (half + Skeleton.THIGH_PAD_RADIUS)
+    }
+
+    /** A coluna que segura a polia do cabo (B3 lote 5): a que o exercício declara (14.28 A1). */
+    fun cableColumn(cable: Prop.Cable): Double = cable.column
+
+    /**
+     * Onde o rolo das coxas se prende à máquina (14.28 A2: nada nasce no ar nem de articulação): na coluna do cabo,
+     * na altura do rolo, quando há cabo; senão, na armação, sob o assento, no ponto mais perto sob o rolo.
+     */
+    fun thighPadAnchor(p: BodyPoints, chair: Prop.MachineChair, cable: Prop.Cable?): Point {
+        val pad = thighPad(p, chair)
+        if (cable != null) return Point(cable.column, pad.y)
+        return Point(pad.x.coerceIn(chair.seatBack, chair.seatFront), chair.seatTop - Skeleton.BENCH_THICKNESS)
     }
 
     /**
@@ -177,6 +268,19 @@ object PoseGeometry {
         return at + Point(f.y, -f.x) * Skeleton.ANKLE_HEIGHT
     }
 
+    /**
+     * As duas anilhas do halter [dumbbell] na pose [p]: de ponta, na diagonal ([dumbbellPlates] da mão); de lado
+     * (14.26), ao longo da haste, atravessada em relação ao antebraço, a [Skeleton.DUMBBELL_SIDE_HALF] da mão para
+     * cada lado.
+     */
+    fun dumbbellPlates(p: BodyPoints, dumbbell: Prop.Dumbbell): Pair<Point, Point> {
+        val s = p.side(dumbbell.side)
+        if (dumbbell.grip == DumbbellGrip.END_ON) return dumbbellPlates(s.hand)
+        val along = (s.hand - s.elbow) * (1.0 / s.hand.distanceTo(s.elbow))
+        val across = Point(-along.y, along.x) * Skeleton.DUMBBELL_SIDE_HALF
+        return (s.hand - across) to (s.hand + across)
+    }
+
     /** As duas anilhas do halter na mão [hand]: a de trás e a da frente, na diagonal ([Skeleton.DUMBBELL_DIAGONAL]). */
     fun dumbbellPlates(hand: Point): Pair<Point, Point> {
         val d = Skeleton.DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH
@@ -192,6 +296,9 @@ object PoseGeometry {
     /** Raio do rolo e distância dele ao tornozelo, subindo pela perna. */
     const val PAD_RADIUS = 0.035
     const val PAD_FROM_ANKLE = 0.045
+
+    /** A distância da coluna do cabo à polia, na remada baixa (a coluna junto da plataforma). */
+    const val CABLE_COLUMN = 0.12
 
     /** A direção de um segmento de ângulo [alpha] (graus, a partir da vertical para baixo), vista de lado. */
     fun down(alpha: Double): Point = Point(sin(rad(alpha)), -cos(rad(alpha)))

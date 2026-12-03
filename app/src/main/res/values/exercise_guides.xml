@@ -221,4 +221,37 @@
     <string name="guide_roda_abdominal_error_1">Deixar a barriga afundar.</string>
     <string name="guide_roda_abdominal_error_2">Ir mais longe do que consegue voltar.</string>
     <string name="guide_roda_abdominal_error_3">Dobrar os braços.</string>
+
+    <!-- Flexora sentada (flexora_sentada) -->
+    <string name="guide_flexora_sentada_step_1">Ajuste o aparelho ao seu corpo, com o rolo de baixo atrás das pernas, perto dos calcanhares.</string>
+    <string name="guide_flexora_sentada_step_2">Dobre os joelhos levando o rolo para baixo e para trás.</string>
+    <string name="guide_flexora_sentada_step_3">Volte devagar até estender as pernas.</string>
+    <string name="guide_flexora_sentada_tip_1">Alinhe os joelhos com o ponto em que o aparelho gira.</string>
+    <string name="guide_flexora_sentada_tip_2">Segure as alças do aparelho.</string>
+    <string name="guide_flexora_sentada_tip_3">Volte mais devagar do que dobra.</string>
+    <string name="guide_flexora_sentada_error_1">Levantar o quadril do assento.</string>
+    <string name="guide_flexora_sentada_error_2">Soltar o peso de uma vez na volta.</string>
+    <string name="guide_flexora_sentada_error_3">Usar impulso para dobrar.</string>
+
+    <!-- Puxada frontal (puxada_frontal) -->
+    <string name="guide_puxada_frontal_step_1">Ajuste o aparelho ao seu corpo e segure a barra com os braços estendidos.</string>
+    <string name="guide_puxada_frontal_step_2">Puxe a barra até a altura do queixo, levando os cotovelos para baixo.</string>
+    <string name="guide_puxada_frontal_step_3">Volte devagar até estender os braços.</string>
+    <string name="guide_puxada_frontal_tip_1">Segure a barra um pouco mais aberta que os ombros.</string>
+    <string name="guide_puxada_frontal_tip_2">Pense em levar os cotovelos para baixo.</string>
+    <string name="guide_puxada_frontal_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_puxada_frontal_error_1">Jogar o tronco para trás para puxar.</string>
+    <string name="guide_puxada_frontal_error_2">Puxar a barra atrás da cabeça.</string>
+    <string name="guide_puxada_frontal_error_3">Soltar a barra de uma vez na volta.</string>
+
+    <!-- Remada baixa sentada (remada_baixa_sentada) -->
+    <string name="guide_remada_baixa_sentada_step_1">Ajuste o aparelho ao seu corpo e sente com o tronco reto, segurando o puxador com os braços estendidos.</string>
+    <string name="guide_remada_baixa_sentada_step_2">Puxe o puxador até a barriga, levando os cotovelos para trás.</string>
+    <string name="guide_remada_baixa_sentada_step_3">Volte devagar até estender os braços, sem curvar o tronco.</string>
+    <string name="guide_remada_baixa_sentada_tip_1">Mantenha os joelhos levemente dobrados.</string>
+    <string name="guide_remada_baixa_sentada_tip_2">Puxe com os cotovelos junto ao corpo.</string>
+    <string name="guide_remada_baixa_sentada_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_remada_baixa_sentada_error_1">Jogar o tronco para trás para puxar.</string>
+    <string name="guide_remada_baixa_sentada_error_2">Curvar as costas na volta.</string>
+    <string name="guide_remada_baixa_sentada_error_3">Encolher os ombros.</string>
 </resources>

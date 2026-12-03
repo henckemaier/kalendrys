@@ -55,6 +55,13 @@ object Skeleton {
     const val DUMBBELL_DEPTH = 0.03
     const val DUMBBELL_EXTENT = DUMBBELL_RADIUS + DUMBBELL_DEPTH
 
+    /**
+     * Halter de lado ([DumbbellGrip.SIDE_ON], 14.26): do centro da mão ao centro de cada anilha, ao longo da haste.
+     * Cada anilha, vista de canto, vai [DUMBBELL_RADIUS] para cada lado da haste e tem [DUMBBELL_PLATE] de espessura.
+     */
+    const val DUMBBELL_SIDE_HALF = 0.06
+    const val DUMBBELL_PLATE = 0.022
+
     /** A diagonal do halter visto quase de ponta: a anilha da frente para a direita e para baixo (unitária). */
     val DUMBBELL_DIAGONAL = Point(0.8, -0.6)
 
@@ -67,6 +74,10 @@ object Skeleton {
     /** Espaldar: o raio de cada barra, vista de ponta, e a distância entre elas. */
     const val RUNG_RADIUS = 0.015
     const val RUNG_SPACING = 0.09
+
+    /** Rolo das coxas da cadeira de máquina: o raio, e a que fração da coxa (a partir do quadril) ele encosta. */
+    const val THIGH_PAD_RADIUS = 0.035
+    const val THIGH_PAD_AT = 0.8
 
     /** Roda abdominal: o raio dela. */
     const val WHEEL_RADIUS = 0.05

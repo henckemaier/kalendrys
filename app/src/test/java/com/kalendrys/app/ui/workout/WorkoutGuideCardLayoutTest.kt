@@ -75,7 +75,7 @@ class WorkoutGuideCardLayoutTest {
     private class Shown(val top: Float, val bottom: Float, val figure: Rect, val row: Rect, val done: Rect)
 
     /** Abre um treino com "Cadeira extensora" (3 séries), sem série feita e sem descanso. */
-    private fun open(label: String): Shown {
+    private fun open(label: String, name: String = "Cadeira extensora"): Shown {
         RuntimeEnvironment.setFontScale(1f)
         val db = testDb.db
         val (sessionId, id) = runBlocking {
@@ -84,7 +84,7 @@ class WorkoutGuideCardLayoutTest {
             )
             val id = db.exerciseItemDao().insert(
                 ExerciseItem(
-                    routineId = routineId, name = "Cadeira extensora", sets = 3, reps = 12, load = "30kg", restSeconds = 60,
+                    routineId = routineId, name = name, sets = 3, reps = 12, load = "30kg", restSeconds = 60,
                     position = 0, createdAt = 0,
                 ),
             )
@@ -137,6 +137,21 @@ class WorkoutGuideCardLayoutTest {
     @Config(sdk = [34], qualifiers = "w360dp-h752dp-port")
     fun `360x800 - figura inteira e a serie da vez com o Feito a vista`() {
         val s = open("360x800")
+        assertTrue("figura cortada: ${s.figure} entre ${s.top} e ${s.bottom}", s.inView(s.figure))
+        assertTrue("série da vez fora da vista: ${s.row}", s.inView(s.row))
+        assertTrue("Feito fora da vista: ${s.done}", s.inView(s.done))
+    }
+
+    /**
+     * 14.28: com o quadro mais alto (pendurado no espaldar) a figura cresce (até 210dp). Em 360x800 a figura
+     * inteira e a série da vez inteira, com o Feito, continuam à vista.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h752dp-port")
+    fun `360x800 com a elevacao de joelhos - figura maior inteira e a serie da vez com o Feito a vista`() {
+        val s = open("360x800 elevacao", "Elevação de joelhos pendurado na espaldar")
+        val density = compose.density.density
+        assertTrue("a figura não cresceu: ${s.figure.height / density}dp", s.figure.height / density > 160.5f)
         assertTrue("figura cortada: ${s.figure} entre ${s.top} e ${s.bottom}", s.inView(s.figure))
         assertTrue("série da vez fora da vista: ${s.row}", s.inView(s.row))
         assertTrue("Feito fora da vista: ${s.done}", s.inView(s.done))
