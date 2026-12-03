@@ -11,6 +11,8 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -122,6 +124,13 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  *   diálogo `_N_load_field` e `_N_load_save`.
  * - [currentRowModifier] vai só na linha da vez (CURRENT), além dos modificadores dela (a tela passa o pedido
  *   de rolar até a série da vez).
+ * - "Editar pesos" (ADR-0005 14.34): um botão logo abaixo das séries, alinhado ao fim, com o lápis e 48dp, em
+ *   toda página e nas três formas da tabela (fica fora da linha, que não tem lugar para mais um alvo). Abre um
+ *   diálogo com UM campo por série ("Série N"), cada um com o peso que a linha mostra (o gravado, se feita; o
+ *   ajuste da tela, se por fazer); texto livre, uma linha; em branco = sem peso. Salvar chama [onLoadEdit] só
+ *   para os campos que mudaram (feita: correção do gravado; por fazer: ajuste da tela); a rotina não muda
+ *   (P87). O digitado sobrevive a girar. Tags: o botão `${testTagPrefix}_edit_loads`; no diálogo
+ *   `_N_loads_field`, `${testTagPrefix}_loads_save` e `${testTagPrefix}_loads_cancel`.
  */
 @Composable
 fun WorkoutSetTable(
@@ -137,6 +146,7 @@ fun WorkoutSetTable(
     modifier: Modifier = Modifier,
 ) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editingAll by rememberSaveable { mutableStateOf(false) }
     val styles = TableStyles.current()
     val headers = listOf(
         R.string.workout_table_set, R.string.workout_table_reps, R.string.workout_table_load, R.string.workout_table_done,
@@ -190,7 +200,25 @@ fun WorkoutSetTable(
                     onToggle = { onToggle(row.number) },
                 )
             }
+            EditLoadsButton(exerciseName, "${testTagPrefix}_edit_loads") { editingAll = true }
         }
+    }
+
+    if (editingAll) {
+        LoadsEditDialog(
+            exerciseName = exerciseName,
+            rows = rows,
+            tagPrefix = testTagPrefix,
+            onSave = { texts ->
+                editingAll = false
+                // Só o que mudou: salvar sem mexer em nada não grava nada.
+                rows.forEach { row ->
+                    val text = texts[row.number]?.trim() ?: return@forEach
+                    if (text != row.load?.trim().orEmpty()) onLoadEdit(row.number, text)
+                }
+            },
+            onDismiss = { editingAll = false },
+        )
     }
 
     editing?.let { number ->
@@ -614,6 +642,73 @@ private fun DoneButton(row: SetRowState, exerciseName: String, totalSets: Int, t
             SetStatus.PENDING -> Box(circle.background(colors.surface).border(ROW_BORDER, colors.outlineVariant, CircleShape))
         }
     }
+}
+
+/** "Editar pesos", abaixo das séries, alinhado ao fim: lápis, texto e 48dp; o leitor diz de qual exercício. */
+@Composable
+private fun EditLoadsButton(exerciseName: String, tag: String, onClick: () -> Unit) {
+    val description = stringResource(R.string.workout_table_edit_loads_description, exerciseName)
+    Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.fillMaxWidth()) {
+        TextButton(
+            onClick = onClick,
+            modifier = Modifier
+                .heightIn(min = STEP_TOUCH)
+                .semantics { contentDescription = description }
+                .testTag(tag),
+        ) {
+            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.workout_table_edit_loads), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+/**
+ * O diálogo de "Editar pesos" (14.34): um campo por série, com o peso que a linha mostra, rolando quando não
+ * cabe. [onSave] recebe o texto de cada série (número → texto); quem chama aplica só o que mudou.
+ */
+@Composable
+private fun LoadsEditDialog(
+    exerciseName: String,
+    rows: List<SetRowState>,
+    tagPrefix: String,
+    onSave: (Map<Int, String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // O digitado sobrevive a girar: uma lista de textos na ordem das séries.
+    var texts by rememberSaveable { mutableStateOf(ArrayList(rows.map { it.load?.trim().orEmpty() })) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workout_table_loads_dialog_title, exerciseName)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                rows.forEachIndexed { i, row ->
+                    OutlinedTextField(
+                        value = texts.getOrElse(i) { "" },
+                        onValueChange = { value -> texts = ArrayList(texts).also { if (i < it.size) it[i] = value } },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.workout_table_set_number, row.number)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${tagPrefix}_${row.number}_loads_field"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(rows.mapIndexed { i, row -> row.number to texts.getOrElse(i) { "" } }.toMap()) },
+                modifier = Modifier.testTag("${tagPrefix}_loads_save"),
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("${tagPrefix}_loads_cancel")) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

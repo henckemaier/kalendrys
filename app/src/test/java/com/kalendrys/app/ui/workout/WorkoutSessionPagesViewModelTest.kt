@@ -210,6 +210,30 @@ class WorkoutSessionPagesViewModelTest {
     }
 
     @Test
+    fun `Editar pesos - 22,5 kg por fazer grava ao marcar, a feita e corrigida sozinha, e a rotina nao muda (14_34)`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 3)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(handle(sessionId))
+        vm.uiState.await { it.exercises.isNotEmpty() }
+        vm.toggleSet(supino, 1)
+        eventually { db.workoutDao().setsOf(sessionId).size == 1 }
+        vm.uiState.await { it.rows(supino)[0].done }
+
+        // O que o diálogo faz ao salvar: editLoad só nas séries que mudaram.
+        vm.editLoad(supino, 1, "21 kg")
+        vm.editLoad(supino, 2, "22,5 kg")
+        eventually { db.workoutDao().setsOf(sessionId).single().load == "21 kg" }
+        val state = vm.uiState.await { it.rows(supino)[1].values.load == "22,5 kg" }
+        assertEquals("a série 3 não mudou", "20 kg", state.rows(supino)[2].values.load)
+
+        vm.toggleSet(supino, 2)
+        eventually { db.workoutDao().setsOf(sessionId).size == 2 }
+        assertEquals(listOf("21 kg", "22,5 kg"), db.workoutDao().setsOf(sessionId).sortedBy { it.setNumber }.map { it.load })
+        assertEquals("a rotina não muda (P87)", "20 kg", db.exerciseItemDao().byRoutine(routineId).single().load)
+    }
+
+    @Test
     fun `o ajuste ainda nao gravado sobrevive a recriacao`() = runTest {
         val routineId = routine()
         val supino = exercise(routineId, "Supino", sets = 2)

@@ -38,6 +38,15 @@
     <!-- Diálogo de editar o peso (%1$d = número da série). -->
     <string name="workout_table_load_dialog_title">Peso da série %1$d</string>
 
+    <!-- "Editar pesos" (ADR-0005 14.34): o botão abaixo das séries e o diálogo com um campo por série. -->
+    <string name="workout_table_edit_loads">Editar pesos</string>
+    <!-- Leitor de tela: %1$s = o nome do exercício. -->
+    <string name="workout_table_edit_loads_description">Editar pesos de %1$s</string>
+    <!-- Título do diálogo: %1$s = o nome do exercício. -->
+    <string name="workout_table_loads_dialog_title">Pesos de %1$s</string>
+    <!-- Rótulo de cada campo do diálogo: %1$d = o número da série. -->
+    <string name="workout_table_set_number">Série %1$d</string>
+
     <!-- T3 (ADR-0005 14.16): o cartão com desenho e o guia completo. -->
     <!-- Ação do leitor de tela na área do passo do cartão (tocar passa ao passo seguinte). -->
     <string name="guide_next_step">Próximo passo</string>
