@@ -1483,3 +1483,35 @@ desenho:
   mão legíveis em 320dp; embaixo, calcanhar no chão e o boneco sem parecer cair para trás.
 - **Banco inclinado:** tem de parecer da mesma família do banco reto, e a escora não pode parecer
   atravessar o corpo.
+
+### 14.26 Teste da onda 1 no emulador: decisões (2026-12-03)
+
+Aprovado no emulador: o cartão e o guia completo no treino e na tela da rotina; os aceites de 360
+por 800 e 360 por 640 da 14.22; 320dp com fonte 2.0, paisagem e os dois temas; a regressão da T2;
+o lote 1 sem travessia. **Com o leitor de tela de verdade, o passo é lido depois da ação,** e o
+foco vai a "Fechar" ao abrir o guia e volta a "Como fazer" ao fechar: o risco registrado na
+14.16 para o cartão não se confirmou.
+
+| # | Achado | Decisão |
+|---|---|---|
+| D1 | O passo do cartão se perde ao girar quando a página não está à vista | Corrigir: o passo de cada exercício é guardado **fora da página,** num estado da tela por exercício (14.3: estado só de tela, guardado) |
+| F1 | O fim do descanso não é dito com o guia completo aberto: o anúncio mora na janela da tela, coberta pela do diálogo | **Corrigir, uma tentativa.** O guia completo, quando aberto no treino, leva dentro dele o mesmo anúncio fora da vista (o mesmo texto, a mesma regra da 14.13). Só a janela à frente fala, então não há anúncio dobrado. Se o leitor de verdade continuar sem falar, vira limite conhecido, sem segunda tentativa. Fechar o guia depois do fim não anuncia nada: o cartão de descanso já sumiu, e isso fica |
+| O-a | No diálogo pequeno do "Como fazer" (o da v1.12.0), ícones brancos na barra de status | **Não entra.** Vista a captura: os ícones estão sobre o véu escuro do diálogo e se leem. É o comportamento de todos os diálogos pequenos do app desde antes; não é o caso da 14.22, que era ícone branco sobre fundo claro |
+| O-b | Ao abrir, o guia completo é anunciado como "Kalendrys" | Corrigir: o diálogo de tela cheia diz o seu título ao leitor (o nome do exercício no guia; "Guia ilustrado" na lista de escolha) |
+| O-c | A altura do cartão muda com o número de linhas da frase, e a tabela sobe e desce a cada toque | Corrigir: o cartão reserva a altura da **frase mais longa do exercício;** a tabela não se mexe ao trocar de passo. Vale em qualquer tamanho de fonte |
+| O-d | Trocar o tamanho da tela com a página aberta deixa a série da vez cortada até rolar | Limite conhecido. Girar não tem o problema; o caso é redimensionar a janela, que é assunto do layout adaptativo da v1.14.0 |
+| O-e | Rosca martelo idêntica à rosca direta nos três passos | **Corrigir no motor: a pegada do halter passa a ser desenhada** (abaixo) |
+| O-f | Na rosca alternada, o halter do braço parado some atrás da coxa | Corrigir: o braço de trás fica levemente à frente (até 10 graus), igual em todos os passos, para os dois halteres aparecerem. Continua "ao lado do corpo" |
+
+**Pegada do halter.** De lado, o halter com a palma para a frente ou para cima é visto de ponta
+(o desenho de hoje). Com a pegada neutra, a haste fica no plano do desenho: vê-se a haste, com
+uma anilha em cada ponta, atravessada em relação ao antebraço. É geometria certa, e é a única
+diferença visível entre os pares que hoje saem iguais.
+
+- O halter ganha a pegada: de ponta (padrão, nada muda nos exercícios já aprovados) ou de lado.
+- De lado: rosca martelo; supino com halteres pegada neutra (hoje **idêntico ao supino reto,**
+  pelo código); tríceps testa. Na rosca alternada, de lado no passo 1 e de ponta no passo 2: é
+  o "virando a palma para cima" da ficha aparecendo no desenho.
+- Enquadramento, contato e travessia passam a usar o tamanho do halter visto de lado.
+- Teste: nenhum par de exercícios do catálogo tem todos os passos iguais.
+- Entra numa entrega própria da frente do boneco, antes do lote 6.
