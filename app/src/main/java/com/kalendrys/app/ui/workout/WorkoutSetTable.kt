@@ -86,7 +86,8 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  * diálogo de editar o peso (aberto e o texto digitado), que o componente abre e fecha.
  *
  * - Cada linha: número; menos/mais das repetições (1 a [SetValues.MAX_REPS]); o peso com menos/mais quando o
- *   texto é numérico ([WeightText]) e cabe no limite, senão o texto (ou "Sem peso") e Editar; o Feito.
+ *   texto é numérico ([WeightText]) e cabe no limite, com a unidade embaixo do número em letra menor (só
+ *   apresentação; lido inteiro), senão o texto (ou "Sem peso") e Editar; o Feito.
  *   Tocar no peso numérico também abre o editar.
  * - Linha da vez em destaque (borda primária); feita com fundo de container; por fazer com o Feito desligado.
  * - Layout (14.4): se número, repetições, peso e Feito não cabem lado a lado na largura, repetições e peso
@@ -96,7 +97,8 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  *   os valores são regiões vivas (lidos depois de cada toque); o Feito é caixa de seleção com a descrição da
  *   série e o estado "feita"/"não feita". O cabeçalho é só visual.
  * - Tags: Feito `${testTagPrefix}_N`; linha `_N_row`; repetições `_N_reps`, `_N_reps_minus`, `_N_reps_plus`;
- *   peso `_N_load`, `_N_load_minus`, `_N_load_plus`, `_N_load_edit`; no diálogo `_N_load_field` e `_N_load_save`.
+ *   peso `_N_load`, `_N_load_minus`, `_N_load_plus`, `_N_load_edit` (e `_N_load_number`/`_N_load_unit`); no
+ *   diálogo `_N_load_field` e `_N_load_save`.
  * - [currentRowModifier] vai só na linha da vez (CURRENT), além dos modificadores dela (a tela passa o pedido
  *   de rolar até a série da vez).
  */
@@ -131,7 +133,9 @@ fun WorkoutSetTable(
             val load = maxOf(
                 rows.maxOfOrNull { row ->
                     val shown = LoadShown.of(row.load)
-                    if (shown.stepper) STEP_TOUCH * 2 + width(shown.text, styles.value) else width(shown.text.ifEmpty { noLoad }, styles.noLoad) + STEP_TOUCH
+                    if (shown.stepper) {
+                        STEP_TOUCH * 2 + maxOf(width(shown.number, styles.value), if (shown.unit.isEmpty()) 0.dp else width(shown.unit, styles.unit))
+                    } else width(shown.text.ifEmpty { noLoad }, styles.noLoad) + STEP_TOUCH
                 } ?: 0.dp,
                 width(headers[2], styles.header),
             )
@@ -181,7 +185,7 @@ fun WorkoutSetTable(
 /** Larguras das colunas quando tudo cabe numa linha; `null` = repetições e peso em duas linhas. */
 private class Columns(val number: Dp, val reps: Dp, val load: Dp, val done: Dp)
 
-private class TableStyles(val header: TextStyle, val number: TextStyle, val value: TextStyle, val noLoad: TextStyle) {
+private class TableStyles(val header: TextStyle, val number: TextStyle, val value: TextStyle, val unit: TextStyle, val noLoad: TextStyle) {
     companion object {
         @Composable
         fun current(): TableStyles {
@@ -190,6 +194,7 @@ private class TableStyles(val header: TextStyle, val number: TextStyle, val valu
                 header = typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
                 number = typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 value = typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                unit = typography.labelMedium,
                 noLoad = typography.bodyMedium,
             )
         }
@@ -197,15 +202,23 @@ private class TableStyles(val header: TextStyle, val number: TextStyle, val valu
 }
 
 /** O que a coluna do peso mostra: menos/mais só quando o texto é numérico e um dos passos muda algo. */
-private class LoadShown(val text: String, val stepper: Boolean, val canDecrease: Boolean, val canIncrease: Boolean) {
+private class LoadShown(
+    val text: String,
+    val stepper: Boolean,
+    val canDecrease: Boolean,
+    val canIncrease: Boolean,
+    val number: String = text,
+    val unit: String = "",
+) {
     companion object {
         fun of(load: String?): LoadShown {
             val text = load?.trim().orEmpty()
-            if (!WeightText.isNumeric(text)) return LoadShown(text, stepper = false, canDecrease = false, canIncrease = false)
+            val (number, unit) = WeightText.split(text)
+                ?: return LoadShown(text, stepper = false, canDecrease = false, canIncrease = false)
             val down = WeightText.step(text, -1) != text
             val up = WeightText.step(text, +1) != text
             // Acima de 999 nenhum passo muda: fica com o editar.
-            return LoadShown(text, stepper = down || up, canDecrease = down, canIncrease = up)
+            return LoadShown(text, stepper = down || up, canDecrease = down, canIncrease = up, number = number, unit = unit)
         }
     }
 }
@@ -351,10 +364,20 @@ private fun LoadCell(
                     .heightIn(min = STEP_TOUCH)
                     .clip(RoundedCornerShape(STEP_RADIUS))
                     .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onEditRequest)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .semantics {
+                        // Lido inteiro ("20 kg"), embora a unidade fique embaixo.
+                        contentDescription = shown.text
+                        liveRegion = LiveRegionMode.Polite
+                    }
                     .testTag("${tag}_load"),
             ) {
-                Text(shown.text, style = styles.value, textAlign = TextAlign.Center)
+                // A unidade embaixo do número, menor (A2 do Esquadro, 14.12): a linha cabe em 360dp.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { hideFromAccessibility() }) {
+                    Text(shown.number, style = styles.value, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_number"))
+                    if (shown.unit.isNotEmpty()) {
+                        Text(shown.unit, style = styles.unit, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_unit"))
+                    }
+                }
             }
             StepButton(
                 icon = Icons.Filled.Add,
