@@ -258,9 +258,11 @@ data class Limbs(
     val knee: Double,
     val ankle: Double,
     /**
-     * Encurtamento (ADR-0005 14.17), só na vista de frente: quanto cada segmento sai do plano do desenho, em graus,
+     * Encurtamento (ADR-0005 14.17), na vista de frente: quanto cada segmento sai do plano do desenho, em graus,
      * positivo para perto de quem vê. Padrão zero: o segmento no plano, como sempre foi. É o ângulo do segmento, não
-     * relativo ao anterior; a diferença para o anterior é a flexão, conferida contra os limites de lado.
+     * relativo ao anterior; a diferença para o anterior é a flexão, conferida contra os limites de lado. Na vista de
+     * lado (14.32), só os braços: a profundidade é a abertura do braço para o lado dele (o da frente para quem vê, o de
+     * trás para longe), e os dois lados de um exercício simétrico declaram o mesmo número.
      */
     val upperArmDepth: Double = 0.0,
     val forearmDepth: Double = 0.0,

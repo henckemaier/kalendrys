@@ -2,7 +2,7 @@
 
 - **Nome:** Crucifixo invertido com halteres
 - **Chave:** `crucifixo_invertido_halteres`
-- **Vista:** de frente
+- **Vista:** de lado
 - **Acessórios:** halter
 
 ## Posição inicial
