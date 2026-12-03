@@ -3,6 +3,7 @@ package com.kalendrys.app.ui.workout
 import android.content.Context
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -197,6 +198,76 @@ class WorkoutGuideCardTest {
         restorer.emulateSavedInstanceStateRestore()
         waitFor { exists("guide_step_area") }
         assertEquals(step(2), stepState())
+    }
+
+    private fun positionIs(text: String) =
+        compose.onNodeWithTag("workout_position", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().contains(text)
+
+    @Test
+    fun `D1 - girar com a pagina do passo FORA da vista nao perde o passo (reteste da Coruja)`() {
+        val restorer = StateRestorationTester(compose)
+        showSession(restorer)
+        stepArea().performClick()
+        waitFor { stepState() == step(2) }
+        // Próximo, Anterior, Próximo: fica na página 2, com a página 1 fora da vista.
+        compose.onNodeWithTag("workout_next").performClick()
+        waitFor { positionIs("2 de 2") }
+        compose.onNodeWithTag("workout_previous").performClick()
+        waitFor { positionIs("1 de 2") && exists("guide_step_area") }
+        compose.onNodeWithTag("workout_next").performClick()
+        waitFor { positionIs("2 de 2") && !exists("guide_step_area") }
+
+        // Girar para paisagem e voltar (o estado guardado e restaurado).
+        restorer.emulateSavedInstanceStateRestore()
+        waitFor { positionIs("2 de 2") }
+
+        compose.onNodeWithTag("workout_previous").performClick()
+        waitFor { positionIs("1 de 2") && exists("guide_step_area") }
+        assertEquals("o passo da página 1 voltou ao 1", step(2), stepState())
+    }
+
+    @Test
+    fun `O-c - a tabela fica no mesmo lugar nos tres passos (o cartao reserva a frase mais longa)`() {
+        val (extensora, _) = showSession()
+        fun tableTop() = compose.onNodeWithTag("workout_set_${extensora}_1_row", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        val tops = mutableListOf(tableTop())
+        repeat(2) { i ->
+            stepArea().performClick()
+            waitFor { stepState() == step(i + 2) }
+            tops += tableTop()
+        }
+        assertEquals("a tabela pulou entre os passos: $tops", 1, tops.toSet().size)
+        // Só a frase do passo atual se vê (as outras estão no mesmo lugar, transparentes e fora da leitura).
+        assertEquals(1, compose.onAllNodes(hasTestTag("guide_step_sentence"), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `O-b - o guia completo tem o nome do exercicio como titulo do painel`() {
+        showSession()
+        compose.onNodeWithTag("workout_how_to_open").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor { exists("exercise_guide_dialog") }
+        val pane = compose.onNodeWithTag("exercise_guide_dialog", useUnmergedTree = true).fetchSemanticsNode().config
+        assertEquals("Cadeira extensora", pane.getOrNull(SemanticsProperties.PaneTitle))
+    }
+
+    @Test
+    fun `F1 - com o guia aberto no treino, o fim do descanso e anunciado dentro dele, e o que ja tinha sido dito ao abrir nao se repete`() {
+        val (extensora, _) = showSession()
+        compose.onNodeWithTag("workout_set_${extensora}_1").performClick()
+        waitFor { exists("workout_rest") }
+        compose.onNodeWithTag("workout_how_to_open").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor { exists("exercise_guide_rest_announcement") }
+        val node = { compose.onNodeWithTag("exercise_guide_rest_announcement", useUnmergedTree = true).fetchSemanticsNode().config }
+        assertEquals(LiveRegionMode.Polite, node().getOrNull(SemanticsProperties.LiveRegion))
+        // Ao abrir: o "Descanso de 1 min começou" já foi dito na tela; aqui fica vazio.
+        assertEquals("", node().getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty())
+
+        // O descanso acaba com o guia aberto: o anúncio de fim sai pela região do guia.
+        clock.advanceBy(java.time.Duration.ofSeconds(61))
+        waitFor { node().getOrNull(SemanticsProperties.Text)?.joinToString() == "Descanso terminou" }
+        // E fica fora da vista: 1dp, recortado.
+        val bounds = compose.onNodeWithTag("exercise_guide_rest_announcement", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("o anúncio aparece: $bounds", bounds.width <= 4f && bounds.height <= 4f)
     }
 
     @Test

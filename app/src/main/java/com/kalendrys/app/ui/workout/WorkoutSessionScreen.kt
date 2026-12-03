@@ -68,6 +68,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -175,6 +176,11 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
     var guideFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var completed by rememberSaveable { mutableStateOf<String?>(null) }
+    // D1 (14.26): o passo do cartão de cada exercício, guardado FORA da página, acima do pager: a página que sai
+    // da composição (longe da vista) não leva o passo junto, e ele sobrevive a girar.
+    var guideSteps by rememberSaveable(stateSaver = GuideStepsSaver) { mutableStateOf(emptyMap<Long, Int>()) }
+    // F1 (14.26): o texto do anúncio do descanso, o mesmo da barra de baixo, para o guia completo falar por ele.
+    var restAnnouncement by remember { mutableStateOf("") }
 
     val animationsOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -221,6 +227,7 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 pagerState = pagerState,
                 completed = completed,
                 oneBand = compactHeight,
+                onAnnouncement = { restAnnouncement = it },
                 onPrevious = { goTo(pagerState.currentPage - 1) },
                 onNext = { goTo(pagerState.currentPage + 1) },
             )
@@ -242,6 +249,8 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 landscapeFigureHeight = (windowHeightDp() * LANDSCAPE_FIGURE_FRACTION).dp,
                 isShown = pagerState.settledPage == page,
                 focusHeaderOnShow = pageChanged,
+                step = guideSteps[exercise.item.id] ?: 0,
+                onStepChange = { guideSteps = guideSteps + (exercise.item.id to it) },
                 onOpenGuide = { guideFor = exercise.item.id },
                 onRepsStep = { n, d -> viewModel.stepReps(exercise.item.id, n, d) },
                 onLoadStep = { n, d -> viewModel.stepLoad(exercise.item.id, n, d) },
@@ -265,6 +274,7 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 sideBySide = compactHeight,
                 onDismiss = { guideFor = null },
                 restClock = { GuideRestClock(state) },
+                restAnnouncement = restAnnouncement,
             )
         } else {
             GuideDialog(name = item.name, guide = item.guide, onDismiss = { guideFor = null })
@@ -465,6 +475,8 @@ private fun ExercisePage(
     landscapeFigureHeight: Dp,
     isShown: Boolean,
     focusHeaderOnShow: Boolean,
+    step: Int,
+    onStepChange: (Int) -> Unit,
     onOpenGuide: () -> Unit,
     onRepsStep: (Int, Int) -> Unit,
     onLoadStep: (Int, Int) -> Unit,
@@ -481,9 +493,8 @@ private fun ExercisePage(
             currentRow.bringIntoView()
         }
     }
-    // T3 (14.16): com entrada do catálogo, o cartão com desenho; o passo é estado só de tela, guardado por
-    // página (sobrevive a girar e a ir e voltar entre as páginas), e começa no 1. Sem entrada, o cartão da T2.
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    // T3 (14.16): com entrada do catálogo, o cartão com desenho; o passo ([step]) é estado só de tela, guardado
+    // acima do pager por exercício (D1, 14.26), e começa no 1. Sem entrada, o cartão da T2.
     val entry = exercise.guide
     val guideTexts = remember(entry) { entry?.let { GuideTexts.of(it.key) } }
     val card = @Composable { modifier: Modifier ->
@@ -492,7 +503,7 @@ private fun ExercisePage(
                 entry = entry,
                 texts = guideTexts,
                 step = step,
-                onNextStep = { step = (step + 1) % entry.steps.size },
+                onNextStep = { onStepChange((step + 1) % entry.steps.size) },
                 onOpenGuide = onOpenGuide,
                 maxFigureHeight = if (landscape) minOf(landscapeFigureHeight, FIGURE_MAX_HEIGHT) else FIGURE_MAX_HEIGHT,
                 modifier = modifier,
@@ -627,6 +638,7 @@ private fun SessionBottomBar(
     pagerState: PagerState,
     completed: String?,
     oneBand: Boolean,
+    onAnnouncement: (String) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
@@ -650,6 +662,8 @@ private fun SessionBottomBar(
         restEndsAt = restEndsAt,
         restStartedAt = state.restStartedAt,
     )
+    val latestOnAnnouncement by rememberUpdatedState(onAnnouncement)
+    LaunchedEffect(announcement) { latestOnAnnouncement(announcement) }
     val remaining = restEndsAt?.let { RestTimer.remainingMillis(it, now) } ?: 0L
     val total = maxOf((state.restExerciseSeconds ?: 0) * 1000L, remaining)
     val fraction = if (total > 0) remaining.toFloat() / total else 0f
@@ -1086,6 +1100,12 @@ private fun SkipRestButton(onSkip: () -> Unit) {
             .semantics { contentDescription = description },
     ) { Text(stringResource(R.string.workout_rest_skip), maxLines = 1) }
 }
+
+/** Guarda o passo de cada exercício (id → passo) como lista plana, que o estado salvo da tela aceita (D1). */
+private val GuideStepsSaver = Saver<Map<Long, Int>, ArrayList<Long>>(
+    save = { steps -> ArrayList(steps.flatMap { (id, step) -> listOf(id, step.toLong()) }) },
+    restore = { flat -> flat.chunked(2).associate { (id, step) -> id to step.toInt() } },
+)
 
 /** Releitura do relógio enquanto o descanso corre. */
 private const val TICK_MS = 250L

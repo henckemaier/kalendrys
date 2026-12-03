@@ -19,7 +19,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,6 +51,11 @@ import com.kalendrys.app.ui.theme.Spacing
  *
  * O voltar do sistema fecha. Exercício sem entrada não usa este: abre o diálogo pequeno da v1.12.0.
  *
+ * F1 da 14.26: aberto no treino, o guia leva dentro o anúncio do descanso ([restAnnouncement], o mesmo texto da
+ * tela), numa região viva mínima fora da vista: só a janela da frente fala, então não há anúncio dobrado. Só
+ * fala o que MUDA com ele aberto (o texto de antes de abrir não é repetido), e fechar não anuncia nada.
+ * O-b: o nome do exercício é o título do painel ([paneTitle]) para o leitor.
+ *
  * A1 da 14.22: a janela do diálogo é outra janela, desenhada atrás das barras do sistema; os ícones da barra de
  * estado e da de navegação seguem o TEMA (escuros no claro, claros no escuro), e não o padrão da janela, que os
  * deixava brancos sobre o fundo claro.
@@ -56,6 +69,7 @@ fun ExerciseGuideDialog(
     sideBySide: Boolean,
     onDismiss: () -> Unit,
     restClock: (@Composable () -> Unit)? = null,
+    restAnnouncement: String? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -66,8 +80,25 @@ fun ExerciseGuideDialog(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxSize()
+                .semantics { paneTitle = name }
                 .testTag("exercise_guide_dialog"),
         ) {
+            if (restAnnouncement != null) {
+                // O que já estava dito ao abrir não se repete; só o que mudar com o guia aberto.
+                val atOpen = remember { restAnnouncement }
+                Box(modifier = Modifier.size(1.dp).clipToBounds()) {
+                    Text(
+                        text = if (restAnnouncement == atOpen) "" else restAnnouncement,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Transparent,
+                        // O próprio texto com 1dp, além da caixa recortada: fora da vista em qualquer janela.
+                        modifier = Modifier
+                            .size(1.dp)
+                            .testTag("exercise_guide_rest_announcement")
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
             Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
