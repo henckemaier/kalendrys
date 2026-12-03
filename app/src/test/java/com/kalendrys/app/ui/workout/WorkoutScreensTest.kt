@@ -333,7 +333,11 @@ class WorkoutScreensTest {
         val (sessionId, supino, _) = showSession()
         compose.onNodeWithTag("workout_set_${supino}_1_reps_minus").performClick()
         compose.onNodeWithTag("workout_set_${supino}_1_load_plus").performClick()
-        waitFor { compose.onAllNodes(hasText("21kg")).fetchSemanticsNodes().isNotEmpty() }
+        // A tabela mostra "21" com "kg" embaixo (A2 da T2); o leitor lê o peso inteiro.
+        waitFor {
+            compose.onNodeWithTag("workout_set_${supino}_1_load", useUnmergedTree = true).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() == "21kg"
+        }
 
         setBox(supino, 1).performClick()
         waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.singleOrNull()?.let { it.reps to it.load } == (9 to "21kg") }
