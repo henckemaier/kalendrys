@@ -56,12 +56,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -109,9 +107,10 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  *   3. senão, repetições e peso em duas linhas (repetições em cima), com o Feito ao lado, SEM o cabeçalho de
  *      colunas: cada valor leva a sua legenda embaixo ("repetições"; a unidade, ou "peso").
  * - Leitor de tela: cada linha é um grupo; menos/mais dizem o que fazem ("Diminuir repetições da série 3");
- *   os valores dizem o que são e de qual série ("Repetições da série 2: 10", "Peso da série 2: 22 kg") e são
- *   regiões vivas (lidos depois de cada toque); o Feito é caixa de seleção com a descrição da série e o estado
- *   "feita"/"não feita". Cabeçalho, número da série e legendas são só visuais.
+ *   os valores dizem o que são e de qual série ("Repetições da série 2: 10", "Peso da série 2: 22 kg"); o valor
+ *   atual é o estado dos botões menos/mais ("11 repetições", "22 kg"), lido depois de cada toque. Sem região
+ *   viva (anunciava a página nova ao trocar de página). O Feito é caixa de seleção com a descrição da série e
+ *   o estado "feita"/"não feita". Cabeçalho, número da série e legendas são só visuais.
  * - Tags: Feito `${testTagPrefix}_N`; linha `_N_row`; repetições `_N_reps`, `_N_reps_minus`, `_N_reps_plus`;
  *   peso `_N_load`, `_N_load_minus`, `_N_load_plus`, `_N_load_edit` (e `_N_load_number`/`_N_load_unit`); no
  *   diálogo `_N_load_field` e `_N_load_save`.
@@ -304,7 +303,8 @@ private fun SetRow(
                 RepsCell(row, styles, tag, legend = false, onRepsStep, Modifier.width(columns.reps))
                 LoadCell(row, styles, tag, unitBeside = layout.unitBeside, legend = false, onLoadStep, onLoadEditRequest, Modifier.width(columns.load))
             } else {
-                Column(Modifier.weight(1f)) {
+                // Respiro em cima e embaixo: a legenda de baixo não encosta na borda da linha.
+                Column(Modifier.weight(1f).padding(vertical = STACKED_PADDING)) {
                     RepsCell(row, styles, tag, legend = true, onRepsStep, Modifier.fillMaxWidth())
                     LoadCell(row, styles, tag, unitBeside = false, legend = true, onLoadStep, onLoadEditRequest, Modifier.fillMaxWidth())
                 }
@@ -316,24 +316,26 @@ private fun SetRow(
 
 /** A legenda embaixo de um valor, em duas linhas (14.13): só visual, centrada na largura toda da célula. */
 @Composable
-private fun Legend(text: String, style: TextStyle) {
+private fun Legend(text: String, style: TextStyle, tag: String? = null) {
     Text(
         text = text,
         style = style,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().semantics { hideFromAccessibility() },
+        modifier = Modifier.fillMaxWidth().semantics { hideFromAccessibility() }.then(tag?.let { Modifier.testTag(it) } ?: Modifier),
     )
 }
 
 @Composable
 private fun RepsCell(row: SetRowState, styles: TableStyles, tag: String, legend: Boolean, onStep: (Int) -> Unit, modifier: Modifier) {
     val description = stringResource(R.string.workout_table_reps_spoken, row.number, row.reps)
+    val value = pluralStringResource(R.plurals.workout_table_reps_state, row.reps, row.reps)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StepButton(
                 icon = Icons.Filled.Remove,
                 label = stringResource(R.string.workout_table_reps_decrease, row.number),
+                value = value,
                 enabled = row.reps > 1,
                 tag = "${tag}_reps_minus",
                 onStep = { onStep(-1) },
@@ -346,13 +348,13 @@ private fun RepsCell(row: SetRowState, styles: TableStyles, tag: String, legend:
                     .weight(1f)
                     .semantics {
                         contentDescription = description
-                        liveRegion = LiveRegionMode.Polite
                     }
                     .testTag("${tag}_reps"),
             )
             StepButton(
                 icon = Icons.Filled.Add,
                 label = stringResource(R.string.workout_table_reps_increase, row.number),
+                value = value,
                 enabled = row.reps < SetValues.MAX_REPS,
                 tag = "${tag}_reps_plus",
                 onStep = { onStep(+1) },
@@ -383,6 +385,7 @@ private fun LoadCell(
                 StepButton(
                     icon = Icons.Filled.Remove,
                     label = stringResource(R.string.workout_table_load_decrease, row.number),
+                    value = shown.text,
                     enabled = shown.canDecrease,
                     tag = "${tag}_load_minus",
                     onStep = { onStep(-1) },
@@ -394,8 +397,7 @@ private fun LoadCell(
                         .weight(1f)
                         .semantics {
                             contentDescription = description
-                            liveRegion = LiveRegionMode.Polite
-                        }
+                            }
                         .testTag("${tag}_load"),
                 ) {
                     val number = @Composable {
@@ -421,6 +423,7 @@ private fun LoadCell(
                 StepButton(
                     icon = Icons.Filled.Add,
                     label = stringResource(R.string.workout_table_load_increase, row.number),
+                    value = shown.text,
                     enabled = shown.canIncrease,
                     tag = "${tag}_load_plus",
                     onStep = { onStep(+1) },
@@ -435,8 +438,7 @@ private fun LoadCell(
                         .weight(1f)
                         .semantics {
                             contentDescription = description
-                            liveRegion = LiveRegionMode.Polite
-                        }
+                            }
                         .testTag("${tag}_load"),
                 )
                 EditButton(label = stringResource(R.string.workout_table_load_edit, row.number), tag = "${tag}_load_edit", onClick = onEditRequest)
@@ -444,7 +446,7 @@ private fun LoadCell(
         }
         if (legend) {
             val text = if (shown.stepper && shown.unit.isNotEmpty()) shown.unit else loadLegend
-            Legend(text, styles.legend)
+            Legend(text, styles.legend, tag = if (shown.stepper && shown.unit.isNotEmpty()) "${tag}_load_unit" else null)
         }
     }
 }
@@ -456,7 +458,7 @@ private fun LoadCell(
  * o leitor, o toque duplo dá um passo.
  */
 @Composable
-private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, tag: String, onStep: () -> Unit) {
+private fun StepButton(icon: ImageVector, label: String, value: String, enabled: Boolean, tag: String, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val step by rememberUpdatedState(onStep)
     Box(
@@ -493,6 +495,9 @@ private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, tag: 
             }
             .semantics {
                 contentDescription = label
+                // O valor atual como estado do botão: o leitor o lê quando muda no botão focado (depois de cada
+                // toque), sem região viva, que anunciava os valores da página nova ao trocar de página.
+                stateDescription = value
                 role = Role.Button
                 if (enabled) {
                     onClick {
@@ -633,4 +638,5 @@ private val ROW_RADIUS = 14.dp
 private val ROW_BORDER = 2.dp
 private val ROW_GAP = 6.dp
 private val UNIT_GAP = 4.dp
+private val STACKED_PADDING = 6.dp
 private const val DISABLED_ALPHA = 0.38f

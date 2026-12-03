@@ -20,6 +20,11 @@
     <!-- %2$s = o peso como escrito ("22 kg", "corporal") ou workout_table_no_load_spoken. -->
     <string name="workout_table_load_spoken">Peso da série %1$d: %2$s</string>
     <string name="workout_table_no_load_spoken">sem peso</string>
+    <!-- Estado dos botões menos/mais das repetições: o valor atual, lido depois de cada toque. -->
+    <plurals name="workout_table_reps_state">
+        <item quantity="one">%1$d repetição</item>
+        <item quantity="other">%1$d repetições</item>
+    </plurals>
 
     <!-- Legendas embaixo dos valores quando a tabela está em duas linhas (14.13). -->
     <plurals name="workout_table_reps_legend">

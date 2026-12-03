@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -269,17 +268,26 @@ class WorkoutSetTableTest {
         assertEquals("não feita", current[SemanticsProperties.StateDescription])
     }
 
+    private fun state(suffix: String) = node(suffix).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
     @Test
-    fun `o valor das repeticoes e regiao viva e muda depois do toque`() {
+    fun `o valor e o estado dos botoes e muda depois do toque, sem regiao viva`() {
         show(applySteps = true)
-        val before = node("2_reps").fetchSemanticsNode().config
-        assertEquals(LiveRegionMode.Polite, before[SemanticsProperties.LiveRegion])
-        assertEquals("Repetições da série 2: 10", before[SemanticsProperties.ContentDescription].joinToString())
+        assertTrue(
+            "nenhuma região viva na tabela",
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
+        )
+        assertEquals("Repetições da série 2: 10", description("2_reps"))
+        assertEquals("10 repetições", state("2_reps_plus"))
+        assertEquals("10 repetições", state("2_reps_minus"))
+        assertEquals("20 kg", state("2_load_plus"))
+        assertEquals("20 kg", state("2_load_minus"))
         node("2_reps_plus").performClick()
         compose.waitForIdle()
         node("2_reps").assertTextEquals("11")
         assertEquals("Repetições da série 2: 11", description("2_reps"))
-        assertEquals(LiveRegionMode.Polite, node("2_load").fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+        assertEquals("11 repetições", state("2_reps_plus"))
+        assertEquals("11 repetições", state("2_reps_minus"))
         // E o Feito já descreve o valor novo.
         assertEquals("Supino reto, série 2 de 4, 11 repetições, 20 kg", description("2"))
     }
@@ -323,7 +331,9 @@ class WorkoutSetTableTest {
             for (suffix in listOf("${n}_reps_minus", "${n}_reps_plus", "$n")) {
                 val b = bounds(suffix)
                 assertTrue("$suffix fora da largura: $b", b.left >= 0f && b.right <= rootWidth + 1)
-                assertTrue("$suffix menor que 48dp: $b", b.width >= px48 && b.height >= px48)
+                // O tamanho do nó, não o recorte da tela (a última linha pode ficar abaixo, para rolar).
+                val size = node(suffix).fetchSemanticsNode().size
+                assertTrue("$suffix menor que 48dp: $size", size.width >= px48 && size.height >= px48)
             }
         }
         // O Feito da série da vez à vista, com 48dp de toque.
@@ -407,6 +417,9 @@ class WorkoutSetTableTest {
         val number = bounds("2_load_number")
         val unit = bounds("2_load_unit")
         assertTrue("kg embaixo de 20", unit.top >= number.bottom - 1)
+        val gap = (row.bottom - unit.bottom) / d
+        println("RESPIRO 360dp 20 kg uma linha: unidade_ate_a_borda=${gap}dp")
+        assertTrue("a unidade fica >= 4dp acima da borda de baixo: ${gap}dp", gap >= 4f)
         node("2_load_number").assertTextEquals("20")
         node("2_load_unit").assertTextEquals("kg")
         assertEquals("Peso da série 2: 20 kg", description("2_load"))
@@ -427,6 +440,20 @@ class WorkoutSetTableTest {
         val number = bounds("2_load_number")
         val unit = bounds("2_load_unit")
         assertTrue("kg ao lado de 22,5: $number $unit", unit.left >= number.right - 1 && unit.top < number.bottom && number.top < unit.bottom)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h740dp-port")
+    fun `360dp fonte 1_0, 100 repeticoes e 120 kg - a unidade nao encosta na borda de baixo`() {
+        val rows = listOf(
+            row(1, reps = 100, load = "120 kg", status = SetStatus.DONE, canToggle = true),
+            row(2, reps = 100, load = "120 kg", status = SetStatus.CURRENT, canToggle = true),
+        )
+        val stacked = checkLayout(ThemeMode.LIGHT, 1f, rows + listOf(row(3, reps = 100, load = "120 kg"), row(4, reps = 100, load = "120 kg")))
+        val gap = (bounds("2_row").bottom - bounds("2_load_unit").bottom) / compose.density.density
+        println("RESPIRO 360dp 100/120 kg: duas_linhas=$stacked unidade_ate_a_borda=${gap}dp")
+        assertTrue("a unidade fica >= 4dp acima da borda de baixo: ${gap}dp", gap >= 4f)
     }
 
     @Test
