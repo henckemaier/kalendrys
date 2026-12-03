@@ -397,11 +397,17 @@ object PoseCheck {
                 if (plates.entersRect(l, r, bottom, top)) add("halter ${dumbbell.side} atravessa o banco")
             }
         }
-        // O cabo esticado não passa pela cabeça, pelo pescoço nem pelo tronco ("barra sempre à frente do rosto").
+        // O cabo esticado não passa pela cabeça, pelo pescoço nem pelo tronco ("barra sempre à frente do rosto"); a
+        // coluna do cabo e o braço dela até a polia não passam por nenhuma forma do corpo (14.28 A1).
         for (cable in pose.props.filterIsInstance<Prop.Cable>()) {
             val hand = p.side(cable.side).hand
-            for ((name, shape) in bodyShapes(p).filter { it.first in listOf("tronco", "pescoço", "cabeça") }) {
-                if (shape.entersSegment(cable.pulley, hand)) add("cabo atravessa $name")
+            val column = Point(cable.column, 0.0)
+            val columnTop = Point(cable.column, cable.pulley.y)
+            for ((name, shape) in bodyShapes(p)) {
+                if (name in listOf("tronco", "pescoço", "cabeça") && shape.entersSegment(cable.pulley, hand)) add("cabo atravessa $name")
+                if (shape.entersSegment(column, columnTop) || shape.entersSegment(columnTop, cable.pulley)) {
+                    add("$name atravessa a coluna do cabo")
+                }
             }
         }
         if (chair?.pivot != null) {

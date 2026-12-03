@@ -285,6 +285,36 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `coluna do cabo - declarada fora do corpo, e a travessia a confere contra o corpo (14_28 A1)`() {
+        for (key in listOf("puxada_frontal", "remada_baixa_sentada")) {
+            GuideCatalog.find(key)!!.steps.forEach { step ->
+                assertTrue("$key: ${PoseCheck.problems(step.pose)}", PoseCheck.problems(step.pose).none { "coluna" in it })
+            }
+        }
+        // A coluna onde ficava (0,12 à frente da polia) passa pelas coxas da puxada.
+        val pull = GuideCatalog.find("puxada_frontal")!!.steps[0].pose
+        val old = pull.props.map { if (it is Prop.Cable) it.copy(column = it.pulley.x + 0.12) else it }
+        assertProblem(pull.copy(props = old), "coxa atravessa a coluna do cabo")
+        // Na remada baixa nada muda: a coluna 0,12 à frente da polia.
+        val row = GuideCatalog.find("remada_baixa_sentada")!!.steps[0].pose.props.filterIsInstance<Prop.Cable>().single()
+        assertEquals(row.pulley.x + 0.12, row.column, 1e-12)
+    }
+
+    @Test
+    fun `rolo das coxas - preso a coluna na puxada e a armacao na flexora (14_28 A2)`() {
+        val pull = GuideCatalog.find("puxada_frontal")!!.steps[0].pose
+        val pullChair = pull.props.filterIsInstance<Prop.MachineChair>().single()
+        val cable = pull.props.filterIsInstance<Prop.Cable>().single()
+        val anchor = PoseGeometry.thighPadAnchor(PoseGeometry.points(pull), pullChair, cable)
+        assertEquals("na coluna", cable.column, anchor.x, 1e-12)
+        val curl = GuideCatalog.find("flexora_sentada")!!.steps[0].pose
+        val curlChair = curl.props.filterIsInstance<Prop.MachineChair>().single()
+        val frame = PoseGeometry.thighPadAnchor(PoseGeometry.points(curl), curlChair, null)
+        assertTrue("fora da armação", frame.x in curlChair.seatBack..curlChair.seatFront)
+        assertEquals(curlChair.seatTop - Skeleton.BENCH_THICKNESS, frame.y, 1e-12)
+    }
+
+    @Test
     fun `pes na plataforma - as solas na face dela`() {
         val row = GuideCatalog.find("remada_baixa_sentada")!!.steps[0].pose
         assertEquals(emptyList<String>(), PoseCheck.problems(row, bilateral = true))

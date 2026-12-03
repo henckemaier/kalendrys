@@ -28,6 +28,9 @@ internal object GuideCatalogLot5 {
     /** Puxada: o braço estendido para cima, um pouco à frente da vertical (a barra à frente do rosto). */
     private const val PULLDOWN_ARM = 172.0
 
+    /** Puxada: a coluna do cabo, à frente da pessoa, além das pontas dos pés (14.28 A1). */
+    private const val PULLDOWN_COLUMN = 1.0
+
     /** Assento na altura de um banco, para a puxada; baixo, para a remada. */
     private const val PULLDOWN_SEAT = 0.25
     private const val ROW_SEAT = 0.12
@@ -117,7 +120,8 @@ internal object GuideCatalogLot5 {
         // A barra no queixo: abaixo do centro da cabeça e à frente do rosto, com a mão inteira à frente dele.
         val head = shoulder + up(PULLDOWN_TRUNK) * (Skeleton.NECK + Skeleton.HEAD_HALF_HEIGHT)
         val chin = head - up(PULLDOWN_TRUNK) * 0.045 + front(PULLDOWN_TRUNK) * (Skeleton.HEAD_HALF_WIDTH + Skeleton.HAND_RADIUS + 0.02)
-        val cable = Prop.Cable(pulley = top + Point(0.0, 0.10), grip = CableGrip.BAR)
+        // A coluna à frente, além das pontas dos pés (14.28 A1), e o braço dela até a polia, acima da cabeça.
+        val cable = Prop.Cable(pulley = top + Point(0.0, 0.10), grip = CableGrip.BAR, column = PULLDOWN_COLUMN)
         val chair = Prop.MachineChair(
             seatBack = hip.x - 0.12,
             seatFront = hip.x + 0.12,
@@ -169,7 +173,7 @@ internal object GuideCatalogLot5 {
         val (thigh, shin) = Reach.twoLink(hip, ankle, Skeleton.THIGH, Skeleton.SHIN)
         val shoulder = hip + Point(0.0, Skeleton.TRUNK)
         val pulley = Point(plate - 0.05, 0.30)
-        val cable = Prop.Cable(pulley = pulley, grip = CableGrip.HANDLE)
+        val cable = Prop.Cable(pulley = pulley, grip = CableGrip.HANDLE, column = pulley.x + PoseGeometry.CABLE_COLUMN)
         val chair = Prop.MachineChair(
             seatBack = hip.x - 0.12,
             seatFront = hip.x + 0.12,

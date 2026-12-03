@@ -210,10 +210,11 @@ sealed interface Prop {
 
     /**
      * Cabo da máquina (B3, lote 5): da polia em [pulley] até as mãos de [side], esticado e reto, com a barra ou o
-     * puxador ([grip]) nas mãos. A polia fica presa à máquina por uma coluna própria ([PoseGeometry.cableColumn]),
-     * na camada do aparelho; o cabo não passa pela cabeça nem pelo tronco ([PoseCheck]).
+     * puxador ([grip]) nas mãos. A polia fica presa à máquina por uma coluna, do chão até a altura dela, em x =
+     * [column], DECLARADA pelo exercício fora do corpo (14.28 A1), e por um braço da coluna até a polia; tudo na
+     * camada do aparelho. Nem o cabo nem a coluna passam pelo corpo ([PoseCheck]).
      */
-    data class Cable(val pulley: Point, val grip: CableGrip, val side: Side = Side.NEAR) : Prop
+    data class Cable(val pulley: Point, val grip: CableGrip, val column: Double, val side: Side = Side.NEAR) : Prop
 }
 
 /**

@@ -338,10 +338,11 @@ private class Figure(
             line(pivot, PoseGeometry.machinePad(p, chair), LEVER, c)
             scope.drawCircle(c, px(LEVER), at(pivot))
         }
-        // O rolo das coxas: um poste da armação, sob a coxa, até o rolo (o rolo vem por cima, em [machinePad]).
+        // O rolo das coxas: preso à coluna do cabo, se houver, ou à armação sob o assento (14.28 A2); o rolo vem
+        // por cima, em [machinePad].
         if (chair.thighPad) {
-            val pad = PoseGeometry.thighPad(p, chair)
-            line(Point(pad.x, frame), pad, LEG, c)
+            val cable = pose.props.filterIsInstance<Prop.Cable>().firstOrNull()
+            line(PoseGeometry.thighPadAnchor(p, chair, cable), PoseGeometry.thighPad(p, chair), LEG, c)
         }
         // A plataforma dos pés: a base vai até ela, e a face dela é onde as solas encostam.
         chair.footPlate?.let { plate ->

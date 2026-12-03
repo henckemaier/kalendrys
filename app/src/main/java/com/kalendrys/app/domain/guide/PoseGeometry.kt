@@ -150,8 +150,18 @@ object PoseGeometry {
         return s.hip + along * (Skeleton.THIGH * Skeleton.THIGH_PAD_AT) + front(along) * (half + Skeleton.THIGH_PAD_RADIUS)
     }
 
-    /** A coluna que segura a polia do cabo (B3 lote 5): esse tanto à frente da polia, do chão até a altura dela. */
-    fun cableColumn(cable: Prop.Cable): Double = cable.pulley.x + CABLE_COLUMN
+    /** A coluna que segura a polia do cabo (B3 lote 5): a que o exercício declara (14.28 A1). */
+    fun cableColumn(cable: Prop.Cable): Double = cable.column
+
+    /**
+     * Onde o rolo das coxas se prende à máquina (14.28 A2: nada nasce no ar nem de articulação): na coluna do cabo,
+     * na altura do rolo, quando há cabo; senão, na armação, sob o assento, no ponto mais perto sob o rolo.
+     */
+    fun thighPadAnchor(p: BodyPoints, chair: Prop.MachineChair, cable: Prop.Cable?): Point {
+        val pad = thighPad(p, chair)
+        if (cable != null) return Point(cable.column, pad.y)
+        return Point(pad.x.coerceIn(chair.seatBack, chair.seatFront), chair.seatTop - Skeleton.BENCH_THICKNESS)
+    }
 
     /**
      * O centro do corpo do kettlebell seguro pela mão de [side] (B3, lote 3): abaixo da mão, ao longo do tronco,
@@ -222,7 +232,7 @@ object PoseGeometry {
     const val PAD_RADIUS = 0.035
     const val PAD_FROM_ANKLE = 0.045
 
-    /** A distância da coluna do cabo à polia. */
+    /** A distância da coluna do cabo à polia, na remada baixa (a coluna junto da plataforma). */
     const val CABLE_COLUMN = 0.12
 
     /** A direção de um segmento de ângulo [alpha] (graus, a partir da vertical para baixo), vista de lado. */
