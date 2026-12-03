@@ -1403,3 +1403,44 @@ dois temas) e a passagem com o leitor de tela, que são o aceite 6 da 14.15.
 
 **Observação.** Com chave desconhecida, nenhuma opção da lista aparece selecionada; a linha do
 diálogo já diz "Sem ilustração (guia indisponível nesta versão)". Aceito.
+
+### 14.24 Revisão do lote 2, pelo código (2026-12-03)
+
+Lido em `dev/forja`, commit 6ba874f: remada unilateral no banco, agachamento búlgaro com halteres
+e elevação de quadril com halter no banco. **Código aprovado; o lote só fecha com as capturas,**
+que ficaram pendentes (o emulador estava em uso).
+
+Chave, nome, vista e acessórios como nas fichas. O desenho não mudou. Onde a ficha prende uma
+ponta (pé no chão, pé no banco, costas na borda) e move o quadril, os ângulos do meio saem de
+uma conta de alcance de dois segmentos (`Reach`), e não de números soltos: é o critério 4 da
+14.17 cumprido por construção, e passa a ser o jeito de fazer nos lotes seguintes.
+
+**Apoios novos,** cada um com a sua conferência: um pé só no chão; joelho e mão de trás no
+tampo; peito do pé de trás no tampo; parte de cima das costas na borda do banco, esta pela
+regra de contato da 14.11 (tangente, sem entrar, na metade de cima do tronco, do lado das
+costas).
+
+**Duas mudanças em regra existente, aceitas.**
+
+1. **Equilíbrio: pé no banco conta como pé.** No búlgaro o pé de trás carrega parte do peso; a
+   base vai dele à ponta do pé da frente. Com os dois pés no chão o resultado é o de antes.
+2. **Travessia: com joelho e mão de trás no banco, a perna da frente não é conferida contra o
+   banco.** Ela fica ao lado dele, mais perto de quem vê, e é desenhada na frente. A exceção
+   vale só com esse apoio declarado e só para essa perna; sem o apoio, a perna é pega (há teste).
+
+**Escolhas.**
+
+| Escolha | Decisão |
+|---|---|
+| Remada com o tronco a 70 graus da vertical; braço de apoio na cor apagada | Aceito: é o "quase paralelo ao chão" da ficha, e o apagado é o do lado de trás |
+| Búlgaro com o pé de trás a 62 graus para trás e para baixo | Aceito. É a direção do pé, escolhida para a **articulação** do tornozelo ficar dentro do limite; a tabela de limites não mudou |
+| Elevação de quadril com o banco visto da ponta e o tronco girando sobre a borda; destaque nas coxas | Aceito: a ficha diz "lateral do banco", e de lado isso é o banco visto da ponta. O boneco não tem segmento de quadril; a coxa é o mais próximo |
+
+**O que olhar nas capturas** (não dá para saber pelo código):
+
+- búlgaro: a ponta do pé de trás pode descer até dentro da tábua do banco; o pé é do lado de
+  trás e fica coberto pelo banco, mas tem de se ler como pé apoiado, não como pé atravessado;
+- remada: a perna da frente passando por cima do banco tem de se ler como "ao lado";
+- elevação de quadril, embaixo: a forma do quadril encostada no chão não pode aparecer abaixo
+  da linha do chão; e o banco, mais baixo que nos outros exercícios (0,22 contra 0,25), não deve
+  parecer outro aparelho.
