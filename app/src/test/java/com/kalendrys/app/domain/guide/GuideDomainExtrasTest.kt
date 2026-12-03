@@ -410,6 +410,25 @@ class GuideDomainExtrasTest {
         }
     }
 
+    @Test
+    fun `de frente com profundidade - o ombro alem do limite de abertura e recusado dos dois lados da faixa, e dentro dela passa (14_35)`() {
+        // As poses de frente em que o lado tem alguma profundidade (a abdutora): nelas a abertura é a que sobra no
+        // plano. Antes da correção, um ombro a 181 graus voltava para dentro da conta e passava.
+        val poses = catalogPoses().filter { (_, _, pose) -> pose.view == View.FRONT && armOutOfPlane(pose.near) }
+        assertTrue("há pose de frente com profundidade no catálogo", poses.isNotEmpty())
+        val limits = PoseLimits.FRONT.shoulder
+        for ((name, _, pose) in poses) {
+            fun shoulderProblems(angle: Double) =
+                PoseCheck.problems(pose.copy(near = pose.near.copy(shoulder = angle))).filter { it.contains("NEAR ombro") && it.contains("fora de") }
+            for (out in listOf(limits.max + 1, limits.max + 45, limits.min - 1, limits.min - 45)) {
+                assertTrue("$name: ombro a $out passou", shoulderProblems(out).isNotEmpty())
+            }
+            for (inside in listOf(limits.min, 0.0, 45.0, 90.0, 91.0, 135.0, limits.max - 1, limits.max)) {
+                assertEquals("$name: ombro a $inside é possível", emptyList<String>(), shoulderProblems(inside))
+            }
+        }
+    }
+
     // --- Quadro -------------------------------------------------------------------------------------
 
     @Test
