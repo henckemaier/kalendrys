@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -92,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -103,6 +105,10 @@ import com.kalendrys.app.domain.RestTimer
 import com.kalendrys.app.ui.components.AppScaffold
 import com.kalendrys.app.ui.components.ConfirmDialog
 import com.kalendrys.app.ui.components.EmptyState
+import com.kalendrys.app.ui.components.ExerciseGuideDialog
+import com.kalendrys.app.ui.components.FIGURE_MAX_HEIGHT
+import com.kalendrys.app.ui.components.GuideStepCard
+import com.kalendrys.app.ui.components.GuideTexts
 import com.kalendrys.app.ui.components.LocalAppClock
 import com.kalendrys.app.ui.components.bottomBarInsets
 import com.kalendrys.app.ui.components.isCompactHeight
@@ -233,6 +239,7 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 position = page,
                 total = state.exercises.size,
                 landscape = compactHeight,
+                landscapeFigureHeight = (windowHeightDp() * LANDSCAPE_FIGURE_FRACTION).dp,
                 isShown = pagerState.settledPage == page,
                 focusHeaderOnShow = pageChanged,
                 onOpenGuide = { guideFor = exercise.item.id },
@@ -244,8 +251,24 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
         }
     }
 
-    state.exercises.firstOrNull { it.item.id == guideFor }?.item?.let { item ->
-        GuideDialog(name = item.name, guide = item.guide, onDismiss = { guideFor = null })
+    state.exercises.firstOrNull { it.item.id == guideFor }?.let { exercise ->
+        val item = exercise.item
+        val entry = exercise.guide
+        val texts = entry?.let { GuideTexts.of(it.key) }
+        if (entry != null && texts != null) {
+            // T3 (14.16): o guia completo, com o tempo do descanso enquanto ele corre.
+            ExerciseGuideDialog(
+                name = item.name,
+                entry = entry,
+                texts = texts,
+                notes = item.guide,
+                sideBySide = compactHeight,
+                onDismiss = { guideFor = null },
+                restClock = { GuideRestClock(state) },
+            )
+        } else {
+            GuideDialog(name = item.name, guide = item.guide, onDismiss = { guideFor = null })
+        }
     }
     val session = state.session
     if (confirmDiscard && session != null) {
@@ -439,6 +462,7 @@ private fun ExercisePage(
     position: Int,
     total: Int,
     landscape: Boolean,
+    landscapeFigureHeight: Dp,
     isShown: Boolean,
     focusHeaderOnShow: Boolean,
     onOpenGuide: () -> Unit,
@@ -455,6 +479,26 @@ private fun ExercisePage(
             withFrameNanos {}
             withFrameNanos {}
             currentRow.bringIntoView()
+        }
+    }
+    // T3 (14.16): com entrada do catálogo, o cartão com desenho; o passo é estado só de tela, guardado por
+    // página (sobrevive a girar e a ir e voltar entre as páginas), e começa no 1. Sem entrada, o cartão da T2.
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    val entry = exercise.guide
+    val guideTexts = remember(entry) { entry?.let { GuideTexts.of(it.key) } }
+    val card = @Composable { modifier: Modifier ->
+        if (entry != null && guideTexts != null) {
+            GuideStepCard(
+                entry = entry,
+                texts = guideTexts,
+                step = step,
+                onNextStep = { step = (step + 1) % entry.steps.size },
+                onOpenGuide = onOpenGuide,
+                maxFigureHeight = if (landscape) minOf(landscapeFigureHeight, FIGURE_MAX_HEIGHT) else FIGURE_MAX_HEIGHT,
+                modifier = modifier,
+            )
+        } else {
+            HowToCard(item.guide, onOpenGuide, modifier)
         }
     }
     val table = @Composable { modifier: Modifier ->
@@ -524,11 +568,11 @@ private fun ExercisePage(
         )
         if (landscape) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
-                HowToCard(item.guide, onOpenGuide, Modifier.weight(1f))
+                card(Modifier.weight(1f))
                 table(Modifier.weight(1.4f))
             }
         } else {
-            HowToCard(item.guide, onOpenGuide, Modifier.padding(top = Spacing.m))
+            card(Modifier.padding(top = Spacing.m))
             table(Modifier.padding(top = Spacing.m))
         }
     }
@@ -816,6 +860,44 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEnd
 }
 
 /**
+ * O tempo do descanso no topo do guia completo (14.16): o guia cobre a tela, então, enquanto um descanso
+ * corre, ele mostra o que falta (só o tempo, sem botões), com a mesma leitura do relógio da tela. Parado, nada.
+ */
+@Composable
+private fun GuideRestClock(state: WorkoutSessionViewModel.UiState) {
+    val clock = LocalAppClock.current
+    val restEndsAt = state.session?.restEndsAt
+    val now by produceState(clock.nowMillis(), restEndsAt) {
+        value = clock.nowMillis()
+        while (restEndsAt != null && value < restEndsAt) {
+            delay(TICK_MS)
+            value = clock.nowMillis()
+        }
+    }
+    if (restEndsAt == null || !RestTimer.isRunning(restEndsAt, now)) return
+    val remainingMillis = RestTimer.remainingMillis(restEndsAt, now)
+    val remaining = stringResource(R.string.workout_rest_remaining, restDurationLabel((remainingMillis + 999) / 1000))
+    val description = state.restExerciseName?.let { "${stringResource(R.string.workout_rest_title, it)}, $remaining" } ?: remaining
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.padding(end = Spacing.s),
+    ) {
+        Text(
+            text = clockLabel(remainingMillis),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier
+                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                .testTag("exercise_guide_rest")
+                .semantics { contentDescription = description },
+        )
+    }
+}
+
+/**
  * O cartão do descanso (14.2, protótipo): "Descanso · exercício", o tempo grande, "+30 s" e "Pular" (48dp) e a
  * barra do tempo. Cores do tema invertidas (escuro no tema claro, claro no escuro). Os botões ficam ao lado
  * do texto só se sobra para o texto a largura do relógio e a do botão mais largo; senão descem (BUG2 da W5).
@@ -1010,6 +1092,9 @@ private const val TICK_MS = 250L
 
 /** Quanto o aviso "X concluído" fica na tela. */
 private const val COMPLETED_MS = 2_600L
+
+/** Em paisagem, a figura do cartão fica limitada a esta fração da altura da janela (14.16). */
+private const val LANDSCAPE_FIGURE_FRACTION = 0.4f
 
 /** Linhas do "Como fazer" no cartão (o guia inteiro abre no botão). */
 private const val HOW_TO_PREVIEW_LINES = 3

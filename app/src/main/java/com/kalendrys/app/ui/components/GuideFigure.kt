@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,7 +57,8 @@ fun GuideFigure(pose: Pose, highlight: Set<Segment>, viewport: GuideViewport, mo
         equipment = lerp(MaterialTheme.colorScheme.outline, background, 0.25f),
         floor = MaterialTheme.colorScheme.outline,
     )
-    val points = PoseGeometry.points(pose)
+    // A geometria da pose uma vez por passo mostrado, não a cada quadro nem a cada recomposição (14.16).
+    val points = remember(pose) { PoseGeometry.points(pose) }
     Canvas(
         modifier = modifier
             .fillMaxWidth()

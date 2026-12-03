@@ -19,6 +19,8 @@ import com.kalendrys.app.domain.SetValues
 import com.kalendrys.app.domain.WeightText
 import com.kalendrys.app.domain.WorkoutRules
 import com.kalendrys.app.domain.WorkoutSetValues
+import com.kalendrys.app.domain.guide.GuideEntry
+import com.kalendrys.app.domain.guide.GuideMatch
 import com.kalendrys.app.reminder.GatedRestAlerts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,13 +74,18 @@ class WorkoutSessionViewModel(
      */
     data class SetRow(val number: Int, val values: SetValues, val done: Boolean, val current: Boolean, val canToggle: Boolean)
 
-    /** Um exercício no modo treino: as séries feitas (números), a próxima, a que pode ser desmarcada e as linhas. */
+    /**
+     * Um exercício no modo treino: as séries feitas (números), a próxima, a que pode ser desmarcada, as linhas e
+     * o [guide] ilustrado do catálogo, resolvido aqui pela regra da 14.15 ([GuideMatch]); a tela não consulta o
+     * catálogo (14.16). Null: sem ilustração (o cartão da T2).
+     */
     data class ExerciseState(
         val item: ExerciseItem,
         val done: Set<Int>,
         val next: Int?,
         val undoable: Int?,
         val rows: List<SetRow> = emptyList(),
+        val guide: GuideEntry? = null,
     ) {
         val doneCount: Int get() = done.count { it in 1..item.sets }
         val isComplete: Boolean get() = next == null
@@ -143,7 +150,9 @@ class WorkoutSessionViewModel(
                     session = s,
                     exercises = items.map { item -> exerciseState(item, sets, last, draft) },
                     doneSets = sets.size,
-                    restStartedAt = s.restExerciseId?.let { id -> sets.filter { it.exerciseId == id }.maxOfOrNull { it.doneAt } },
+                    // N2 do QA (ADR-0005 14.21): a série que abriu o descanso é a de MAIOR NÚMERO do exercício do
+                    // descanso, e não a de maior hora (o relógio do aparelho pode andar para trás entre duas séries).
+                    restStartedAt = s.restExerciseId?.let { id -> sets.filter { it.exerciseId == id }.maxByOrNull { it.setNumber }?.doneAt },
                 )
             }
         }
@@ -167,7 +176,9 @@ class WorkoutSessionViewModel(
                 SetRow(n, values, done = false, current = n == next, canToggle = n == next)
             }
         }
-        return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows)
+        // Até a B4 trazer a coluna catalogKey, a chave é nula: o guia sai só pelo nome (14.16).
+        val guide = GuideMatch.resolve(item.name, catalogKey = null)
+        return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows, guide = guide)
     }
 
     /**
@@ -184,16 +195,30 @@ class WorkoutSessionViewModel(
                 exercise.next -> {
                     // A1 da revisão da T2: o ajuste mais recente é o do rascunho (síncrono); a linha do uiState pode
                     // estar um toque atrás (+1 no peso e Feito logo em seguida gravaria o peso antigo).
-                    val values = drafts.value[exerciseId to setNumber] ?: exercise.rows.firstOrNull { it.number == setNumber }?.values
+                    val key = exerciseId to setNumber
+                    val values = drafts.value[key] ?: exercise.rows.firstOrNull { it.number == setNumber }?.values
                     if (!workouts.markSet(sessionId, exerciseId, setNumber, values)) return@launch
-                    updateDrafts { it - (exerciseId to setNumber) }
+                    // N1 do QA: daqui em diante um ajuste desta série é correção do gravado, mesmo antes de a tela
+                    // mostrá-la feita ([change]). E o ajuste tocado ENQUANTO ela era gravada (foi para o rascunho)
+                    // não se perde: se o rascunho difere do gravado, vira correção antes de o rascunho sair.
+                    justMarked += key
+                    corrections.withLock {
+                        val pending = drafts.value[key]?.normalized()
+                        if (pending != null && pending != values?.normalized()) {
+                            workouts.correctSet(sessionId, exerciseId, setNumber, pending)
+                        }
+                        updateDrafts { it - key }
+                    }
                     val after = workouts.setsOf(sessionId)
                     if (WorkoutRules.nextSet(exercise.item, after) == null) {
                         val items = state.exercises.map { it.item }
                         _events.send(ExerciseDone(exercise.item.name, WorkoutRules.nextExerciseWithSetToDo(items, after, index)))
                     }
                 }
-                exercise.undoable -> workouts.unmarkSet(sessionId, exerciseId, setNumber)
+                exercise.undoable -> {
+                    justMarked -= exerciseId to setNumber
+                    workouts.unmarkSet(sessionId, exerciseId, setNumber)
+                }
             }
         }
     }
@@ -213,7 +238,8 @@ class WorkoutSessionViewModel(
 
     private fun change(exerciseId: Long, setNumber: Int, transform: (SetValues) -> SetValues) {
         val row = uiState.value.exercises.firstOrNull { it.item.id == exerciseId }?.rows?.firstOrNull { it.number == setNumber } ?: return
-        if (row.done) {
+        // N1: marcada agora e a tela ainda não sabe: já é série feita.
+        if (row.done || (exerciseId to setNumber) in justMarked) {
             // Série feita: uma correção por vez, sempre sobre o que está GRAVADO (toques seguidos não se perdem
             // esperando a tela atualizar).
             viewModelScope.launch {
@@ -235,6 +261,12 @@ class WorkoutSessionViewModel(
 
     /** As correções de série feita, uma por vez. */
     private val corrections = Mutex()
+
+    /**
+     * As séries que este ViewModel marcou (e não desmarcou), lidas e escritas só na thread principal: um ajuste
+     * nelas é correção do gravado, mesmo antes de o estado da tela trazer a marcação (N1 do QA).
+     */
+    private val justMarked = mutableSetOf<Pair<Long, Int>>()
 
     private fun updateDrafts(transform: (Map<Pair<Long, Int>, SetValues>) -> Map<Pair<Long, Int>, SetValues>) {
         val next = transform(drafts.value)

@@ -132,6 +132,26 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `sentado no banco - quadril no tampo, dentro do comprimento, com banco`() {
+        val seated = GuideCatalog.find("triceps_frances_halter")!!.steps[0].pose
+        val bench = seated.props.filterIsInstance<Prop.FlatBench>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(seated, bilateral = true))
+        // Quadril acima do tampo.
+        assertProblem(seated.copy(hip = seated.hip + Point(0.0, 0.05)), "sentado: quadril fora do tampo do banco")
+        // Afundado no tampo: fora do tampo e atravessando o banco.
+        val sunk = seated.copy(hip = seated.hip - Point(0.0, 0.04), supports = setOf(Support.SEATED_ON_BENCH))
+        assertProblem(sunk, "sentado: quadril fora do tampo do banco")
+        assertProblem(sunk, "atravessa o banco")
+        // O banco não chega ao quadril.
+        assertProblem(seated.copy(props = listOf(bench.copy(right = seated.hip.x - 0.1))), "sentado: quadril fora do comprimento do banco")
+        assertProblem(seated.copy(props = listOf(bench.copy(left = seated.hip.x + 0.01))), "sentado: quadril fora do comprimento do banco")
+        assertProblem(seated.copy(props = emptyList()), "sentado no banco sem banco")
+        // Sentado não é só com os pés: o equilíbrio não se aplica.
+        val leaning = seated.copy(trunk = 30.0)
+        assertTrue(PoseCheck.problems(leaning).none { "equilíbrio" in it })
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()
