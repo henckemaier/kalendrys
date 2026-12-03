@@ -1894,3 +1894,37 @@ e sai da tela perdia tudo.
   não leva e o restaurar esvazia; migração 13 para 14 cria a tabela, a cadeia desde a versão 1
   passa, o formato é o de instalação nova e continua igual ao de um backup 8 restaurado; os
   testes de "ajustar e marcar em seguida" continuam passando sem mudança.
+
+### 14.36 Revisão da entrega da 14.35 (2026-12-03)
+
+Lido em `dev/forja` o código de produção de 500263c, a41dad8 e 0322601: **aprovado para juntar,
+sem correção.**
+
+- **Tabela, forma a mais.** É tentada depois das duas formas de uma linha e antes das duas
+  linhas; a coluna do peso reserva a largura do número menos 8dp de cada lado, e o número é
+  desenhado inteiro, centrado, passando sobre o vazio das áreas de toque vizinhas. As outras três
+  formas têm as mesmas contas de antes.
+- **Banco.** `workout_set_draft` com o índice único, criada dentro da `Migration13To14`; a versão
+  continua 14 e o `14.json` foi refeito. Marcar apaga o ajuste da série na mesma transação;
+  descartar apaga os do treino; começar um treino novo limpa os que sobraram; concluir não
+  apaga. Restaurar um backup esvazia a tabela, e o backup continua sem ela, na versão 9.
+- **Ordem entre ajustar e marcar: preservada.** Gravar o ajuste passa pela mesma trava do
+  repositório que marca e corrige, e **recusa o ajuste de uma série que já está feita.** Com
+  isso a ordem em que as gravações rodam deixa de importar: se o ajuste chega antes da marcação,
+  a marcação o apaga na transação dela; se chega depois, é recusado. Cada gravação lê, na hora,
+  o valor mais recente da série, então gravações repetidas ou fora de ordem gravam sempre o
+  último valor. O toque dado enquanto a série é marcada continua virando correção do gravado
+  (14.21 e 14.22), sem mudança.
+- **Tela.** O ViewModel lê os ajustes do banco ao abrir e só mostra a página depois dessa
+  leitura; o estado salvo da tela deixou de guardar ajustes.
+
+**Limites aceitos.**
+
+1. **Sair e voltar em milésimos.** Cada vez que a tela abre há uma cópia nova em memória. Se a
+   pessoa ajusta, sai e volta antes de a última gravação terminar, a tela nova pode abrir com o
+   valor anterior. A janela é de milésimos, e o que se perde é um toque.
+2. **Ajustes de treino concluído ficam na tabela até o próximo treino começar.** Não são lidos
+   por ninguém; servem ao "Desfazer".
+3. **Banco 14 de compilação anterior não abre** (14.35): no emulador o banco do app foi apagado
+   uma vez, com autorização. A atualização real da v1.12.0, no fechamento, passa a exercitar a
+   migração com a tabela nova.
