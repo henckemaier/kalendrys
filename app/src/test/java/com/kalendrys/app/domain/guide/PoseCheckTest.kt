@@ -145,6 +145,37 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `contato sem sobreposicao - rolo e halter rente ficam a frente da perna, tangentes, sem entrar (14_11)`() {
+        // No catálogo: o rolo da extensora nos 3 passos e o halter do terra nos passos 2 e 3.
+        val declared = GuideCatalog.entries.flatMap { e -> e.steps.flatMap { PoseCheck.contacts(it.pose) } }
+        assertEquals("3 passos com o rolo e 2 halteres em 2 passos", 3 + 2 * 2, declared.size)
+        for (c in declared) {
+            assertTrue("$c atrás da perna", c.inFront)
+            assertTrue("$c fora do contato", c.gap >= -PoseCheck.CONTACT_OVERLAP && c.gap <= PoseCheck.CONTACT_GAP)
+        }
+        // O rolo é tangente exato: a meia-largura da perna naquele ponto mais o raio dele.
+        for (c in declared.filter { it.name == "rolo" }) assertEquals(0.0, c.gap, 1e-3)
+
+        val bottom = GuideCatalog.find("levantamento_terra_romeno_halteres")!!.steps[2].pose
+        // O halter por cima do joelho, como no portão 2 (ombro a 54°): pego.
+        assertProblem(bottom.copy(near = bottom.near.copy(shoulder = 54.0), far = bottom.far.copy(shoulder = 54.0)), "halter NEAR entra na perna")
+        // Longe da perna: deixa de ser "rente".
+        assertProblem(bottom.copy(near = bottom.near.copy(shoulder = 66.0), far = bottom.far.copy(shoulder = 66.0)), "halter NEAR longe da perna")
+        // Sem a declaração de "rente", a mesma pose não tem contato a conferir.
+        val free = bottom.copy(props = listOf(Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)))
+        assertEquals(emptyList<PoseCheck.Contact>(), PoseCheck.contacts(free))
+    }
+
+    @Test
+    fun `travessia - o rolo contra a perna (14_11)`() {
+        val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
+        // Um lado só: a perna de trás menos dobrada passa por dentro do rolo, preso à perna da frente.
+        val crossing = seated.copy(far = seated.near.copy(knee = 70.0))
+        assertProblem(crossing, "FAR perna atravessa o rolo")
+        assertTrue(PoseCheck.problems(seated, bilateral = true).none { "rolo" in it })
+    }
+
+    @Test
     fun `exercicio dos dois lados com lados diferentes`() {
         val different = standing.copy(far = standing.near.copy(shoulder = 30.0))
         assertProblem(different, "lados diferentes", bilateral = true)

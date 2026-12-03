@@ -67,7 +67,8 @@ object GuideCatalog {
      * Levantamento terra romeno com halteres (ficha levantamento_terra_romeno_halteres): em pé, olhando para a
      * direita. O tronco é um segmento só: as costas ficam retas por construção, e o pescoço em linha com elas.
      * Os joelhos têm a MESMA leve dobra (15°) em todos os passos; o que muda é o quadril, que vai para trás,
-     * e a inclinação do tronco. Os halteres descem rente às pernas. EQUILÍBRIO (14.1): quanto mais o tronco
+     * e a inclinação do tronco. Os halteres descem rente às pernas: nos passos 2 e 3, as duas anilhas à frente
+     * da linha da perna, quase encostadas, e não por cima do joelho (14.11). EQUILÍBRIO (14.1): quanto mais o tronco
      * inclina, mais o quadril vai para trás e as pernas inclinam, para o centro de massa ficar sobre os pés.
      * 1. em pé, halteres à frente das coxas; 2. quadril para trás e tronco inclinado, halteres na coxa;
      * 3. halteres um pouco ABAIXO dos joelhos ("pare quando os halteres passarem dos joelhos"), ainda rente
@@ -76,7 +77,7 @@ object GuideCatalog {
     private fun romanianDeadlift(): GuideEntry {
         // A coxa (ângulo [thigh] a partir da vertical) e a perna (thigh − 15) definem onde fica o quadril,
         // com o tornozelo sempre em x = 0,50 e o pé no chão.
-        fun hinge(trunk: Double, thigh: Double, shoulder: Double): Pose {
+        fun hinge(trunk: Double, thigh: Double, shoulder: Double, alongLegs: Boolean): Pose {
             val knee = 15.0
             val shin = thigh - knee
             val hipX = 0.50 - Skeleton.THIGH * kotlin.math.sin(Math.toRadians(thigh)) -
@@ -88,14 +89,16 @@ object GuideCatalog {
                 trunk = trunk,
                 near = Limbs(shoulder = shoulder, elbow = 0.0, hip = thigh + trunk, knee = knee, ankle = -shin),
                 supports = setOf(Support.FEET_ON_FLOOR),
-                props = listOf(Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)),
+                props = listOf(Prop.Dumbbell(Side.FAR, alongLegs), Prop.Dumbbell(Side.NEAR, alongLegs)),
             )
         }
-        val standing = hinge(trunk = 0.0, thigh = 5.0, shoulder = 14.0)
-        val middle = hinge(trunk = 44.0, thigh = 16.0, shoulder = 25.0)
+        val standing = hinge(trunk = 0.0, thigh = 5.0, shoulder = 14.0, alongLegs = false)
+        // 14.11: o braço um pouco mais à frente (32°, era 25°) tira a anilha de trás de cima da coxa.
+        val middle = hinge(trunk = 44.0, thigh = 16.0, shoulder = 32.0, alongLegs = true)
         // A1 do Esquadro na G0: halteres um pouco abaixo do joelho, rente à perna. No portão 2 o tronco inclina
-        // menos (70°, e não 80°) e o quadril vai mais para trás: a cabeça passava muito dos pés.
-        val bottom = hinge(trunk = 70.0, thigh = 27.0, shoulder = 54.0)
+        // menos (70°, e não 80°) e o quadril vai mais para trás: a cabeça passava muito dos pés. Na 14.11 o braço
+        // vai a 58° (era 54°): o halter sai de cima do joelho e fica na frente da perna.
+        val bottom = hinge(trunk = 70.0, thigh = 27.0, shoulder = 58.0, alongLegs = true)
         val legs = setOf(Segment.THIGH)
         return GuideEntry(
             key = "levantamento_terra_romeno_halteres",
@@ -138,7 +141,8 @@ object GuideCatalog {
     /**
      * Cadeira extensora (ficha cadeira_extensora): sentado na cadeira de máquina, de lado, olhando para a
      * direita; costas no encosto, quadril no assento, o joelho no eixo do aparelho e o rolo na frente das
-     * pernas, perto dos tornozelos; as mãos nas alças, ao lado do assento.
+     * pernas, perto dos tornozelos, tangente a elas; as mãos nas alças, ao lado do assento. O eixo do aparelho
+     * fica na altura do joelho, sustentado pela armação do assento, e não por uma coluna sob o joelho (14.11).
      * 1. joelhos dobrados (90°); 2. pernas estendidas, sem travar os joelhos (5°); 3. de volta à dobra.
      */
     private fun legExtension(): GuideEntry {

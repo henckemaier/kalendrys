@@ -87,6 +87,35 @@ class GuideCatalogTest {
     }
 
     @Test
+    fun `terra romeno - nos passos 2 e 3 as duas anilhas ficam a frente da perna e nao por cima do joelho (14_11)`() {
+        val rdl = GuideCatalog.find("levantamento_terra_romeno_halteres")!!
+        for (i in listOf(1, 2)) {
+            val pose = rdl.steps[i].pose
+            assertTrue(pose.props.filterIsInstance<Prop.Dumbbell>().all { it.alongLegs })
+            val p = PoseGeometry.points(pose)
+            val (back, front) = PoseGeometry.dumbbellPlates(p.near.hand)
+            // As duas anilhas à frente do joelho: longe dele mais que a meia-largura ali e o raio.
+            for (plate in listOf(back, front)) {
+                val clearance = plate.distanceTo(p.near.knee) - Skeleton.widths(View.SIDE, Segment.SHIN).start / 2 - Skeleton.DUMBBELL_RADIUS
+                assertTrue("passo ${i + 1}: anilha em cima do joelho ($clearance)", clearance >= -PoseCheck.CONTACT_OVERLAP)
+                assertTrue("passo ${i + 1}: anilha atrás do joelho", plate.x > p.near.knee.x)
+            }
+        }
+        // Os passos 1 e 4 (em pé) não mudaram.
+        assertTrue(rdl.steps.first().pose.props.filterIsInstance<Prop.Dumbbell>().none { it.alongLegs })
+    }
+
+    @Test
+    fun `o halter tem as duas anilhas na diagonal, a de tras acima e a da frente abaixo da mao`() {
+        val hand = Point(0.5, 0.5)
+        val (back, front) = PoseGeometry.dumbbellPlates(hand)
+        assertEquals(Point(0.5 - 0.024, 0.5 + 0.018).x, back.x, 1e-12)
+        assertEquals(0.5 + 0.018, back.y, 1e-12)
+        assertEquals(0.5 + 0.024, front.x, 1e-12)
+        assertEquals(0.5 - 0.018, front.y, 1e-12)
+    }
+
+    @Test
     fun `elevacao lateral - em cima o cotovelo na altura do ombro, embaixo o halter ao lado da coxa, mesma dobra`() {
         val raise = GuideCatalog.find("elevacao_lateral")!!
         assertEquals(1, raise.steps.map { it.pose.near.elbow }.toSet().size)
@@ -107,6 +136,12 @@ class GuideCatalogTest {
             assertTrue("joelho fora do eixo", p.near.knee.distanceTo(chair.pivot) < 1e-6)
             val pad = PoseGeometry.machinePad(p, chair)
             assertTrue("rolo longe do tornozelo", pad.distanceTo(p.near.ankle) < 0.1)
+            // 14.11: tangente à frente da perna, do eixo dela a meia-largura ali mais o raio do rolo.
+            val along = (p.near.ankle - p.near.knee) * (1.0 / Skeleton.SHIN)
+            val foot = p.near.ankle - along * PoseGeometry.PAD_FROM_ANKLE
+            val expected = Skeleton.halfWidth(View.SIDE, Segment.SHIN, 1 - PoseGeometry.PAD_FROM_ANKLE / Skeleton.SHIN) + PoseGeometry.PAD_RADIUS
+            assertEquals(expected, pad.distanceTo(foot), 1e-9)
+            assertTrue("rolo atrás da perna", (pad - foot).let { it.x * -along.y + it.y * along.x } > 0)
         }
         assertEquals(90.0, machine.steps[0].pose.near.knee, 0.0)
         val extended = machine.steps[1].pose.near.knee
