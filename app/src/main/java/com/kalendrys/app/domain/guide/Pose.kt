@@ -45,6 +45,12 @@ enum class Support {
      * ("joelhos alinhados com o ponto em que o aparelho gira").
      */
     SEATED_ON_MACHINE,
+
+    /**
+     * Sentado no banco reto (B3, lote 1): o quadril no tampo do banco, dentro do comprimento dele. Os pés são
+     * outro apoio, declarado à parte ([FEET_ON_FLOOR]).
+     */
+    SEATED_ON_BENCH,
 }
 
 /** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */

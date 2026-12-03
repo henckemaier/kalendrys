@@ -138,11 +138,53 @@ class GuideContentTest {
     @Test
     fun `cadeira extensora - escuro, fonte 2_0`() = check("cadeira_extensora", ThemeMode.DARK, 2f)
 
+    // B3, lote 1 (ADR-0005 14.17): cada um claro com fonte 1.0 e escuro com fonte 2.0.
+
+    @Test
+    fun `rosca direta - claro, fonte 1_0`() = check("rosca_direta", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `rosca direta - escuro, fonte 2_0`() = check("rosca_direta", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `rosca martelo - claro, fonte 1_0`() = check("rosca_martelo", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `rosca martelo - escuro, fonte 2_0`() = check("rosca_martelo", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `rosca alternada - claro, fonte 1_0`() = check("rosca_alternada", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `rosca alternada - escuro, fonte 2_0`() = check("rosca_alternada", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `supino pegada neutra - claro, fonte 1_0`() = check("supino_halteres_pegada_neutra", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `supino pegada neutra - escuro, fonte 2_0`() = check("supino_halteres_pegada_neutra", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `triceps testa - claro, fonte 1_0`() = check("triceps_testa_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `triceps testa - escuro, fonte 2_0`() = check("triceps_testa_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `triceps frances - claro, fonte 1_0`() = check("triceps_frances_halter", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `triceps frances - escuro, fonte 2_0`() = check("triceps_frances_halter", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
-        // Um por teste (uma composição por teste): os do catálogo são os quatro acima.
+        // Um por teste (uma composição por teste): os do catálogo são os quatro do portão 2 e os seis do lote 1.
         assertEquals(
-            setOf("supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora"),
+            setOf(
+                "supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora",
+                "rosca_direta", "rosca_martelo", "rosca_alternada",
+                "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
+            ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )
     }

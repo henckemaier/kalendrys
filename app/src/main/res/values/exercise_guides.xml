@@ -56,4 +56,70 @@
     <string name="guide_cadeira_extensora_error_1">Levantar o quadril do assento.</string>
     <string name="guide_cadeira_extensora_error_2">Chutar o peso com impulso.</string>
     <string name="guide_cadeira_extensora_error_3">Soltar o peso de uma vez na volta.</string>
+
+    <!-- Rosca direta (rosca_direta) -->
+    <string name="guide_rosca_direta_step_1">Fique em pé com os halteres ao lado do corpo e as palmas para a frente.</string>
+    <string name="guide_rosca_direta_step_2">Dobre os cotovelos e suba os halteres até perto dos ombros.</string>
+    <string name="guide_rosca_direta_step_3">Desça devagar até estender os braços.</string>
+    <string name="guide_rosca_direta_tip_1">Mantenha os cotovelos parados ao lado do corpo.</string>
+    <string name="guide_rosca_direta_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_rosca_direta_tip_3">Use um peso que você suba sem balançar o corpo.</string>
+    <string name="guide_rosca_direta_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_direta_error_2">Levar os cotovelos para a frente.</string>
+    <string name="guide_rosca_direta_error_3">Descer rápido demais.</string>
+
+    <!-- Rosca martelo (rosca_martelo) -->
+    <string name="guide_rosca_martelo_step_1">Fique em pé com os halteres ao lado do corpo e as palmas viradas para o corpo.</string>
+    <string name="guide_rosca_martelo_step_2">Dobre os cotovelos e suba os halteres até perto dos ombros, sem girar os punhos.</string>
+    <string name="guide_rosca_martelo_step_3">Desça devagar até estender os braços.</string>
+    <string name="guide_rosca_martelo_tip_1">Mantenha os cotovelos parados ao lado do corpo.</string>
+    <string name="guide_rosca_martelo_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_rosca_martelo_tip_3">Use um peso que você suba sem balançar o corpo.</string>
+    <string name="guide_rosca_martelo_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_martelo_error_2">Girar os punhos durante o movimento.</string>
+    <string name="guide_rosca_martelo_error_3">Levar os cotovelos para a frente.</string>
+
+    <!-- Rosca alternada (rosca_alternada) -->
+    <string name="guide_rosca_alternada_step_1">Fique em pé com os halteres ao lado do corpo e as palmas viradas para o corpo.</string>
+    <string name="guide_rosca_alternada_step_2">Dobre um cotovelo e suba o halter até perto do ombro, virando a palma para cima.</string>
+    <string name="guide_rosca_alternada_step_3">Desça devagar e faça o mesmo com o outro braço.</string>
+    <string name="guide_rosca_alternada_tip_1">Termine a descida antes de subir o outro braço.</string>
+    <string name="guide_rosca_alternada_tip_2">Mantenha os cotovelos parados.</string>
+    <string name="guide_rosca_alternada_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_rosca_alternada_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_alternada_error_2">Subir os dois braços ao mesmo tempo.</string>
+    <string name="guide_rosca_alternada_error_3">Levar o cotovelo para a frente.</string>
+
+    <!-- Supino com halteres pegada neutra (supino_halteres_pegada_neutra) -->
+    <string name="guide_supino_halteres_pegada_neutra_step_1">Deite no banco com os halteres acima do peito e as palmas viradas uma para a outra.</string>
+    <string name="guide_supino_halteres_pegada_neutra_step_2">Dobre os cotovelos e desça os halteres devagar ao lado do peito, com os cotovelos perto do corpo.</string>
+    <string name="guide_supino_halteres_pegada_neutra_step_3">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_1">Mantenha os punhos retos.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_2">Girar os punhos durante o movimento.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_3">Descer os halteres rápido demais.</string>
+
+    <!-- Tríceps testa com halteres (triceps_testa_halteres) -->
+    <string name="guide_triceps_testa_halteres_step_1">Deite no banco com os halteres acima do peito e os braços estendidos.</string>
+    <string name="guide_triceps_testa_halteres_step_2">Dobre os cotovelos e desça os halteres devagar ao lado da cabeça.</string>
+    <string name="guide_triceps_testa_halteres_step_3">Estenda os braços para subir os halteres.</string>
+    <string name="guide_triceps_testa_halteres_tip_1">Mantenha os cotovelos parados, apontando para cima.</string>
+    <string name="guide_triceps_testa_halteres_tip_2">Use um peso leve até pegar o movimento.</string>
+    <string name="guide_triceps_testa_halteres_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_triceps_testa_halteres_error_1">Abrir os cotovelos para os lados.</string>
+    <string name="guide_triceps_testa_halteres_error_2">Levar os braços para trás junto com os halteres.</string>
+    <string name="guide_triceps_testa_halteres_error_3">Descer rápido demais.</string>
+
+    <!-- Tríceps francês com halter (triceps_frances_halter) -->
+    <string name="guide_triceps_frances_halter_step_1">Sente com as costas retas e segure um halter com as duas mãos acima da cabeça.</string>
+    <string name="guide_triceps_frances_halter_step_2">Dobre os cotovelos e desça o halter devagar atrás da cabeça.</string>
+    <string name="guide_triceps_frances_halter_step_3">Estenda os braços para subir o halter.</string>
+    <string name="guide_triceps_frances_halter_tip_1">Segure o halter firme com as duas mãos.</string>
+    <string name="guide_triceps_frances_halter_tip_2">Use um peso leve até pegar o movimento.</string>
+    <string name="guide_triceps_frances_halter_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_triceps_frances_halter_error_1">Abrir os cotovelos para os lados.</string>
+    <string name="guide_triceps_frances_halter_error_2">Arquear as costas.</string>
+    <string name="guide_triceps_frances_halter_error_3">Descer rápido demais.</string>
 </resources>

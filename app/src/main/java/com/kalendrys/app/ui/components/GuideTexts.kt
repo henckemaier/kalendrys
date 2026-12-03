@@ -86,6 +86,109 @@ data class GuideTexts(
                     R.string.guide_cadeira_extensora_error_3,
                 ),
             ),
+            // B3, lote 1 (ADR-0005 14.17).
+            "rosca_direta" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_rosca_direta_step_1,
+                    R.string.guide_rosca_direta_step_2,
+                    R.string.guide_rosca_direta_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_rosca_direta_tip_1,
+                    R.string.guide_rosca_direta_tip_2,
+                    R.string.guide_rosca_direta_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_rosca_direta_error_1,
+                    R.string.guide_rosca_direta_error_2,
+                    R.string.guide_rosca_direta_error_3,
+                ),
+            ),
+            "rosca_martelo" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_rosca_martelo_step_1,
+                    R.string.guide_rosca_martelo_step_2,
+                    R.string.guide_rosca_martelo_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_rosca_martelo_tip_1,
+                    R.string.guide_rosca_martelo_tip_2,
+                    R.string.guide_rosca_martelo_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_rosca_martelo_error_1,
+                    R.string.guide_rosca_martelo_error_2,
+                    R.string.guide_rosca_martelo_error_3,
+                ),
+            ),
+            "rosca_alternada" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_rosca_alternada_step_1,
+                    R.string.guide_rosca_alternada_step_2,
+                    R.string.guide_rosca_alternada_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_rosca_alternada_tip_1,
+                    R.string.guide_rosca_alternada_tip_2,
+                    R.string.guide_rosca_alternada_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_rosca_alternada_error_1,
+                    R.string.guide_rosca_alternada_error_2,
+                    R.string.guide_rosca_alternada_error_3,
+                ),
+            ),
+            "supino_halteres_pegada_neutra" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_supino_halteres_pegada_neutra_step_1,
+                    R.string.guide_supino_halteres_pegada_neutra_step_2,
+                    R.string.guide_supino_halteres_pegada_neutra_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_supino_halteres_pegada_neutra_tip_1,
+                    R.string.guide_supino_halteres_pegada_neutra_tip_2,
+                    R.string.guide_supino_halteres_pegada_neutra_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_supino_halteres_pegada_neutra_error_1,
+                    R.string.guide_supino_halteres_pegada_neutra_error_2,
+                    R.string.guide_supino_halteres_pegada_neutra_error_3,
+                ),
+            ),
+            "triceps_testa_halteres" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_triceps_testa_halteres_step_1,
+                    R.string.guide_triceps_testa_halteres_step_2,
+                    R.string.guide_triceps_testa_halteres_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_triceps_testa_halteres_tip_1,
+                    R.string.guide_triceps_testa_halteres_tip_2,
+                    R.string.guide_triceps_testa_halteres_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_triceps_testa_halteres_error_1,
+                    R.string.guide_triceps_testa_halteres_error_2,
+                    R.string.guide_triceps_testa_halteres_error_3,
+                ),
+            ),
+            "triceps_frances_halter" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_triceps_frances_halter_step_1,
+                    R.string.guide_triceps_frances_halter_step_2,
+                    R.string.guide_triceps_frances_halter_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_triceps_frances_halter_tip_1,
+                    R.string.guide_triceps_frances_halter_tip_2,
+                    R.string.guide_triceps_frances_halter_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_triceps_frances_halter_error_1,
+                    R.string.guide_triceps_frances_halter_error_2,
+                    R.string.guide_triceps_frances_halter_error_3,
+                ),
+            ),
         )
     }
 }
