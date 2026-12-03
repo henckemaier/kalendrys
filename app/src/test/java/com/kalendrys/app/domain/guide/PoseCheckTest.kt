@@ -355,6 +355,20 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `cadeira de frente - bacia no assento, encosto atras dos ombros e pes nos apoios`() {
+        val seated = GuideCatalog.find("abdutora")!!.steps[1].pose
+        val chair = seated.props.filterIsInstance<Prop.FrontMachineChair>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(seated, bilateral = true))
+        assertProblem(seated.copy(hip = seated.hip + Point(0.0, 0.05)), "bacia fora do assento")
+        assertProblem(seated.copy(props = listOf(chair.copy(backTop = 0.5))), "encosto abaixo dos ombros")
+        assertProblem(seated.copy(props = listOf(chair.copy(footTop = chair.footTop + 0.05))), "NEAR pé fora do apoio")
+        assertProblem(seated.copy(props = listOf(chair.copy(center = seated.hip.x + 0.3))), "quadril fora da largura do assento")
+        assertProblem(seated.copy(props = emptyList()), "sentado na cadeira de frente sem cadeira")
+        // De frente, só os apoios que existem de frente.
+        assertProblem(seated.copy(supports = setOf(Support.BACK_ON_BENCH)), "vista de frente: apoio que só existe de lado")
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()
@@ -373,7 +387,8 @@ class PoseCheckTest {
         val declared = GuideCatalog.entries.flatMap { e -> e.steps.flatMap { PoseCheck.contacts(it.pose) } }
         // Mais o kettlebell junto ao peito nos 3 passos do goblet (B3, lote 3), e no lote 5 o rolo da flexora (atrás
         // da perna, 14.19 O2) e o rolo das coxas da flexora e da puxada, em 3 passos cada.
-        assertEquals("rolos, halteres rentes, kettlebell e rolos das coxas", 3 + 2 * 2 + 3 + 3 + 3 + 3, declared.size)
+        // Mais as duas almofadas da abdutora nos 3 passos (B3, lote 6).
+        assertEquals("rolos, halteres rentes, kettlebell, rolos das coxas e almofadas", 3 + 2 * 2 + 3 + 3 + 3 + 3 + 2 * 3, declared.size)
         for (c in declared) {
             assertTrue("$c do lado errado", c.inFront == c.wantFront)
             assertTrue("$c fora do contato", c.gap >= -PoseCheck.CONTACT_OVERLAP && c.gap <= PoseCheck.CONTACT_GAP)

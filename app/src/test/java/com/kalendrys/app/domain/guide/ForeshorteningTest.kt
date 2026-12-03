@@ -47,7 +47,9 @@ class ForeshorteningTest {
 
     @Test
     fun `com profundidade zero os pontos e a ordem sao identicos aos de hoje`() {
-        val front = GuideCatalog.entries.filter { it.view == View.FRONT }.flatMap { e -> e.steps.map { it.pose } } + standing
+        // As poses de frente sem encurtamento (as do lote 6 o declaram e ficam de fora).
+        val front = GuideCatalog.entries.filter { it.view == View.FRONT }.flatMap { e -> e.steps.map { it.pose } }
+            .filter { pose -> pose.trunkDepth == 0.0 && Side.entries.none { pose.limbs(it).hasDepth } } + standing
         assertTrue(front.any { it == GuideCatalog.find("elevacao_lateral")!!.steps[1].pose })
         for (pose in front) {
             assertEquals("pontos", before(pose), PoseGeometry.points(pose))

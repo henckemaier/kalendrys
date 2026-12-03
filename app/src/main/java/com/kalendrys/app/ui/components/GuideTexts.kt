@@ -397,6 +397,41 @@ data class GuideTexts(
                     R.string.guide_remada_baixa_sentada_error_3,
                 ),
             ),
+            // B3, lote 6 (ADR-0005 14.17).
+            "crucifixo_invertido_halteres" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_crucifixo_invertido_halteres_step_1,
+                    R.string.guide_crucifixo_invertido_halteres_step_2,
+                    R.string.guide_crucifixo_invertido_halteres_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_crucifixo_invertido_halteres_tip_1,
+                    R.string.guide_crucifixo_invertido_halteres_tip_2,
+                    R.string.guide_crucifixo_invertido_halteres_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_crucifixo_invertido_halteres_error_1,
+                    R.string.guide_crucifixo_invertido_halteres_error_2,
+                    R.string.guide_crucifixo_invertido_halteres_error_3,
+                ),
+            ),
+            "abdutora" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_abdutora_step_1,
+                    R.string.guide_abdutora_step_2,
+                    R.string.guide_abdutora_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_abdutora_tip_1,
+                    R.string.guide_abdutora_tip_2,
+                    R.string.guide_abdutora_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_abdutora_error_1,
+                    R.string.guide_abdutora_error_2,
+                    R.string.guide_abdutora_error_3,
+                ),
+            ),
         )
     }
 }
