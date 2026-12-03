@@ -139,7 +139,11 @@ class WorkoutSessionPagesViewModelTest {
         vm.stepReps(supino, 1, -1)
         vm.stepLoad(supino, 1, +1)
         vm.stepLoad(supino, 2, -1)
-        val state = vm.uiState.await { it.rows(supino)[0].values == SetValues(8, "21 kg") }
+        // As duas linhas NA MESMA condição: o estado junta fluxos de threads diferentes (o banco na dele) e pode sair
+        // um estado intermediário, com a linha 1 já pronta e a 2 ainda não (instável no CI, rodada do Lince).
+        val state = vm.uiState.await {
+            it.rows(supino)[0].values == SetValues(8, "21 kg") && it.rows(supino)[1].values == SetValues(10, "19 kg")
+        }
         assertEquals(SetValues(10, "19 kg"), state.rows(supino)[1].values)
         assertEquals("nada gravado ainda", 0, db.workoutDao().setsOf(sessionId).size)
 
