@@ -71,6 +71,40 @@ data class GuideTexts(
                     R.string.guide_levantamento_terra_romeno_halteres_error_3,
                 ),
             ),
+            "elevacao_lateral" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_elevacao_lateral_step_1,
+                    R.string.guide_elevacao_lateral_step_2,
+                    R.string.guide_elevacao_lateral_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_elevacao_lateral_tip_1,
+                    R.string.guide_elevacao_lateral_tip_2,
+                    R.string.guide_elevacao_lateral_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_elevacao_lateral_error_1,
+                    R.string.guide_elevacao_lateral_error_2,
+                    R.string.guide_elevacao_lateral_error_3,
+                ),
+            ),
+            "cadeira_extensora" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_cadeira_extensora_step_1,
+                    R.string.guide_cadeira_extensora_step_2,
+                    R.string.guide_cadeira_extensora_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_cadeira_extensora_tip_1,
+                    R.string.guide_cadeira_extensora_tip_2,
+                    R.string.guide_cadeira_extensora_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_cadeira_extensora_error_1,
+                    R.string.guide_cadeira_extensora_error_2,
+                    R.string.guide_cadeira_extensora_error_3,
+                ),
+            ),
         )
     }
 }

@@ -34,4 +34,26 @@
     <string name="guide_levantamento_terra_romeno_halteres_error_1">Arredondar as costas.</string>
     <string name="guide_levantamento_terra_romeno_halteres_error_2">Dobrar muito os joelhos, como num agachamento.</string>
     <string name="guide_levantamento_terra_romeno_halteres_error_3">Afastar os halteres das pernas.</string>
+
+    <!-- Elevação lateral (elevacao_lateral) -->
+    <string name="guide_elevacao_lateral_step_1">Fique em pé com os halteres ao lado do corpo e os cotovelos levemente dobrados.</string>
+    <string name="guide_elevacao_lateral_step_2">Abra os braços para os lados até a altura dos ombros.</string>
+    <string name="guide_elevacao_lateral_step_3">Desça devagar até os halteres voltarem ao lado do corpo.</string>
+    <string name="guide_elevacao_lateral_tip_1">Use um peso leve.</string>
+    <string name="guide_elevacao_lateral_tip_2">Mantenha a mesma dobra nos cotovelos.</string>
+    <string name="guide_elevacao_lateral_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_elevacao_lateral_error_1">Balançar o corpo para subir.</string>
+    <string name="guide_elevacao_lateral_error_2">Subir os braços acima dos ombros.</string>
+    <string name="guide_elevacao_lateral_error_3">Encolher os ombros.</string>
+
+    <!-- Cadeira extensora (cadeira_extensora) -->
+    <string name="guide_cadeira_extensora_step_1">Ajuste o aparelho ao seu corpo, com o rolo na frente das pernas, perto dos tornozelos.</string>
+    <string name="guide_cadeira_extensora_step_2">Estenda as pernas até ficarem retas, sem travar os joelhos.</string>
+    <string name="guide_cadeira_extensora_step_3">Volte devagar até dobrar os joelhos.</string>
+    <string name="guide_cadeira_extensora_tip_1">Segure as alças do aparelho.</string>
+    <string name="guide_cadeira_extensora_tip_2">Pare um instante com as pernas estendidas.</string>
+    <string name="guide_cadeira_extensora_tip_3">Volte mais devagar do que sobe.</string>
+    <string name="guide_cadeira_extensora_error_1">Levantar o quadril do assento.</string>
+    <string name="guide_cadeira_extensora_error_2">Chutar o peso com impulso.</string>
+    <string name="guide_cadeira_extensora_error_3">Soltar o peso de uma vez na volta.</string>
 </resources>
