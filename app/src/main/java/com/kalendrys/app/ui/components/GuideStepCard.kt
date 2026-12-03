@@ -59,13 +59,17 @@ fun GuideStepCard(
     onNextStep: () -> Unit,
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier,
-    maxFigureHeight: Dp = FIGURE_MAX_HEIGHT,
+    /** A altura máxima da figura; nula, a do quadro do exercício ([figureMaxHeight]). */
+    maxFigureHeight: Dp? = null,
+    /** Um teto a mais (em paisagem, a fração da janela, 14.16). */
+    heightCap: Dp = Dp.Infinity,
 ) {
     val colors = MaterialTheme.colorScheme
     val total = entry.steps.size
     val index = step.coerceIn(0, total - 1)
     val current = entry.steps[index]
     val viewport = remember(entry) { GuideViewport.of(entry) }
+    val figureHeight = minOf(maxFigureHeight ?: figureMaxHeight(viewport), heightCap)
     val title = stringResource(R.string.guide_step_title, index + 1, total)
     val sentence = texts.steps.getOrNull(index)?.let { stringResource(it) }.orEmpty()
     val nextLabel = stringResource(R.string.guide_next_step)
@@ -98,14 +102,14 @@ fun GuideStepCard(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = maxFigureHeight),
+                        .heightIn(max = figureHeight),
                 ) {
                     GuideFigure(
                         pose = current.pose,
                         highlight = current.highlight,
                         viewport = viewport,
                         modifier = Modifier
-                            .widthIn(max = maxFigureHeight * viewport.aspect.toFloat())
+                            .widthIn(max = figureHeight * viewport.aspect.toFloat())
                             .testTag("guide_step_figure"),
                     )
                 }
@@ -192,3 +196,15 @@ private fun DotsAndButton(dots: @Composable () -> Unit, button: @Composable () -
 
 /** A altura máxima da figura no cartão (ADR-0005 14.16: partida de 160dp em pé). */
 val FIGURE_MAX_HEIGHT = 160.dp
+
+/** O teto da figura que cresce com o quadro (ADR-0005 14.28). */
+val FIGURE_MAX_HEIGHT_TALL = 210.dp
+
+/**
+ * A altura máxima da figura no cartão (ADR-0005 14.28): acompanha a altura do quadro do exercício. Um quadro mais
+ * alto que o de quem está em pé (pendurado no espaldar, a barra lá em cima), com a largura mínima da proporção
+ * (quadrado), deixaria a figura estreita e pequena em 160dp: ela cresce na mesma razão, nunca abaixo de 160dp e
+ * com teto de 210dp.
+ */
+fun figureMaxHeight(viewport: GuideViewport): Dp =
+    (FIGURE_MAX_HEIGHT * (viewport.height / GuideViewport.STANDING_HEIGHT).toFloat()).coerceIn(FIGURE_MAX_HEIGHT, FIGURE_MAX_HEIGHT_TALL)

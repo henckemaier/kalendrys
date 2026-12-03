@@ -14,6 +14,12 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
         const val MARGIN = 0.04
         const val FLOOR_MARGIN = 0.03
 
+        /**
+         * A altura do quadro de quem está em pé (o corpo do chão ao alto da cabeça, 1,00, mais as margens): a
+         * referência da altura da figura no cartão (ADR-0005 14.28), que cresce com quadros mais altos.
+         */
+        const val STANDING_HEIGHT = 1.0 + MARGIN + FLOOR_MARGIN
+
         /** Proporção (largura / altura) entre quadrada e duas vezes mais larga que alta. */
         const val MIN_ASPECT = 1.0
         const val MAX_ASPECT = 2.0

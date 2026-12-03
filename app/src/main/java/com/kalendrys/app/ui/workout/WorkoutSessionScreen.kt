@@ -107,7 +107,6 @@ import com.kalendrys.app.ui.components.AppScaffold
 import com.kalendrys.app.ui.components.ConfirmDialog
 import com.kalendrys.app.ui.components.EmptyState
 import com.kalendrys.app.ui.components.ExerciseGuideDialog
-import com.kalendrys.app.ui.components.FIGURE_MAX_HEIGHT
 import com.kalendrys.app.ui.components.GuideStepCard
 import com.kalendrys.app.ui.components.GuideTexts
 import com.kalendrys.app.ui.components.LocalAppClock
@@ -505,7 +504,8 @@ private fun ExercisePage(
                 step = step,
                 onNextStep = { onStepChange((step + 1) % entry.steps.size) },
                 onOpenGuide = onOpenGuide,
-                maxFigureHeight = if (landscape) minOf(landscapeFigureHeight, FIGURE_MAX_HEIGHT) else FIGURE_MAX_HEIGHT,
+                // A altura sai do quadro do exercício (14.28); em paisagem, também limitada pela janela (14.16).
+                heightCap = if (landscape) landscapeFigureHeight else Dp.Infinity,
                 modifier = modifier,
             )
         } else {
