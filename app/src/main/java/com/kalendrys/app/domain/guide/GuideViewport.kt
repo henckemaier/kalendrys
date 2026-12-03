@@ -46,7 +46,12 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                     include(s.hand, Skeleton.HAND_RADIUS)
                 }
                 for (prop in pose.props) when (prop) {
-                    is Prop.Dumbbell -> include(p.side(prop.side).hand, Skeleton.DUMBBELL_EXTENT)
+                    is Prop.Dumbbell -> if (prop.grip == DumbbellGrip.END_ON) {
+                        include(p.side(prop.side).hand, Skeleton.DUMBBELL_EXTENT)
+                    } else {
+                        // De lado (14.26): as duas anilhas, com o raio delas.
+                        PoseGeometry.dumbbellPlates(p, prop).toList().forEach { include(it, Skeleton.DUMBBELL_RADIUS) }
+                    }
                     is Prop.FlatBench -> {
                         include(Point(prop.left, prop.top), 0.0)
                         include(Point(prop.right, prop.top), 0.0)

@@ -193,6 +193,19 @@ object PoseGeometry {
         return at + Point(f.y, -f.x) * Skeleton.ANKLE_HEIGHT
     }
 
+    /**
+     * As duas anilhas do halter [dumbbell] na pose [p]: de ponta, na diagonal ([dumbbellPlates] da mão); de lado
+     * (14.26), ao longo da haste, atravessada em relação ao antebraço, a [Skeleton.DUMBBELL_SIDE_HALF] da mão para
+     * cada lado.
+     */
+    fun dumbbellPlates(p: BodyPoints, dumbbell: Prop.Dumbbell): Pair<Point, Point> {
+        val s = p.side(dumbbell.side)
+        if (dumbbell.grip == DumbbellGrip.END_ON) return dumbbellPlates(s.hand)
+        val along = (s.hand - s.elbow) * (1.0 / s.hand.distanceTo(s.elbow))
+        val across = Point(-along.y, along.x) * Skeleton.DUMBBELL_SIDE_HALF
+        return (s.hand - across) to (s.hand + across)
+    }
+
     /** As duas anilhas do halter na mão [hand]: a de trás e a da frente, na diagonal ([Skeleton.DUMBBELL_DIAGONAL]). */
     fun dumbbellPlates(hand: Point): Pair<Point, Point> {
         val d = Skeleton.DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH

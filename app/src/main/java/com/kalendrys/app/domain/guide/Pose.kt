@@ -118,6 +118,13 @@ enum class Support {
     FEET_ON_PLATE,
 }
 
+/**
+ * Como o halter aparece de lado (ADR-0005 14.26, O-e). [END_ON]: de ponta, com a palma para a frente ou para cima
+ * (o desenho de sempre, o padrão). [SIDE_ON]: com a pegada neutra (palmas uma para a outra), a haste fica no plano
+ * do desenho, atravessada em relação ao antebraço, com uma anilha em cada ponta.
+ */
+enum class DumbbellGrip { END_ON, SIDE_ON }
+
 /** De que lado da perna o rolo da cadeira de máquina encosta: na frente (extensora) ou atrás (flexora, 14.19 O2). */
 enum class RollerSide { FRONT, BACK }
 
@@ -134,7 +141,7 @@ sealed interface Prop {
      * [alongLegs]: a ficha diz que ele desce RENTE às pernas; as duas anilhas ficam à frente da linha da perna,
      * encostadas ou com folga pequena, sem cobri-la (contato sem sobreposição, ADR-0005 14.11, [PoseCheck]).
      */
-    data class Dumbbell(val side: Side, val alongLegs: Boolean = false) : Prop
+    data class Dumbbell(val side: Side, val alongLegs: Boolean = false, val grip: DumbbellGrip = DumbbellGrip.END_ON) : Prop
 
     /** Banco reto: o tampo em y = [top], de x = [left] a x = [right]. */
     data class FlatBench(val left: Double, val right: Double, val top: Double) : Prop

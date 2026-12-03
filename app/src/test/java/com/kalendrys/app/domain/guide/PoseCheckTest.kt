@@ -302,6 +302,29 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `halter de lado - quadro, chao e travessia com o tamanho dele (14_26)`() {
+        val side = listOf(Prop.Dumbbell(Side.NEAR, grip = DumbbellGrip.SIDE_ON))
+        // Braço para a frente na horizontal: a haste fica na vertical, uma anilha acima e outra abaixo da mão.
+        val forward = standing.near.copy(shoulder = 90.0)
+        val arm = standing.copy(near = forward, props = side)
+        assertTrue(PoseCheck.problems(arm).none { "halter" in it })
+        // Braço para cima, perto da beira direita do quadro: de ponta o halter cabe; de lado a haste fica na
+        // horizontal e a anilha passa da beira.
+        val up = standing.near.copy(shoulder = 180.0)
+        val edge = standing.copy(hip = Point(Skeleton.FRAME_WIDTH - 0.07, standing.hip.y), near = up, supports = emptySet())
+        assertTrue(PoseCheck.problems(edge.copy(props = listOf(Prop.Dumbbell(Side.NEAR)))).none { "halter" in it })
+        assertProblem(edge.copy(props = side), "halter NEAR fora do quadro")
+        // Braço caído com o quadril baixo: a anilha passa do chão.
+        assertProblem(standing.copy(hip = Point(0.6, 0.07), props = side, supports = emptySet()), "halter NEAR abaixo do chão")
+        // Um banco sob a mão: a anilha de baixo entra nele.
+        val p = PoseGeometry.points(arm)
+        val bench = Prop.FlatBench(left = p.near.hand.x - 0.1, right = p.near.hand.x + 0.1, top = p.near.hand.y - 0.04)
+        assertProblem(arm.copy(props = side + bench), "halter NEAR atravessa o banco")
+        // De ponta, o mesmo banco não é conferido (o que já estava aprovado não muda).
+        assertTrue(PoseCheck.problems(arm.copy(props = listOf(Prop.Dumbbell(Side.NEAR), bench))).none { "halter NEAR atravessa" in it })
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()

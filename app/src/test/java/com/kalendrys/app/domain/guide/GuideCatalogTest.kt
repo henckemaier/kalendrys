@@ -91,7 +91,8 @@ class GuideCatalogTest {
         val moving = mapOf(
             "rosca_direta" to setOf("NEAR elbow", "FAR elbow"),
             "rosca_martelo" to setOf("NEAR elbow", "FAR elbow"),
-            "rosca_alternada" to setOf("NEAR elbow"),
+            // Na alternada o punho da frente vira a palma para cima (14.26 O-e): a pegada do halter muda.
+            "rosca_alternada" to setOf("NEAR elbow", "props"),
             "supino_halteres_pegada_neutra" to setOf("NEAR shoulder", "FAR shoulder", "NEAR elbow", "FAR elbow"),
             "triceps_testa_halteres" to setOf("NEAR elbow", "FAR elbow"),
             "triceps_frances_halter" to setOf("NEAR elbow", "FAR elbow"),
@@ -144,7 +145,63 @@ class GuideCatalogTest {
         assertEquals("o de trás estendido", 0.0, far.single().elbow, 0.0)
         val up = e.steps[1].pose
         assertTrue("um braço de cada vez", up.near != up.far)
-        assertEquals(e.steps[0].pose.near, e.steps[0].pose.far)
+        // 14.26 O-f: o braço de trás levemente à frente (até 10°), igual em todos os passos.
+        assertTrue("braço de trás fora de 0..10°", far.single().shoulder > 0.0 && far.single().shoulder <= 10.0)
+        assertEquals(e.steps[0].pose.near.copy(shoulder = far.single().shoulder), e.steps[0].pose.far)
+        // E o halter dele aparece à frente da coxa: a anilha da frente além da forma dela.
+        val p = PoseGeometry.points(e.steps[0].pose)
+        val farBell = e.steps[0].pose.props.filterIsInstance<Prop.Dumbbell>().single { it.side == Side.FAR }
+        val front = PoseGeometry.dumbbellPlates(p, farBell).toList().maxOf { it.x }
+        val thighFront = p.hip.x + Skeleton.widths(View.SIDE, Segment.THIGH).start / 2
+        assertTrue("halter de trás escondido atrás da coxa", front - Skeleton.DUMBBELL_RADIUS > thighFront)
+    }
+
+    // ---- Pegada do halter (ADR-0005 14.26, O-e) ----
+
+    private fun grips(key: String, side: Side) = entry(key).steps.map { step ->
+        step.pose.props.filterIsInstance<Prop.Dumbbell>().single { it.side == side }.grip
+    }
+
+    @Test
+    fun `pegada - de lado na martelo, no supino neutro e no triceps testa, de ponta nos pares deles`() {
+        val side = List(3) { DumbbellGrip.SIDE_ON }
+        val end = List(3) { DumbbellGrip.END_ON }
+        for (s in Side.entries) {
+            assertEquals(side, grips("rosca_martelo", s))
+            assertEquals(side, grips("supino_halteres_pegada_neutra", s))
+            assertEquals(side, grips("triceps_testa_halteres", s))
+            assertEquals(end, grips("rosca_direta", s))
+            assertEquals(end, grips("supino_reto_halteres", s))
+        }
+        // Alternada: a mão da frente vira a palma para cima no passo 2; a de trás fica de lado.
+        assertEquals(listOf(DumbbellGrip.SIDE_ON, DumbbellGrip.END_ON, DumbbellGrip.SIDE_ON), grips("rosca_alternada", Side.NEAR))
+        assertEquals(side, grips("rosca_alternada", Side.FAR))
+        // O que já estava aprovado continua de ponta.
+        for (key in listOf("levantamento_terra_romeno_halteres", "elevacao_lateral", "triceps_frances_halter")) {
+            entry(key).steps.flatMap { it.pose.props.filterIsInstance<Prop.Dumbbell>() }.forEach { assertEquals(key, DumbbellGrip.END_ON, it.grip) }
+        }
+    }
+
+    @Test
+    fun `pegada de lado - a haste atravessada em relacao ao antebraco, uma anilha em cada ponta`() {
+        for (step in entry("rosca_martelo").steps + entry("triceps_testa_halteres").steps) {
+            val p = PoseGeometry.points(step.pose)
+            val bell = step.pose.props.filterIsInstance<Prop.Dumbbell>().single { it.side == Side.NEAR }
+            val (a, b) = PoseGeometry.dumbbellPlates(p, bell)
+            val forearm = p.near.hand - p.near.elbow
+            val handle = b - a
+            assertEquals("haste atravessada", 0.0, forearm.x * handle.x + forearm.y * handle.y, 1e-9)
+            assertEquals(Skeleton.DUMBBELL_SIDE_HALF, a.distanceTo(p.near.hand), 1e-9)
+            assertEquals(Skeleton.DUMBBELL_SIDE_HALF, b.distanceTo(p.near.hand), 1e-9)
+        }
+    }
+
+    @Test
+    fun `nenhum par de exercicios do catalogo tem todos os passos iguais`() {
+        val all = GuideCatalog.entries
+        for (i in all.indices) for (j in i + 1 until all.size) {
+            assertTrue("${all[i].key} e ${all[j].key} iguais", all[i].steps != all[j].steps)
+        }
     }
 
     @Test

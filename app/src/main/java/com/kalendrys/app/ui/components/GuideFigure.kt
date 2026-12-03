@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.kalendrys.app.domain.guide.BodyPoints
 import com.kalendrys.app.domain.guide.CableGrip
+import com.kalendrys.app.domain.guide.DumbbellGrip
 import com.kalendrys.app.domain.guide.GuideViewport
 import com.kalendrys.app.domain.guide.Point
 import com.kalendrys.app.domain.guide.Pose
@@ -135,7 +136,7 @@ private class Figure(
         val s = p.side(side)
         taper(Segment.UPPER_ARM, s.shoulder, s.elbow, bodyColor(Segment.UPPER_ARM, side))
         taper(Segment.FOREARM, s.elbow, s.hand, bodyColor(Segment.FOREARM, side))
-        if (pose.props.any { it is Prop.Dumbbell && it.side == side }) dumbbell(s.hand, side)
+        pose.props.filterIsInstance<Prop.Dumbbell>().firstOrNull { it.side == side }?.let { dumbbell(it, side) }
         if (pose.props.any { it is Prop.Kettlebell && it.side == side }) kettlebell(side)
         if (pose.props.any { it is Prop.AbWheel && it.side == side }) abWheel(s.hand, side)
         // A mão por cima da pegada.
@@ -201,15 +202,36 @@ private class Figure(
 
     // ---- Halter e aparelho ----
 
-    /** Halter visto quase de ponta: anilha de trás, pegada e anilha da frente, na diagonal; a mão vem por cima. */
-    private fun dumbbell(hand: Point, side: Side) {
+    /**
+     * O halter, na cor primária; a mão vem por cima. De ponta: anilha de trás, pegada e anilha da frente, na
+     * diagonal. De lado (14.26): a haste atravessada em relação ao antebraço e uma anilha de canto em cada ponta.
+     */
+    private fun dumbbell(dumbbell: Prop.Dumbbell, side: Side) {
         val color = if (behind(side)) colors.far(colors.primary) else colors.primary
+        if (dumbbell.grip == DumbbellGrip.SIDE_ON) {
+            sideDumbbell(dumbbell, color)
+            return
+        }
+        val hand = p.side(side).hand
         val backColor = lerp(color, colors.background, 0.3f)
         val (back, front) = PoseGeometry.dumbbellPlates(hand)
         scope.drawLine(backColor, at(back), at(front), strokeWidth = px(DUMBBELL_HANDLE), cap = StrokeCap.Round)
         scope.drawCircle(backColor, px(Skeleton.DUMBBELL_RADIUS), at(back))
         scope.drawCircle(color, px(Skeleton.DUMBBELL_RADIUS), at(front))
         scope.drawCircle(lerp(color, colors.background, 0.45f), px(Skeleton.DUMBBELL_RADIUS * 0.35), at(front))
+    }
+
+    /** O halter de lado (14.26): a haste de anilha a anilha e cada anilha vista de canto, um retângulo arredondado. */
+    private fun sideDumbbell(dumbbell: Prop.Dumbbell, color: Color) {
+        val (a, b) = PoseGeometry.dumbbellPlates(p, dumbbell)
+        scope.drawLine(lerp(color, colors.background, 0.3f), at(a), at(b), strokeWidth = px(DUMBBELL_HANDLE), cap = StrokeCap.Round)
+        val handle = (b - a) * (1.0 / a.distanceTo(b))
+        val across = Point(-handle.y, handle.x)
+        for (c in listOf(a, b)) {
+            val t = handle * (Skeleton.DUMBBELL_PLATE / 2)
+            val r = across * Skeleton.DUMBBELL_RADIUS
+            polygon(listOf(c - t - r, c + t - r, c + t + r, c - t + r), color)
+        }
     }
 
     /**

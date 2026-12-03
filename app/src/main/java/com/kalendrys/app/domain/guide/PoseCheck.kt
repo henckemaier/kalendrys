@@ -128,10 +128,15 @@ object PoseCheck {
         if (p.headCenter.y - Skeleton.HEAD_HALF_HEIGHT < -EPS) add("cabeça abaixo do chão")
 
         for (prop in pose.props) when (prop) {
-            is Prop.Dumbbell -> {
+            is Prop.Dumbbell -> if (prop.grip == DumbbellGrip.END_ON) {
                 val c = p.side(prop.side).hand
                 if (!inFrame(c, Skeleton.DUMBBELL_EXTENT)) add("halter ${prop.side} fora do quadro")
                 if (c.y - Skeleton.DUMBBELL_EXTENT < -EPS) add("halter ${prop.side} abaixo do chão")
+            } else {
+                // De lado (14.26): cada anilha, com o raio dela.
+                val (a, b) = PoseGeometry.dumbbellPlates(p, prop)
+                if (!inFrame(a, Skeleton.DUMBBELL_RADIUS) || !inFrame(b, Skeleton.DUMBBELL_RADIUS)) add("halter ${prop.side} fora do quadro")
+                if (minOf(a.y, b.y) - Skeleton.DUMBBELL_RADIUS < -EPS) add("halter ${prop.side} abaixo do chão")
             }
             is Prop.FlatBench -> {
                 if (prop.left < 0 || prop.right > Skeleton.FRAME_WIDTH || prop.left >= prop.right) add("banco fora do quadro")
@@ -379,6 +384,19 @@ object PoseCheck {
                 }
             }
         }
+        // Travessia do halter de lado (14.26): as anilhas não entram no banco nem no assento.
+        for (dumbbell in pose.props.filterIsInstance<Prop.Dumbbell>().filter { it.grip == DumbbellGrip.SIDE_ON }) {
+            val (a, b) = PoseGeometry.dumbbellPlates(p, dumbbell)
+            val plates = Shape(a, b, Skeleton.DUMBBELL_RADIUS, Skeleton.DUMBBELL_RADIUS)
+            val seats = buildList {
+                bench?.let { add(listOf(it.left, it.right, it.top - Skeleton.BENCH_THICKNESS, it.top)) }
+                incline?.let { add(listOf(it.seatBack, it.seatFront, it.seatTop - Skeleton.BENCH_THICKNESS, it.seatTop)) }
+                chair?.let { add(listOf(it.seatBack, it.seatFront, it.seatTop - Skeleton.BENCH_THICKNESS, it.seatTop)) }
+            }
+            for ((l, r, bottom, top) in seats) {
+                if (plates.entersRect(l, r, bottom, top)) add("halter ${dumbbell.side} atravessa o banco")
+            }
+        }
         // O cabo esticado não passa pela cabeça, pelo pescoço nem pelo tronco ("barra sempre à frente do rosto").
         for (cable in pose.props.filterIsInstance<Prop.Cable>()) {
             val hand = p.side(cable.side).hand
@@ -427,7 +445,7 @@ object PoseCheck {
                 }
                 is Prop.Dumbbell -> if (prop.alongLegs) {
                     val legs = listOf(shapes.getValue("${prop.side} coxa"), shapes.getValue("${prop.side} perna"))
-                    val (back, front) = PoseGeometry.dumbbellPlates(p.side(prop.side).hand)
+                    val (back, front) = PoseGeometry.dumbbellPlates(p, prop)
                     val plates = listOf(back, front).map { c -> legs.map { it.gapTo(c, Skeleton.DUMBBELL_RADIUS) }.minBy { it.first } }
                     add(Contact("halter ${prop.side}", plates.minOf { it.first }, plates.all { it.second }))
                 }
