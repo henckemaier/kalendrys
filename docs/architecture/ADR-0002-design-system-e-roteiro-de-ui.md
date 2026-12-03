@@ -2302,6 +2302,9 @@ Onde este ADR diz "v1.12.0" para o adaptativo, o calendário, a busca, o target 
 em paisagem e os dois apertos em 320dp com fonte 2.0, leia-se **v1.13.0**. As passagens antigas
 receberam nota.
 
+> **Renumerado pela seção 18:** a v1.13.0 passou a ser o guia ilustrado (ADR-0005); o adaptativo,
+> o calendário, a busca e o target 36 são da **v1.14.0**.
+
 ### 17.2 O que entra na v1.11.0, nesta ordem
 
 1. **Baseline Profile com as rotinas.** Primeiro item, não o último: `ui/routines` e
@@ -2578,3 +2581,18 @@ aparelho do usuário não foi liberado e no emulador não se tenta.
   quebrar no meio, colada ao ícone. É a consequência escolhida na 17.8, no lugar do ícone sozinho
   na linha.
 - **Detalhe:** o aviso de desfazer cobre por instantes o botão "Desfazer conclusão".
+
+## 18. Emenda de 2026-12-02 — renumeração: guia ilustrado na v1.13.0
+
+O usuário pediu o guia ilustrado do exercício (ADR-0005) e aceitou que ele seja uma versão
+própria (P75).
+
+| Versão | Nome | Conteúdo | Branch |
+|--------|------|----------|--------|
+| **v1.13.0** | Guia ilustrado | ADR-0005 | `feat/guia-v1.13.0` |
+| **v1.14.0** | Adaptativo, calendário e busca | O que a 16.2 lista, com o target 36, e o que a 16.10.9 e a 17.1 registravam para a v1.13.0; e a barra de quatro abas em 320dp com fonte 2.0 (ADR-0004, seção 10) |  |
+
+Onde este ADR e o ADR-0004 dizem "v1.13.0" para o adaptativo, o calendário, a busca, o target 36,
+a trilha curta em paisagem e os apertos em 320dp com fonte 2.0, leia-se **v1.14.0**. As notas
+antigas de renumeração (16.2, 16.4, 16.8, 16.10.2, 16.10.7, 16.10.8, 16.10.9 e 17.1) não foram
+reescritas uma a uma: vale esta seção.
