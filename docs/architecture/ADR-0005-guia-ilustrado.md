@@ -1302,3 +1302,24 @@ Duas notas para a B4, que grava e lê a coluna:
    como a 14.15 já pede.
 2. **Espaço que não quebra linha no meio do nome** não é tratado como espaço pela normalização.
    Não vem do teclado; nome colado com ele não casa sozinho, e a pessoa escolhe à mão. Aceito.
+
+### 14.21 Três defeitos de gravidade baixa achados por teste (2026-12-03)
+
+| # | Defeito | Decisão |
+|---|---|---|
+| N1 | "Feito" seguido de mais um perde o mais um | Corrigir |
+| N2 | Com o relógio do aparelho posto para trás entre duas séries, a hora que abre o descanso sai da série de maior hora, e não da última série feita | Corrigir: **a série que abriu o descanso é a de maior número do exercício do descanso** (é o que a 14.13 quis dizer), não a de maior hora |
+| N3 | Com o relógio posto para trás entre dois treinos, "o último treino concluído" da rotina é o de maior hora de conclusão, e não o concluído por último | **Limite conhecido; não se corrige nesta versão** |
+
+**Por que a N3 fica.** A regra é a da v1.12.0, publicada, e vale em dois lugares: a partida do
+peso (P87) e o "último treino" da aba. Só erra se o relógio do aparelho voltar mais do que o
+intervalo entre dois treinos da mesma rotina, que é de dias: na prática, só com a data mexida à
+mão. O efeito é o peso de partida vir de um treino mais antigo, que a pessoa corrige no menos e
+mais; nada se perde. **Nenhum dado novo na migração 13 para 14** por causa disto.
+
+**Se um dia importar, a correção é barata e sem migração:** ordenar pelo id do treino em vez da
+hora de conclusão. Só existe um treino em andamento por vez, então um treino novo só nasce
+depois de o anterior estar concluído ou descartado, e a ordem de criação é a de conclusão. O
+único caso em que diferem é desfazer o "Concluir" de um treino depois de já ter feito outro, que
+a tela quase não permite. Não entra agora porque troca uma regra publicada, com os testes dela,
+por um ganho que ninguém vai ver.
