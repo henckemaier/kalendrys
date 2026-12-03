@@ -285,6 +285,22 @@ class WorkoutSetTableTest {
     }
 
     @Test
+    fun `L1 - os dois dialogos de peso anunciam o titulo como paneTitle`() {
+        fun panes(title: String) = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title), useUnmergedTree = true)
+            .fetchSemanticsNodes().size
+        show(listOf(row(1, load = "corporal", status = SetStatus.CURRENT, canToggle = true), row(2, load = "20 kg")))
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        assertEquals("Editar pesos: paneTitle = o título", 1, panes("Pesos de Supino reto"))
+        node("loads_cancel").performClick()
+        compose.waitForIdle()
+        assertEquals("fechado, sem painel", 0, panes("Pesos de Supino reto"))
+        node("1_load_edit").performClick()
+        compose.waitForIdle()
+        assertEquals("peso de uma série: paneTitle = o título", 1, panes("Peso da série 1"))
+    }
+
+    @Test
     fun `salvar aplica so o que mudou - 22,5 kg numa, em branco noutra`() {
         show()
         node("edit_loads").performClick()

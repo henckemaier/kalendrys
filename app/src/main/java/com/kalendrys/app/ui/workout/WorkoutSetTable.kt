@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -703,9 +704,12 @@ private fun LoadsEditDialog(
 ) {
     // O digitado sobrevive a girar: uma lista de textos na ordem das séries.
     var texts by rememberSaveable(stateSaver = TextsSaver) { mutableStateOf(rows.map { it.load?.trim().orEmpty() }) }
+    val title = stringResource(R.string.workout_table_loads_dialog_title, exerciseName)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.workout_table_loads_dialog_title, exerciseName)) },
+        // L1 (14.37): o leitor anuncia o diálogo pelo título.
+        modifier = Modifier.semantics { paneTitle = title },
+        title = { Text(title) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -741,9 +745,12 @@ private fun LoadsEditDialog(
 @Composable
 private fun LoadEditDialog(number: Int, initial: String, tag: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(number) { mutableStateOf(initial) }
+    val title = stringResource(R.string.workout_table_load_dialog_title, number)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.workout_table_load_dialog_title, number)) },
+        // L1 (14.37): o leitor anuncia o diálogo pelo título.
+        modifier = Modifier.semantics { paneTitle = title },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = text,
