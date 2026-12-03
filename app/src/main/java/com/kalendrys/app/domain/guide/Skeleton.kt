@@ -58,6 +58,12 @@ object Skeleton {
     /** A diagonal do halter visto quase de ponta: a anilha da frente para a direita e para baixo (unitária). */
     val DUMBBELL_DIAGONAL = Point(0.8, -0.6)
 
+    /**
+     * Com o peito do pé deitado num apoio (o pé de trás do agachamento búlgaro), quanto o tornozelo fica acima
+     * dele: a forma do pé, perto do tornozelo, encosta no apoio.
+     */
+    const val INSTEP = 0.02
+
     /** Espessura do tampo do banco e do assento da máquina. */
     const val BENCH_THICKNESS = 0.03
 

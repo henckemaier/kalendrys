@@ -122,4 +122,37 @@
     <string name="guide_triceps_frances_halter_error_1">Abrir os cotovelos para os lados.</string>
     <string name="guide_triceps_frances_halter_error_2">Arquear as costas.</string>
     <string name="guide_triceps_frances_halter_error_3">Descer rápido demais.</string>
+
+    <!-- Remada unilateral no banco (remada_unilateral_banco) -->
+    <string name="guide_remada_unilateral_banco_step_1">Apoie um joelho e a mão do mesmo lado no banco, com o halter na outra mão.</string>
+    <string name="guide_remada_unilateral_banco_step_2">Puxe o halter até perto da cintura, levando o cotovelo para trás.</string>
+    <string name="guide_remada_unilateral_banco_step_3">Desça devagar até estender o braço e, ao terminar, repita do outro lado.</string>
+    <string name="guide_remada_unilateral_banco_tip_1">Olhe para o chão, com o pescoço reto.</string>
+    <string name="guide_remada_unilateral_banco_tip_2">Puxe com o cotovelo junto ao corpo.</string>
+    <string name="guide_remada_unilateral_banco_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_remada_unilateral_banco_error_1">Girar o tronco para subir o peso.</string>
+    <string name="guide_remada_unilateral_banco_error_2">Arredondar as costas.</string>
+    <string name="guide_remada_unilateral_banco_error_3">Subir o ombro em direção à orelha.</string>
+
+    <!-- Agachamento búlgaro com halteres (agachamento_bulgaro_halteres) -->
+    <string name="guide_agachamento_bulgaro_halteres_step_1">Fique de costas para o banco e apoie o peito de um pé nele, com os halteres ao lado do corpo.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_2">Dobre o joelho da frente e desça o joelho de trás em direção ao chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_3">Empurre o chão com o pé da frente para subir e, ao terminar, repita do outro lado.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_1">Afaste bem o pé da frente do banco antes de começar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_3">Se perder o equilíbrio, faça sem os halteres primeiro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_1">Deixar o joelho da frente cair para dentro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_2">Tirar o calcanhar da frente do chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_3">Empurrar com a perna de trás.</string>
+
+    <!-- Elevação de quadril com halter no banco (elevacao_quadril_halter_banco) -->
+    <string name="guide_elevacao_quadril_halter_banco_step_1">Sente no chão com a parte de cima das costas no banco e o halter sobre o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_2">Empurre o chão com os pés e suba o quadril até alinhar o tronco com as coxas.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_3">Desça o quadril devagar.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_1">Use algo macio entre o halter e o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_2">Segure o halter firme com as duas mãos.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_3">Pare um instante no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_1">Arquear as costas no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_2">Tirar os calcanhares do chão.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_3">Deixar o halter rolar.</string>
 </resources>

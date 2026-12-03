@@ -152,6 +152,65 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `um pe so no chao - so o pe da frente e conferido`() {
+        val row = GuideCatalog.find("remada_unilateral_banco")!!.steps[0].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(row))
+        assertProblem(row.copy(near = row.near.copy(ankle = 25.0)), "NEAR pé fora do chão")
+        assertProblem(row.copy(near = row.near.copy(knee = row.near.knee + 30.0)), "NEAR tornozelo fora do chão")
+    }
+
+    @Test
+    fun `joelho e mao no banco - joelho, perna e mao no tampo, dentro do comprimento`() {
+        val row = GuideCatalog.find("remada_unilateral_banco")!!.steps[0].pose
+        val bench = row.props.filterIsInstance<Prop.FlatBench>().single()
+        assertProblem(row.copy(far = row.far.copy(elbow = 70.0)), "FAR mão fora do tampo do banco")
+        assertProblem(row.copy(props = listOf(bench.copy(right = 0.9), Prop.Dumbbell(Side.NEAR))), "FAR mão fora do comprimento do banco")
+        assertProblem(row.copy(far = row.far.copy(knee = 60.0)), "FAR tornozelo fora do tampo do banco")
+        assertProblem(row.copy(props = listOf(bench.copy(top = 0.2), Prop.Dumbbell(Side.NEAR))), "FAR joelho fora do tampo do banco")
+        assertProblem(row.copy(props = listOf(Prop.Dumbbell(Side.NEAR))), "joelho e mão no banco sem banco")
+        // A perna da frente fica ao lado do banco (mais perto de quem vê) só com esse apoio declarado; sem ele, a
+        // mesma perna atravessa o banco na projeção.
+        assertTrue(PoseCheck.problems(row).none { "atravessa" in it })
+        assertProblem(row.copy(supports = setOf(Support.NEAR_FOOT_ON_FLOOR)), "NEAR perna atravessa o banco")
+    }
+
+    @Test
+    fun `pe no banco - peito do pe no tampo, ponta nao abaixo da tabua, e o pe no banco entra no equilibrio`() {
+        val split = GuideCatalog.find("agachamento_bulgaro_halteres")!!.steps[1].pose
+        val bench = split.props.filterIsInstance<Prop.FlatBench>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(split))
+        assertProblem(split.copy(props = listOf(bench.copy(top = 0.2))), "FAR peito do pé fora do tampo do banco")
+        assertProblem(split.copy(far = split.far.copy(ankle = 10.0)), "FAR ponta do pé abaixo da tábua")
+        assertProblem(split.copy(props = listOf(bench.copy(right = 0.25))), "FAR tornozelo fora do comprimento do banco")
+        assertProblem(split.copy(props = emptyList()), "pé no banco sem banco")
+        // Equilíbrio: com o pé de trás no banco, a base vai dele ao pé da frente; só com o pé da frente, cai.
+        assertProblem(split.copy(supports = setOf(Support.NEAR_FOOT_ON_FLOOR)), "sem equilíbrio")
+        // Com mão ou joelho no banco não há equilíbrio a conferir.
+        val row = GuideCatalog.find("remada_unilateral_banco")!!.steps[0].pose
+        assertTrue(PoseCheck.problems(row.copy(trunk = 95.0)).none { "equilíbrio" in it })
+    }
+
+    @Test
+    fun `costas na borda - tangente, na metade de cima e do lado das costas`() {
+        val thrust = GuideCatalog.find("elevacao_quadril_halter_banco")!!.steps[0].pose
+        val bench = thrust.props.filterIsInstance<Prop.FlatBench>().single()
+        fun withBench(b: Prop.FlatBench) = thrust.copy(props = listOf(b, Prop.Dumbbell(Side.NEAR)))
+        assertEquals(emptyList<String>(), PoseCheck.problems(thrust, bilateral = true))
+        assertProblem(withBench(bench.copy(right = bench.right + 0.03)), "costas entram na borda")
+        assertProblem(withBench(bench.copy(right = bench.right - 0.05)), "costas longe da borda")
+        // A borda encostando perto do quadril: na metade de baixo das costas.
+        val p = PoseGeometry.points(thrust)
+        val up = (p.shoulder - p.hip) * (1.0 / Skeleton.TRUNK)
+        val back = Point(-up.y, up.x)
+        val low = p.hip + up * 0.06 + back * Skeleton.halfWidth(View.SIDE, Segment.TRUNK, 0.2)
+        assertProblem(withBench(bench.copy(right = low.x, top = low.y, left = low.x - 0.18)), "abaixo da metade das costas")
+        // A quina na frente do tronco, e não nas costas.
+        val front = p.hip + up * 0.24 - back * Skeleton.halfWidth(View.SIDE, Segment.TRUNK, 0.8)
+        assertProblem(withBench(bench.copy(right = front.x, top = front.y, left = front.x - 0.18)), "na frente do tronco")
+        assertProblem(thrust.copy(props = listOf(Prop.Dumbbell(Side.NEAR))), "costas na borda sem banco")
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()

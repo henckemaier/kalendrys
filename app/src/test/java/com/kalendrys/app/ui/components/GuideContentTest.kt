@@ -176,14 +176,35 @@ class GuideContentTest {
     @Test
     fun `triceps frances - escuro, fonte 2_0`() = check("triceps_frances_halter", ThemeMode.DARK, 2f)
 
+    // B3, lote 2.
+
+    @Test
+    fun `remada unilateral - claro, fonte 1_0`() = check("remada_unilateral_banco", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `remada unilateral - escuro, fonte 2_0`() = check("remada_unilateral_banco", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `agachamento bulgaro - claro, fonte 1_0`() = check("agachamento_bulgaro_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `agachamento bulgaro - escuro, fonte 2_0`() = check("agachamento_bulgaro_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `elevacao de quadril - claro, fonte 1_0`() = check("elevacao_quadril_halter_banco", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `elevacao de quadril - escuro, fonte 2_0`() = check("elevacao_quadril_halter_banco", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
-        // Um por teste (uma composição por teste): os do catálogo são os quatro do portão 2 e os seis do lote 1.
+        // Um por teste (uma composição por teste): os quatro do portão 2 e os dos lotes.
         assertEquals(
             setOf(
                 "supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora",
                 "rosca_direta", "rosca_martelo", "rosca_alternada",
                 "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
+                "remada_unilateral_banco", "agachamento_bulgaro_halteres", "elevacao_quadril_halter_banco",
             ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )

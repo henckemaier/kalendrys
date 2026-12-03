@@ -51,6 +51,32 @@ enum class Support {
      * outro apoio, declarado à parte ([FEET_ON_FLOOR]).
      */
     SEATED_ON_BENCH,
+
+    /**
+     * Só o pé do lado [Side.NEAR] no chão (B3, lote 2): tornozelo na altura dele e o pé deitado no chão. Para quem
+     * tem o outro pé ou o outro joelho noutro apoio.
+     */
+    NEAR_FOOT_ON_FLOOR,
+
+    /**
+     * O joelho e a mão do lado [Side.FAR] no tampo do banco reto (B3, lote 2, remada unilateral): o joelho e o
+     * tornozelo com a perna deitada no tampo, a mão espalmada nele, os três dentro do comprimento.
+     */
+    FAR_KNEE_AND_HAND_ON_BENCH,
+
+    /**
+     * O peito do pé do lado [Side.FAR] no tampo do banco reto, atrás do corpo (B3, lote 2, agachamento búlgaro):
+     * o tornozelo [Skeleton.INSTEP] acima do tampo, a ponta do pé não abaixo da tábua, os dois dentro do
+     * comprimento.
+     */
+    FAR_FOOT_ON_BENCH,
+
+    /**
+     * A parte de cima das costas na borda do banco reto (B3, lote 2, elevação de quadril): a quina da frente do
+     * tampo ([Prop.FlatBench.right], [Prop.FlatBench.top]) encosta nas costas, tangente à forma do tronco, sem
+     * entrar, na metade de cima dele.
+     */
+    UPPER_BACK_ON_BENCH_EDGE,
 }
 
 /** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */
