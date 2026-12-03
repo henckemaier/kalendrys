@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
@@ -549,6 +550,49 @@ class WorkoutSetTableTest {
         node("2_load_number").assertTextEquals("20")
         node("2_load_unit").assertTextEquals("kg")
         assertEquals("Peso da série 2: 20 kg", description("2_load"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h740dp-port")
+    fun `360dp fonte 1_0, repeticoes de 2 algarismos e 22,5 kg - uma linha, o numero avanca sem encostar nos icones (14_35)`() {
+        val rows = listOf(
+            row(1, reps = 12, load = "22,5 kg", status = SetStatus.DONE, canToggle = true),
+            row(2, reps = 10, load = "22,5 kg", status = SetStatus.CURRENT, canToggle = true),
+            row(3, reps = 10, load = "22,5 kg"),
+            row(4, reps = 10, load = "22,5 kg"),
+        )
+        assertFalse("em 360dp com fonte 1.0, 2 algarismos e '22,5 kg' cabe numa linha", checkLayout(ThemeMode.LIGHT, 1f, rows))
+        // O número inteiro: uma linha, sem reticências nem corte.
+        node("2_load_number").assertTextEquals("22,5")
+        val results = mutableListOf<TextLayoutResult>()
+        node("2_load_number").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val text = results.single()
+        // Sem encostar nos ícones desenhados do menos e do mais (18dp no meio dos 48dp de toque), e avançando no
+        // máximo 8dp sobre cada área de toque.
+        val number = node("2_load_number").getUnclippedBoundsInRoot()
+        val minus = node("2_load_minus").getUnclippedBoundsInRoot()
+        val plus = node("2_load_plus").getUnclippedBoundsInRoot()
+        val minusIcon = (minus.left + minus.right) / 2 + 9.dp
+        val plusIcon = (plus.left + plus.right) / 2 - 9.dp
+        println(
+            "MEDIDA 14.35 360dp: numero=${number.right - number.left} celula=${plus.left - minus.right} " +
+                "folga_menos=${number.left - minusIcon} folga_mais=${plusIcon - number.right} " +
+                "avanco_menos=${minus.right - number.left} avanco_mais=${number.right - plus.left}",
+        )
+        assertEquals(1, text.lineCount)
+        assertFalse("número com reticências", text.isLineEllipsized(0))
+        // Inteiro: o nó do número tem a largura do texto todo (a largura natural dele, sem limite).
+        val whole = text.multiParagraph.intrinsics.maxIntrinsicWidth
+        val shownPx = node("2_load_number").fetchSemanticsNode().size.width
+        assertTrue("número cortado: $shownPx < $whole", shownPx >= whole - 1f)
+        assertTrue("número encosta no ícone do menos", number.left > minusIcon)
+        assertTrue("número encosta no ícone do mais", number.right < plusIcon)
+        assertTrue("número passa mais de 8dp sobre o menos", number.left >= minus.right - 8.5.dp)
+        assertTrue("número passa mais de 8dp sobre o mais", number.right <= plus.left + 8.5.dp)
+        // A unidade embaixo, e o peso lido inteiro.
+        assertTrue("kg embaixo de 22,5", bounds("2_load_unit").top >= bounds("2_load_number").bottom - 1)
+        assertEquals("Peso da série 2: 22,5 kg", description("2_load"))
     }
 
     @Test
