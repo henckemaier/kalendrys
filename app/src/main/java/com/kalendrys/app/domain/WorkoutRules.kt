@@ -56,6 +56,24 @@ object WorkoutRules {
         )
         return if (isComplete(exercises, after)) null else rest
     }
+
+    /**
+     * O próximo exercício com série a fazer (v1.13.0, ADR-0005 14.8, item 3): dados os [exercises] em
+     * ordem, as séries feitas [done] e o índice atual [current], o PRIMEIRO índice diferente de
+     * [current], procurando para a frente e dando a volta, cujo exercício ainda tem série a fazer
+     * ([nextSet] não nulo); null se nenhum (lista vazia, tudo feito, ou só o atual tem série a fazer).
+     *
+     * [current] fora da faixa (negativo ou além do último) não quebra: nenhum índice é o atual, e a
+     * procura começa do primeiro, devolvendo o primeiro exercício com série a fazer.
+     */
+    fun nextExerciseWithSetToDo(exercises: List<ExerciseItem>, done: List<WorkoutSet>, current: Int): Int? {
+        val size = exercises.size
+        if (size == 0) return null
+        val start = if (current in exercises.indices) current + 1 else 0
+        return (0 until size).asSequence()
+            .map { (start + it) % size }
+            .firstOrNull { it != current && nextSet(exercises[it], done) != null }
+    }
 }
 
 /**
