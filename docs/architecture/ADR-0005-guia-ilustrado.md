@@ -1688,3 +1688,49 @@ mínima.
    impossível, não de pose errada.
 3. **O crucifixo invertido continua sendo o risco** registrado na 14.17: se a captura não se
    ler, volta para mim antes de outra tentativa.
+
+### 14.32 Lote 6: abdutora aprovada; crucifixo invertido não se lê de frente (2026-12-03)
+
+Lido em `dev/forja` o commit ea1d109 e vistas duas capturas (tema claro, passos 1 e 2 de cada).
+
+**Motor e abdutora: aprovados.** A cadeira vista de frente fica na camada do aparelho, desenhada
+antes de todo o corpo e fora da ordem por profundidade; as almofadas entram depois das pernas e
+são conferidas pela regra de contato (tangentes, do lado de fora do joelho); as alavancas saem
+de um eixo sob o assento, e nada nasce de articulação. Dois apoios novos, com conferência. A
+regra "de frente só em pé" passa a "de frente só os apoios que existem de frente". Na captura a
+abdutora se lê: sentado, as coxas vistas de ponta com as pernas juntas, e abertas para os lados
+no passo 2, com as almofadas acompanhando. As 24 chaves e a igualdade entre fichas e catálogo
+ficam presas por teste.
+
+Observação: a coxa aberta 40 graus, vista de frente, aparece na horizontal; é a projeção certa,
+mas o olho lê uma abertura maior que a real. O texto diz "até onde for confortável". Aceito.
+
+**Crucifixo invertido: o risco da 14.17 se confirmou.** O tronco inclinado 60 graus para quem vê
+aparece só mais curto. O passo 1 parece uma pessoa em pé; o passo 2 parece a elevação lateral.
+O encurtamento funciona (a abdutora prova), mas não resolve este caso: **os três pontos de
+postura da ficha são do tronco e do pescoço, e de frente nenhum deles aparece.**
+
+Alternativas:
+
+| | Alternativa | A favor | Contra | O que pede ao usuário |
+|---|---|---|---|---|
+| A | **Mudar a vista para de lado (recomendada)** | A inclinação do tronco, as costas retas e o pescoço em linha, que são os três pontos de postura, aparecem todos; reaproveita a pose de dobra no quadril do terra romeno, já equilibrada; a pegada neutra aparece | De lado, o braço que abre para o lado vem para quem vê: no passo 2 ele aparece de ponta, com o halter na altura do ombro, e "abrir para os lados" fica por conta do texto. Pede estender o encurtamento aos braços na vista de lado | Aceitar que a ficha passe de "de frente" a "de lado". Os textos não mudam |
+| B | Pista visual de frente (seta, sombra, costas à mostra) | Não mexe na ficha | É linguagem de desenho nova, só para um exercício, sem garantia de leitura; mais uma volta | Nada |
+| C | Publicar sem ilustração | Não arrisca desenho errado | O exercício fica só com texto; e o guia só com texto de uma entrada do catálogo ainda não existe, é trabalho novo | Aceitar o crucifixo sem desenho na v1.13.0 |
+
+**Recomendação: A, com a captura mostrada ao usuário junto da pergunta,** para ele decidir vendo.
+
+Desenho da alternativa A, se aprovada:
+
+- o encurtamento passa a valer **também para os dois segmentos do braço na vista de lado**
+  (abertura para o lado, que de lado é profundidade), com a mesma conta e a mesma regra de
+  virar a junta. Tronco e pernas de lado continuam sem profundidade. A abertura declarada é
+  conferida contra os limites de abertura da vista de frente;
+- pose: a dobra no quadril do terra romeno (tronco inclinado, joelhos levemente dobrados,
+  equilíbrio conferido), braços na vertical com os halteres de lado (pegada neutra) no passo 1;
+  braços abertos até a altura dos ombros no passo 2;
+- **uma tentativa.** Se a captura da A também não se ler, o crucifixo vai para a alternativa C,
+  e aí o guia só com texto é detalhado.
+
+Enquanto o usuário não responde, a entrada de frente fica como está em `dev/forja` e não vai
+para a folha de conferência.
