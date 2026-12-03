@@ -18,19 +18,20 @@ class PoseGeometryTest {
     @Test
     fun `cada segmento tem o comprimento do esqueleto em qualquer pose`() {
         val random = Random(1301)
+        val limits = PoseLimits.SIDE
         repeat(500) {
             fun angle(range: Range) = range.min + random.nextDouble() * (range.max - range.min)
             fun limbs() = Limbs(
-                shoulder = angle(PoseLimits.SHOULDER),
-                elbow = angle(PoseLimits.ELBOW),
-                hip = angle(PoseLimits.HIP),
-                knee = angle(PoseLimits.KNEE),
-                ankle = angle(PoseLimits.ANKLE),
+                shoulder = angle(limits.shoulder),
+                elbow = angle(limits.elbow),
+                hip = angle(limits.hip),
+                knee = angle(limits.knee),
+                ankle = angle(limits.ankle),
             )
             val pose = Pose(
                 hip = Point(random.nextDouble(), random.nextDouble()),
-                trunk = angle(PoseLimits.TRUNK),
-                neck = angle(PoseLimits.NECK),
+                trunk = angle(limits.trunk),
+                neck = angle(limits.neck),
                 near = limbs(),
                 far = limbs(),
             )
@@ -53,14 +54,15 @@ class PoseGeometryTest {
     @Test
     fun `de frente, sem encurtamento - cada segmento tem o comprimento do esqueleto e os lados se espelham`() {
         val random = Random(1401)
+        val limits = PoseLimits.FRONT
         repeat(300) {
             fun angle(range: Range) = range.min + random.nextDouble() * (range.max - range.min)
             val limbs = Limbs(
-                shoulder = angle(PoseLimits.SHOULDER),
-                elbow = angle(PoseLimits.ELBOW),
-                hip = angle(PoseLimits.HIP),
-                knee = angle(PoseLimits.KNEE),
-                ankle = angle(PoseLimits.ANKLE),
+                shoulder = angle(limits.shoulder),
+                elbow = angle(limits.elbow),
+                hip = angle(limits.hip),
+                knee = angle(limits.knee),
+                ankle = angle(limits.ankle),
             )
             val pose = Pose(hip = Point(0.7, 0.5), trunk = 0.0, near = limbs, view = View.FRONT)
             val p = PoseGeometry.points(pose)

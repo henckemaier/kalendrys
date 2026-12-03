@@ -7,24 +7,59 @@ data class Range(val min: Double, val max: Double) {
     operator fun contains(value: Double) = value in min..max
 }
 
+/** As faixas de cada ângulo da pose numa vista. */
+data class JointLimits(
+    val trunk: Range,
+    val neck: Range,
+    val shoulder: Range,
+    val elbow: Range,
+    val hip: Range,
+    val knee: Range,
+    val ankle: Range,
+)
+
 /**
- * Limites humanos de cada articulação, num lugar só (ADR-0005 13.3), na convenção de [Limbs] e [Pose].
- * Faixas largas de propósito: pegam a pose que um corpo não faz, não a pose errada para o exercício (essa é
- * a ficha, 3.3).
+ * Limites humanos de cada articulação, num lugar só (ADR-0005 13.3), UMA TABELA POR VISTA (revisão da B1):
+ * o mesmo número quer dizer movimentos diferentes em cada vista ([PoseGeometry]). Faixas largas de
+ * propósito: pegam a pose que um corpo não faz, não a pose errada para o exercício (essa é a ficha, 3.3).
  */
 object PoseLimits {
-    val TRUNK = Range(-100.0, 100.0)
-    val NECK = Range(-30.0, 45.0)
-    val SHOULDER = Range(-60.0, 180.0)
-    val ELBOW = Range(0.0, 150.0)
-    val HIP = Range(-30.0, 130.0)
-    val KNEE = Range(0.0, 150.0)
-    val ANKLE = Range(-50.0, 30.0)
+    /** De lado: flexão e extensão no plano do desenho. */
+    val SIDE = JointLimits(
+        trunk = Range(-100.0, 100.0),
+        neck = Range(-30.0, 45.0),
+        shoulder = Range(-60.0, 180.0),
+        elbow = Range(0.0, 150.0),
+        hip = Range(-30.0, 130.0),
+        knee = Range(0.0, 150.0),
+        ankle = Range(-50.0, 30.0),
+    )
+
+    /**
+     * De frente, sem encurtamento: ombro e quadril são ABERTURA lateral (abdução; negativo = cruzar para
+     * dentro, pouco); o cotovelo dobra o antebraço de volta para baixo no plano; o joelho de frente quase não
+     * dobra no plano (o que dobra vai para quem vê, e isso é encurtamento, B2). Tronco e pescoço de frente
+     * ficam retos: a geometria de frente não os inclina, então só aceita zero.
+     */
+    val FRONT = JointLimits(
+        trunk = Range(0.0, 0.0),
+        neck = Range(0.0, 0.0),
+        shoulder = Range(-10.0, 180.0),
+        elbow = Range(0.0, 150.0),
+        hip = Range(-10.0, 45.0),
+        knee = Range(0.0, 15.0),
+        ankle = Range(-50.0, 30.0),
+    )
+
+    fun of(view: View): JointLimits = when (view) {
+        View.SIDE -> SIDE
+        View.FRONT -> FRONT
+    }
 }
 
 /**
  * Confere se uma pose é possível (ADR-0005 13.5). Devolve a lista de problemas, vazia se a pose passa:
- * - cada articulação dentro da faixa ([PoseLimits]);
+ * - cada articulação dentro da faixa da vista ([PoseLimits.of]);
  * - nenhum ponto abaixo do chão nem fora do quadro (cabeça e halter com o raio);
  * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo; sentado na máquina tem o
  *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho;
@@ -40,15 +75,16 @@ object PoseCheck {
     const val TOLERANCE = 0.02
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
-        if (pose.trunk !in PoseLimits.TRUNK) add("tronco ${pose.trunk} fora de ${PoseLimits.TRUNK}")
-        if (pose.neck !in PoseLimits.NECK) add("pescoço ${pose.neck} fora de ${PoseLimits.NECK}")
+        val limits = PoseLimits.of(pose.view)
+        if (pose.trunk !in limits.trunk) add("tronco ${pose.trunk} fora de ${limits.trunk}")
+        if (pose.neck !in limits.neck) add("pescoço ${pose.neck} fora de ${limits.neck}")
         for (side in Side.entries) {
             val l = pose.limbs(side)
-            if (l.shoulder !in PoseLimits.SHOULDER) add("$side ombro ${l.shoulder} fora de ${PoseLimits.SHOULDER}")
-            if (l.elbow !in PoseLimits.ELBOW) add("$side cotovelo ${l.elbow} fora de ${PoseLimits.ELBOW}")
-            if (l.hip !in PoseLimits.HIP) add("$side quadril ${l.hip} fora de ${PoseLimits.HIP}")
-            if (l.knee !in PoseLimits.KNEE) add("$side joelho ${l.knee} fora de ${PoseLimits.KNEE}")
-            if (l.ankle !in PoseLimits.ANKLE) add("$side tornozelo ${l.ankle} fora de ${PoseLimits.ANKLE}")
+            if (l.shoulder !in limits.shoulder) add("$side ombro ${l.shoulder} fora de ${limits.shoulder}")
+            if (l.elbow !in limits.elbow) add("$side cotovelo ${l.elbow} fora de ${limits.elbow}")
+            if (l.hip !in limits.hip) add("$side quadril ${l.hip} fora de ${limits.hip}")
+            if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
+            if (l.ankle !in limits.ankle) add("$side tornozelo ${l.ankle} fora de ${limits.ankle}")
         }
         if (bilateral && pose.near != pose.far) add("exercício dos dois lados com lados diferentes")
 

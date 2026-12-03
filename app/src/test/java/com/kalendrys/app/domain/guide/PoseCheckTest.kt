@@ -47,6 +47,21 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `de frente a tabela e outra - abertura do quadril e do ombro e joelho quase reto`() {
+        val front = standing.copy(view = View.FRONT)
+        assertEquals(emptyList<String>(), PoseCheck.problems(front, bilateral = true))
+        // Aberturas que de lado seriam flexões normais, de frente vão além do corpo.
+        assertProblem(front.copy(near = front.near.copy(hip = 90.0), far = front.near.copy(hip = 90.0), supports = emptySet()), "quadril")
+        assertProblem(front.copy(near = front.near.copy(knee = 60.0), supports = emptySet()), "joelho")
+        assertProblem(front.copy(near = front.near.copy(shoulder = -40.0)), "ombro")
+        // A geometria de frente não inclina tronco nem pescoço: só zero.
+        assertProblem(front.copy(trunk = 10.0), "tronco")
+        assertProblem(front.copy(neck = 10.0), "pescoço")
+        // De lado as mesmas flexões são aceitas.
+        assertTrue(PoseCheck.problems(standing.copy(near = standing.near.copy(hip = 90.0), supports = emptySet())).none { "quadril" in it && "fora de" in it })
+    }
+
+    @Test
     fun `ponto abaixo do chao`() {
         assertProblem(standing.copy(hip = Point(0.6, 0.3), supports = emptySet()), "abaixo do chão")
     }
