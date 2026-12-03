@@ -37,7 +37,11 @@ import com.kalendrys.app.ui.components.GroupedCard
 import com.kalendrys.app.ui.components.ListRow
 import com.kalendrys.app.ui.components.TopBarAction
 import com.kalendrys.app.ui.components.bottomBarInsets
+import com.kalendrys.app.ui.components.ExerciseGuideDialog
+import com.kalendrys.app.ui.components.GuideTexts
+import com.kalendrys.app.ui.components.isCompactHeight
 import com.kalendrys.app.ui.components.plus
+import com.kalendrys.app.ui.components.windowHeightDp
 import com.kalendrys.app.ui.routineeditor.exerciseSubtitle
 import com.kalendrys.app.ui.theme.Spacing
 
@@ -127,7 +131,21 @@ fun WorkoutRoutineScreen(
     }
 
     state.exercises.firstOrNull { it.id == guideFor }?.let { item ->
-        GuideDialog(name = item.name, guide = item.guide, onDismiss = { guideFor = null })
+        // T3 (14.16): com entrada do catálogo, o mesmo guia completo do modo treino; sem, o diálogo pequeno.
+        val entry = state.guides[item.id]
+        val texts = entry?.let { GuideTexts.of(it.key) }
+        if (entry != null && texts != null) {
+            ExerciseGuideDialog(
+                name = item.name,
+                entry = entry,
+                texts = texts,
+                notes = item.guide,
+                sideBySide = isCompactHeight(windowHeightDp()),
+                onDismiss = { guideFor = null },
+            )
+        } else {
+            GuideDialog(name = item.name, guide = item.guide, onDismiss = { guideFor = null })
+        }
     }
 
     state.conflict?.let { conflict ->

@@ -19,6 +19,8 @@ import com.kalendrys.app.domain.SetValues
 import com.kalendrys.app.domain.WeightText
 import com.kalendrys.app.domain.WorkoutRules
 import com.kalendrys.app.domain.WorkoutSetValues
+import com.kalendrys.app.domain.guide.GuideEntry
+import com.kalendrys.app.domain.guide.GuideMatch
 import com.kalendrys.app.reminder.GatedRestAlerts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,13 +74,18 @@ class WorkoutSessionViewModel(
      */
     data class SetRow(val number: Int, val values: SetValues, val done: Boolean, val current: Boolean, val canToggle: Boolean)
 
-    /** Um exercício no modo treino: as séries feitas (números), a próxima, a que pode ser desmarcada e as linhas. */
+    /**
+     * Um exercício no modo treino: as séries feitas (números), a próxima, a que pode ser desmarcada, as linhas e
+     * o [guide] ilustrado do catálogo, resolvido aqui pela regra da 14.15 ([GuideMatch]); a tela não consulta o
+     * catálogo (14.16). Null: sem ilustração (o cartão da T2).
+     */
     data class ExerciseState(
         val item: ExerciseItem,
         val done: Set<Int>,
         val next: Int?,
         val undoable: Int?,
         val rows: List<SetRow> = emptyList(),
+        val guide: GuideEntry? = null,
     ) {
         val doneCount: Int get() = done.count { it in 1..item.sets }
         val isComplete: Boolean get() = next == null
@@ -169,7 +176,9 @@ class WorkoutSessionViewModel(
                 SetRow(n, values, done = false, current = n == next, canToggle = n == next)
             }
         }
-        return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows)
+        // Até a B4 trazer a coluna catalogKey, a chave é nula: o guia sai só pelo nome (14.16).
+        val guide = GuideMatch.resolve(item.name, catalogKey = null)
+        return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows, guide = guide)
     }
 
     /**

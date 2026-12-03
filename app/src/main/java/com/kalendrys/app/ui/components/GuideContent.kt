@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -117,10 +118,20 @@ data class GuideTexts(
  * lado: cabe em 320dp com fonte 2.0. Não rola sozinho: quem o mostra põe a rolagem.
  *
  * Leitor de tela: cada passo é UM nó, lido "Passo 1 de 3" e a frase (o título e a frase juntos; a figura é
- * decorativa e fica fora); "Dicas" e "Erros comuns" são títulos, seguidos dos itens. "Minhas anotações" e a escolha do catálogo são da G3.
+ * decorativa e fica fora); "Dicas" e "Erros comuns" são títulos, seguidos dos itens.
+ *
+ * T3 (14.16): [notes], o "Como fazer" que o usuário escreveu, entra como "Minhas anotações" depois dos erros
+ * comuns, quando há; o aviso fica por último. [sideBySide] (paisagem): em cada passo, a figura à esquerda e o
+ * título e a frase à direita.
  */
 @Composable
-fun GuideContent(entry: GuideEntry, texts: GuideTexts, modifier: Modifier = Modifier) {
+fun GuideContent(
+    entry: GuideEntry,
+    texts: GuideTexts,
+    modifier: Modifier = Modifier,
+    notes: String? = null,
+    sideBySide: Boolean = false,
+) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         val total = entry.steps.size
         // O mesmo quadro em todos os passos (ADR-0005 14.1): o boneco não pula de um para o outro.
@@ -128,19 +139,37 @@ fun GuideContent(entry: GuideEntry, texts: GuideTexts, modifier: Modifier = Modi
         entry.steps.forEachIndexed { index, step ->
             val title = stringResource(R.string.guide_step_title, index + 1, total)
             val sentence = texts.steps.getOrNull(index)?.let { stringResource(it) }.orEmpty()
-            Column(
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-            ) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                GuideFigure(pose = step.pose, highlight = step.highlight, viewport = viewport)
-                Text(sentence, style = MaterialTheme.typography.bodyLarge)
+            val stepModifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+            if (sideBySide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l), modifier = stepModifier) {
+                    GuideFigure(pose = step.pose, highlight = step.highlight, viewport = viewport, modifier = Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(sentence, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = stepModifier) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    GuideFigure(pose = step.pose, highlight = step.highlight, viewport = viewport)
+                    Text(sentence, style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
         GuideList(title = stringResource(R.string.guide_tips_title), items = texts.tips)
         GuideList(title = stringResource(R.string.guide_errors_title), items = texts.errors)
+        if (!notes.isNullOrBlank()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.testTag("guide_notes")) {
+                Text(
+                    text = stringResource(R.string.guide_my_notes),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(notes, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
         Text(
             text = stringResource(R.string.guide_disclaimer),
             style = MaterialTheme.typography.bodySmall,
