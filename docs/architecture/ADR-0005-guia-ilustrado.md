@@ -1653,3 +1653,38 @@ Lidos em `dev/forja` os commits 959c051 e 53dd8a0 e vistas cinco capturas (tema 
   aceite de 360 por 800 passa com 19dp de folga, pelo teste.
 
 Da frente do boneco faltam o encurtamento e o lote 6.
+
+### 14.31 Revisão do encurtamento (2026-12-03)
+
+Lido em `dev/forja`, commit 908a266: **aprovado, sem correção.** É o desenho da 14.17, na forma
+mínima.
+
+- **Modelo.** A profundidade é opcional, com padrão zero, no tronco e em cada segmento de braço
+  e de perna, em parâmetros com nome no fim: nenhuma pose existente muda de escrita. Pescoço e
+  cabeça seguem o tronco.
+- **Geometria.** Só a vista de frente usa a profundidade: comprimento vezes o cosseno, largura
+  igual. Segmento com profundidade e comprimento aparente menor que a própria largura é
+  desenhado como a junta.
+- **Ordem.** De frente, as partes do corpo são desenhadas da mais longe para a mais perto, pela
+  profundidade do meio de cada uma; a lista das partes está na ordem fixa de antes, e a
+  ordenação preserva essa ordem no empate. Com profundidade zero, a ordem é a de antes.
+- **Limites.** De frente com profundidade: a abertura que sobra no plano contra os limites de
+  abertura, e a diferença de profundidade entre um segmento e o anterior (tronco e braço, braço
+  e antebraço, tronco e coxa, coxa e perna) contra os limites de flexão da vista de lado. A
+  profundidade do tronco contra o limite de inclinação de lado. Profundidade numa pose de lado
+  é erro.
+- **Testes presentes** (seis): pontos e ordem idênticos com profundidade zero; o cosseno; a
+  ordem com o tronco inclinado para quem vê; os limites; nenhuma pose de lado com profundidade;
+  equilíbrio e enquadramento com o comprimento aparente.
+
+**Notas para o lote 6.**
+
+1. **Aparelho na vista de frente.** O desenho de frente ainda não tem camada de aparelho (a
+   elevação lateral não tem nenhum). A abdutora precisa da cadeira vista de frente: a estrutura
+   atrás de tudo, e só as almofadas à frente das pernas, tangentes a elas, pela regra de contato
+   da 14.11. A ordem por profundidade vale para o corpo; o aparelho continua declarado.
+2. **Cotovelo e joelho no plano não são conferidos quando o membro tem profundidade;** só a
+   diferença de profundidade é. Aceito: as faixas são largas, e a conferência é de pose
+   impossível, não de pose errada.
+3. **O crucifixo invertido continua sendo o risco** registrado na 14.17: se a captura não se
+   ler, volta para mim antes de outra tentativa.
