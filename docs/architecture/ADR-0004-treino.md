@@ -44,7 +44,7 @@ mini guia de como fazer o exercício.
 | P61 | Guia = texto do usuário por exercício ("Como fazer"), sem imagens nem catálogo |
 | P62 | Todo treino feito é gravado; a aba mostra só o último; tela de histórico e gráficos ficam para depois |
 | P63 | Treino interrompido fica em andamento até concluir ou descartar; um treino por vez |
-| P64 | v1.11.0 repetidas, v1.12.0 Treino, v1.13.0 adaptativo, calendário, busca e target 36 |
+| P64 | v1.11.0 repetidas, v1.12.0 Treino, v1.13.0 adaptativo, calendário, busca e target 36 (depois renumerado: a v1.13.0 é o guia ilustrado, ADR-0005, e esses itens são da v1.14.0) |
 
 ## 3. Regras de produto
 
@@ -141,7 +141,7 @@ série repetida é ignorada pelo índice único. A regra é uma função pura (`
   pela notificação; voltar cai na aba Treino, nunca fora do app.
 - Sem atalho estático novo nesta versão.
 - Quatro abas de novo: o rótulo "Treino" é curto e não piora a barra em 320dp com fonte 2.0.
-  Para o trilho lateral do adaptativo (v1.13.0), é só mais um destino.
+  Para o trilho lateral do adaptativo (v1.14.0, pela seção 18 do ADR-0002), é só mais um destino.
 
 ### 4.5 Acessibilidade
 
