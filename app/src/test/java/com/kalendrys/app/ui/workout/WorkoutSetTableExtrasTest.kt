@@ -301,4 +301,53 @@ class WorkoutSetTableExtrasTest {
         compose.waitForIdle()
         assertEquals("banda", node("1_load_field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
+
+    // --- Editar pesos (ADR-0005 14.34) ---------------------------------------------------------------
+
+    @Test
+    fun `Editar pesos com as linhas mudando - 22,5 kg em todas vira menos e mais com virgula, e salvar de novo sem mexer nao chama nada`() {
+        show(listOf(row(1, load = "20 kg"), row(2, load = "corporal"), row(3, load = null)))
+
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        for (n in 1..3) {
+            node("${n}_loads_field").performTextClearance()
+            node("${n}_loads_field").performTextInput(" 22,5 kg ")
+        }
+        node("loads_save").performClick()
+        compose.waitForIdle()
+
+        assertEquals("um editar por série, com o texto aparado", (1..3).map { "edit $it [22,5 kg]" }, events)
+        assertEquals(listOf<String?>("22,5 kg", "22,5 kg", "22,5 kg"), rows.value.map { it.load })
+        for (n in 1..3) {
+            assertFalse("série $n: sem o lápis da linha", exists("${n}_load_edit"))
+            node("${n}_load_plus").assertIsEnabled()
+        }
+        node("2_load_plus").performClick()
+        node("3_load_minus").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>("22,5 kg", "23,5 kg", "21,5 kg"), rows.value.map { it.load })
+
+        // Abrir de novo mostra o valor de AGORA de cada série; salvar sem mexer não chama nada.
+        events.clear()
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            listOf("22,5 kg", "23,5 kg", "21,5 kg"),
+            (1..3).map { node("${it}_loads_field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text },
+        )
+        node("loads_save").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), events)
+
+        // Só a série que mudou é chamada; em branco quer dizer sem peso, e volta o lápis da linha.
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        node("1_loads_field").performTextClearance()
+        node("loads_save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("edit 1 []"), events)
+        assertEquals(listOf<String?>(null, "23,5 kg", "21,5 kg"), rows.value.map { it.load })
+        assertTrue(exists("1_load_edit"))
+    }
 }
