@@ -1323,3 +1323,53 @@ depois de o anterior estar concluído ou descartado, e a ordem de criação é a
 único caso em que diferem é desfazer o "Concluir" de um treino depois de já ter feito outro, que
 a tela quase não permite. Não entra agora porque troca uma regra publicada, com os testes dela,
 por um ganho que ninguém vai ver.
+
+### 14.22 Revisão da onda 1: T3, N1 e N2, lote 1 (2026-12-03)
+
+Lido em `dev/forja` até c3ddc33.
+
+**T3 (17ea789, f4ab75e): aprovada, com um ajuste pequeno e a regra de tamanho decidida.**
+
+Conforme a 14.16: o guia é resolvido no ViewModel (na sessão e na tela da rotina) e a tela não
+consulta o catálogo; cartão com figura, passo, frase inteira, pontos e "Como fazer" numa linha,
+com o botão descendo quando não cabe; o toque avança e dá a volta; passo guardado por página;
+um nó só para o leitor, com a ação "Próximo passo" e sem região viva; sem entrada, o cartão e o
+diálogo da T2; guia completo em tela cheia, com as anotações antes do aviso e o tempo do
+descanso no topo; geometria calculada uma vez por pose.
+
+- **Regra de tamanho, que substitui a da 14.16.** A medida mostrou que a figura e a tabela
+  inteira não cabem juntas (faltam cerca de 19dp em 360 por 800 e 116dp em 360 por 640), e a
+  altura do cartão depende do número de linhas da frase: nenhuma altura fixa da figura garante
+  a tabela inteira. **O que tem de estar à vista sem rolar é a série da vez, com o "Feito",** e
+  não a tabela toda. A figura fica em 160dp.
+  - Em 360 por 800, fonte normal, ao abrir a página sem série feita e sem descanso: a figura
+    inteira e a série da vez inteira estão à vista. O teste passa a **afirmar** isto.
+  - Em 360 por 640: a série da vez inteira está à vista (a página se ajusta sozinha para isso,
+    como já faz); a figura pode perder o topo. O teste afirma a série.
+  - As outras séries aparecem rolando, e cada uma é trazida à vista quando chega a sua vez.
+- **Ajuste.** Com o guia completo aberto no tema claro, os ícones da barra de status ficam
+  brancos sobre fundo claro e somem (hora, bateria). A janela do diálogo tem de seguir o tema.
+- **Observações.** O casamento é refeito para cada exercício a cada mudança de estado da tela
+  (inclusive a cada passo do menos e mais segurado); é barato, mas dá para guardar os nomes do
+  catálogo já normalizados. Em paisagem, o nome do exercício e a frase do passo saem da vista
+  quando a página se ajusta à série da vez: aceito, a página rola. A leitura do passo depois do
+  toque e o anúncio do fim do descanso com o guia aberto continuam por conferir com o leitor de
+  tela de verdade (aceite 4 da 14.16).
+
+**N1 e N2 (7b1b20a): conformes a 14.21.** A hora que abre o descanso vem da série de maior número
+do exercício do descanso. O mais um tocado enquanto a série é gravada vai para o rascunho e
+vira correção logo depois da gravação; daí em diante, ajuste nessa série é correção do gravado,
+mesmo antes de a tela mostrá-la feita.
+
+**Lote 1 (fd4c79c, 1effed9): aprovado.** Seis exercícios, chave, nome, vista e acessórios como
+nas fichas; cada função de pose recebe só as articulações que a ficha diz que se movem; os três
+pontos de postura comentados um a um; o apoio "sentado no banco" com a sua conferência; a
+rosca alternada com os dois lados declarados e o de trás igual em todos os passos. A separação
+dos arquivos está como a 14.18 pediu. Decisões sobre as quatro escolhas:
+
+| Escolha | Decisão |
+|---|---|
+| Destaque por segmento: na rosca alternada o braço parado também fica na cor primária, apagada | Aceito. Os dois braços trabalham, um de cada vez; o de trás já aparece apagado por ser o de trás |
+| Nenhum halter marcado como rente às pernas | Aceito. Nas roscas o halter fica ao lado do corpo, e de lado aparece sobre a coxa; rente é só onde a ficha diz |
+| Tríceps francês sentado na ponta do banco, braço a 170 graus, passando na frente da cabeça | Aceito. O braço da frente cobrir parte da cabeça é a ordem das camadas, e lê-se como "perto da cabeça"; o halter desce atrás dela |
+| Tríceps testa com o braço a 95 graus | Aceito. O braço fica parado e para cima, e o halter desce ao lado da cabeça |
