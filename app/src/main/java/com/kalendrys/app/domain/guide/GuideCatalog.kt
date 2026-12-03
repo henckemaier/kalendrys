@@ -19,8 +19,8 @@ data class GuideEntry(
 )
 
 /**
- * O catálogo do guia ilustrado. Por enquanto, os quatro do portão 2 (ADR-0005 14.1): deitado no banco, em pé
- * com a dobra no quadril, em pé de frente e sentado na máquina. As poses seguem as fichas em
+ * O catálogo do guia ilustrado: os quatro do portão 2 (ADR-0005 14.1: deitado no banco, em pé com a dobra no
+ * quadril, em pé de frente e sentado na máquina) e os lotes da B3 (14.17), cada um no seu arquivo. As poses seguem as fichas em
  * `docs/exercicios/` (posição inicial, final, pontos de postura e passos).
  */
 object GuideCatalog {
@@ -28,7 +28,12 @@ object GuideCatalog {
     /** Formato da chave: minúsculas sem acento, palavras separadas por sublinhado (ADR-0005 13.1). */
     val KEY_FORMAT = Regex("^[a-z]+(_[a-z]+)*$")
 
-    val entries: List<GuideEntry> = listOf(benchPress(), romanianDeadlift(), lateralRaise(), legExtension())
+    /**
+     * Os quatro do portão 2, aqui, e os da B3 em um arquivo por lote (ADR-0005 14.18): este objeto só soma as
+     * listas, na ordem dos lotes.
+     */
+    val entries: List<GuideEntry> =
+        listOf(benchPress(), romanianDeadlift(), lateralRaise(), legExtension()) + GuideCatalogLot1.entries
 
     fun find(key: String): GuideEntry? = entries.firstOrNull { it.key == key }
 
