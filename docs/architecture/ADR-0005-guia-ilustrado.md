@@ -934,3 +934,14 @@ só o valor. Depois de trocar de página, o foco não para num elemento chamado 
 | Linhas da tabela mais altas (58dp contra 52dp) | A unidade vai ao lado do número quando cabe numa linha (largura a partir de cerca de 380dp) e embaixo quando não cabe (360dp); a linha mais alta em 360dp é o preço dos 48dp de toque |
 | Nome da rotina no topo, e não "Treino A · Segunda" | Fica o nome da rotina, que é o dado do usuário |
 | Menu no topo | Fica: é onde está "Descartar treino" |
+
+**Conferência da entrega da 14.13 (2026-12-03).** Lida em `dev/forja`, commits ff4a189, 2b2b6ca e
+761c5ba: **conforme.** A tabela escolhe entre três formas medindo o texto (unidade ao lado,
+unidade embaixo, duas linhas sem cabeçalho e com legendas); o número do peso não é tocável;
+segurar o menos ou o mais repete o passo e para no limite, onde o botão é desligado também para
+o leitor de tela. O topo passa a duas linhas quando a posição não cabe; "Anterior" e "Próximo"
+viram setas quando um rótulo não cabe; "Concluir" fica cheio quando não falta série. A duração
+anunciada sai do fim gravado menos a hora da série que abriu o descanso. O anúncio do descanso
+ficou fora da vista, numa área mínima com texto transparente: **se o leitor de tela de verdade
+continua anunciando início e fim é o que o reteste no emulador tem de confirmar.** As duas
+ressalvas da 14.12 (marcar pelo ajuste guardado e a largura em 360dp) já tinham entrado antes.
