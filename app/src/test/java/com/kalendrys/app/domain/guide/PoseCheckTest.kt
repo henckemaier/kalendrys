@@ -81,6 +81,55 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `sem equilibrio - so com os pes no chao, o centro de massa sai dos pes`() {
+        // Tronco na horizontal com as pernas na vertical: a cabeça e o tronco vão muito além da ponta dos pés.
+        val bent = standing.near.copy(shoulder = 90.0, hip = 90.0)
+        val leaning = standing.copy(trunk = 90.0, near = bent, far = bent)
+        assertProblem(leaning, "sem equilíbrio")
+        // Com outro apoio declarado (o banco), o equilíbrio não se aplica (14.1).
+        val bench = Prop.FlatBench(left = 0.1, right = 1.3, top = 0.02)
+        assertTrue(
+            PoseCheck.problems(leaning.copy(supports = setOf(Support.FEET_ON_FLOOR, Support.BACK_ON_BENCH), props = listOf(bench)))
+                .none { "equilíbrio" in it },
+        )
+    }
+
+    @Test
+    fun `travessia - tronco no banco alem do contato e pego, braco passando ao lado do banco nao`() {
+        val bench = Prop.FlatBench(left = 0.3, right = 0.9, top = 0.27)
+        val lying = Pose(
+            hip = Point(0.8, bench.top + Skeleton.BACK_OFFSET),
+            trunk = -90.0,
+            near = Limbs(90.0, 0.0, -5.0, 85.0, 0.0),
+            supports = setOf(Support.BACK_ON_BENCH),
+            props = listOf(bench),
+        )
+        // Afundado no banco (dentro da folga do "no tampo", mas a forma do tronco entra nele).
+        assertProblem(lying.copy(hip = Point(0.8, bench.top + Skeleton.BACK_OFFSET - 0.02), supports = emptySet()), "tronco atravessa o banco")
+        // O cotovelo bem abaixo do tampo: o braço passa ao lado do banco, a camada do desenho resolve.
+        val elbowLow = lying.copy(near = lying.near.copy(shoulder = -40.0, elbow = 130.0))
+        assertTrue(PoseCheck.problems(elbowLow).none { "atravessa" in it })
+        // Perna atravessando o banco.
+        assertProblem(
+            lying.copy(near = lying.near.copy(hip = -30.0, knee = 0.0), props = listOf(bench.copy(right = 1.2))),
+            "coxa atravessa o banco",
+        )
+    }
+
+    @Test
+    fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
+        val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
+        val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(seated, bilateral = true))
+        assertProblem(seated.copy(hip = seated.hip + Point(0.0, 0.05)), "fora do assento")
+        assertProblem(seated.copy(trunk = 10.0), "fora do encosto")
+        assertProblem(seated.copy(props = listOf(chair.copy(pivot = chair.pivot + Point(0.08, 0.0)))), "fora do eixo")
+        assertProblem(seated.copy(props = emptyList()), "sem máquina")
+        // O tronco para trás atravessa o encosto.
+        assertProblem(seated.copy(trunk = -30.0), "atravessa o encosto")
+    }
+
+    @Test
     fun `exercicio dos dois lados com lados diferentes`() {
         val different = standing.copy(far = standing.near.copy(shoulder = 30.0))
         assertProblem(different, "lados diferentes", bilateral = true)

@@ -1,39 +1,70 @@
 package com.kalendrys.app.domain.guide
 
+/** Largura de uma forma afilada: na ponta de cima/de dentro ([start]) e na de baixo/de fora ([end]). */
+data class Widths(val start: Double, val end: Double)
+
 /**
- * Medidas do boneco, em fração da altura do corpo, num lugar só (ADR-0005 13.3). De pé, do chão ao alto da
- * cabeça: tornozelo + perna + coxa + tronco + pescoço + cabeça ≈ 0,99.
+ * Medidas do boneco, em fração da altura do corpo, num lugar só (ADR-0005 13.3 e 14.1). De pé, do chão ao
+ * alto da cabeça: tornozelo 0,04 + perna 0,245 + coxa 0,245 + tronco 0,30 + pescoço 0,04 + cabeça 0,13 = 1,00,
+ * a cabeça cabendo 7,7 vezes na altura (a figura humana de sete cabeças e meia a oito, 14.1).
  */
 object Skeleton {
-    const val HEAD_RADIUS = 0.06
+    /** Cabeça em oval: metade da altura e metade da largura. */
+    const val HEAD_HALF_HEIGHT = 0.065
+    const val HEAD_HALF_WIDTH = 0.053
     const val NECK = 0.04
     const val TRUNK = 0.30
     const val UPPER_ARM = 0.17
-    /** Do cotovelo à pegada (inclui a mão). */
+
+    /** Do cotovelo ao centro da mão (a pegada): a mão é desenhada em volta da ponta. */
     const val FOREARM = 0.19
     const val THIGH = 0.245
     const val SHIN = 0.245
+
+    /** Do tornozelo à ponta do pé. */
     const val FOOT = 0.10
+
+    /** Do tornozelo para trás, até o calcanhar (o pé apoia do calcanhar à ponta). */
+    const val HEEL = 0.03
 
     /** Altura do tornozelo com o pé no chão. */
     const val ANKLE_HEIGHT = 0.04
 
-    /** Metade da espessura do tronco: o quadril e o ombro de quem está deitado ficam isso acima do tampo. */
-    const val BACK_OFFSET = 0.04
+    /**
+     * Metade da espessura das costas: o quadril e o ombro de quem está deitado ou sentado ficam isso acima do
+     * apoio (do tampo do banco, do assento, do encosto), a forma do tronco encostando nele.
+     */
+    const val BACK_OFFSET = 0.06
 
-    /** Raio do disco do halter, visto de ponta na vista de lado. */
-    const val DUMBBELL_RADIUS = 0.035
+    /** Na vista de frente: metade da distância entre os ombros e entre as articulações do quadril. */
+    const val SHOULDER_HALF_WIDTH = 0.105
+    const val HIP_HALF_WIDTH = 0.055
 
-    /** Altura das pernas do banco desenhadas é a do tampo; espessura do tampo. */
+    /** Na vista de frente, o pé visto da frente: um toco para fora, do tornozelo. */
+    const val FOOT_FRONT = 0.05
+
+    /** Raio da mão. */
+    const val HAND_RADIUS = 0.027
+
+    /**
+     * Halter, visto quase de ponta: duas anilhas de raio [DUMBBELL_RADIUS], afastadas da mão [DUMBBELL_DEPTH]
+     * para cada lado na diagonal (a de trás e a da frente), e a pegada entre elas, com a mão por cima.
+     * [DUMBBELL_EXTENT] é até onde ele chega a partir da mão.
+     */
+    const val DUMBBELL_RADIUS = 0.03
+    const val DUMBBELL_DEPTH = 0.03
+    const val DUMBBELL_EXTENT = DUMBBELL_RADIUS + DUMBBELL_DEPTH
+
+    /** Espessura do tampo do banco e do assento da máquina. */
     const val BENCH_THICKNESS = 0.03
 
-    /** O quadro do desenho (proporção fixa 4:3): todo ponto da pose cabe nele. */
+    /** O quadro do mundo: todo ponto da pose cabe nele. O desenho recorta por exercício ([GuideViewport]). */
     const val FRAME_WIDTH = 1.4
     const val FRAME_HEIGHT = 1.05
 
-    /** O comprimento de cada segmento ([Segment]); a cabeça é um círculo e não entra aqui. */
+    /** O comprimento de cada segmento ([Segment]); a cabeça entra pela altura. */
     fun length(segment: Segment): Double = when (segment) {
-        Segment.HEAD -> 2 * HEAD_RADIUS
+        Segment.HEAD -> 2 * HEAD_HALF_HEIGHT
         Segment.NECK -> NECK
         Segment.TRUNK -> TRUNK
         Segment.UPPER_ARM -> UPPER_ARM
@@ -41,5 +72,51 @@ object Skeleton {
         Segment.THIGH -> THIGH
         Segment.SHIN -> SHIN
         Segment.FOOT -> FOOT
+    }
+
+    /**
+     * Larguras de cada segmento por vista (14.1: uma tabela por vista; o tronco de frente é mais largo que de
+     * lado). [Widths.start] é a ponta perto do tronco (ombro, quadril, joelho, cotovelo) e [Widths.end] a de
+     * fora; no tronco, start = cintura (quadril) e end = ombros; no pé, start = calcanhar e end = ponta.
+     */
+    fun widths(view: View, segment: Segment): Widths = when (view) {
+        View.SIDE -> when (segment) {
+            Segment.HEAD -> Widths(2 * HEAD_HALF_WIDTH, 2 * HEAD_HALF_WIDTH)
+            Segment.NECK -> Widths(0.05, 0.045)
+            Segment.TRUNK -> Widths(0.11, 0.135)
+            Segment.UPPER_ARM -> Widths(0.055, 0.045)
+            Segment.FOREARM -> Widths(0.045, 0.034)
+            Segment.THIGH -> Widths(0.09, 0.06)
+            Segment.SHIN -> Widths(0.062, 0.04)
+            Segment.FOOT -> Widths(0.05, 0.028)
+        }
+        View.FRONT -> when (segment) {
+            Segment.HEAD -> Widths(2 * HEAD_HALF_WIDTH, 2 * HEAD_HALF_WIDTH)
+            Segment.NECK -> Widths(0.055, 0.05)
+            Segment.TRUNK -> Widths(0.19, 0.26)
+            Segment.UPPER_ARM -> Widths(0.055, 0.045)
+            Segment.FOREARM -> Widths(0.045, 0.034)
+            Segment.THIGH -> Widths(0.09, 0.06)
+            Segment.SHIN -> Widths(0.062, 0.04)
+            Segment.FOOT -> Widths(0.04, 0.03)
+        }
+    }
+
+    /** A maior meia-largura de uma forma na vista, para o enquadramento ([GuideViewport]). */
+    fun maxHalfWidth(view: View): Double = Segment.entries.maxOf { maxOf(widths(view, it).start, widths(view, it).end) } / 2
+
+    /**
+     * Fração da massa do corpo em cada segmento (de um lado; a cabeça inclui o pescoço), num lugar só, para o
+     * centro de massa (14.1, equilíbrio). Valores de referência usuais de antropometria, arredondados; somam 1.
+     */
+    fun mass(segment: Segment): Double = when (segment) {
+        Segment.HEAD -> 0.081
+        Segment.NECK -> 0.0
+        Segment.TRUNK -> 0.497
+        Segment.UPPER_ARM -> 0.028
+        Segment.FOREARM -> 0.022
+        Segment.THIGH -> 0.100
+        Segment.SHIN -> 0.0465
+        Segment.FOOT -> 0.0145
     }
 }
