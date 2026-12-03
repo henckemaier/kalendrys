@@ -1,12 +1,13 @@
 package com.kalendrys.app.domain.guide
 
 import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Lote 6 da B3 (ADR-0005 14.17): crucifixo invertido com halteres e abdutora, os dois de frente, com o encurtamento
- * ([Pose.trunkDepth], [Limbs.thighDepth] e os outros). Arquivo próprio (14.18). O motor ganha a cadeira vista de frente
- * ([Prop.FrontMachineChair], com as almofadas e os apoios dos pés) e os apoios [Support.SEATED_ON_FRONT_MACHINE] e
- * [Support.FEET_ON_FOOTRESTS].
+ * Lote 6 da B3 (ADR-0005 14.17): crucifixo invertido com halteres, de lado, com os braços saindo do plano (14.32,
+ * aprovado na 14.34), e abdutora, de frente, com o encurtamento ([Pose.trunkDepth], [Limbs.thighDepth] e os outros).
+ * Arquivo próprio (14.18). O motor ganha a cadeira vista de frente ([Prop.FrontMachineChair], com as almofadas e os
+ * apoios dos pés) e os apoios [Support.SEATED_ON_FRONT_MACHINE] e [Support.FEET_ON_FOOTRESTS].
  *
  * Critério 4 da 14.17: a função que monta as poses recebe SÓ o que a ficha diz que se move.
  */
@@ -14,14 +15,18 @@ internal object GuideCatalogLot6 {
 
     // ---- Bases (antes de [entries]: o objeto inicializa na ordem do arquivo) ----
 
-    /** Crucifixo: o tronco inclinado à frente, 60° para quem vê, parado; o pescoço em linha com ele. */
-    private const val FLY_TRUNK = 60.0
+    /**
+     * Crucifixo, de lado (14.32, alternativa A): a dobra no quadril do terra romeno embaixo, parada: tronco a 70°,
+     * coxa a 27° e joelhos a 15°, com o tornozelo em x = 0,50 e o pé no chão.
+     */
+    private const val FLY_TRUNK = 70.0
+    private const val FLY_THIGH = 27.0
+    private const val FLY_KNEE = 15.0
 
-    /** Crucifixo: joelhos levemente dobrados e quadril para trás: a coxa 20° para quem vê, a perna 10° para longe. */
-    private const val FLY_THIGH = 20.0
-    private const val FLY_SHIN = -10.0
-
-    /** Crucifixo: a mesma leve dobra dos cotovelos em todos os passos ("Mantenha a mesma dobra nos cotovelos"). */
+    /**
+     * Crucifixo: a mesma leve dobra dos cotovelos em todos os passos ("Mantenha a mesma dobra nos cotovelos"): o
+     * antebraço abre 8° menos que o braço.
+     */
     private const val FLY_ELBOW = 8.0
 
     /** Abdutora: o tampo do assento; a bacia nele. */
@@ -38,44 +43,47 @@ internal object GuideCatalogLot6 {
     // ---- Crucifixo invertido ----
 
     /**
-     * Crucifixo invertido com halteres (ficha crucifixo_invertido_halteres), DE FRENTE: em pé, joelhos levemente
-     * dobrados e quadril para trás, o tronco inclinado à frente com as costas retas (60° para quem vê: ele aparece
-     * encurtado, e a cabeça, em linha com ele, vem na frente do tronco). Os braços pendem na vertical, no plano do
-     * desenho; os halteres de ponta (palmas uma para a outra). Só os ombros se movem ([abduction]): os braços abrem
-     * para os lados, com a mesma leve dobra dos cotovelos.
-     * 1. halteres abaixo dos ombros (5°); 2. braços abertos até a altura dos ombros (90°); 3. de volta abaixo dos ombros.
+     * Crucifixo invertido com halteres (ficha crucifixo_invertido_halteres), DE LADO (14.32, alternativa A, aprovada
+     * na 14.34: a vista de frente não se leu na captura), olhando para a direita: a dobra no quadril do terra romeno, joelhos
+     * levemente dobrados, costas retas, pescoço em linha com o tronco. Os braços pendem na vertical; abrir para os
+     * lados é sair do plano do desenho: o braço da frente para quem vê, o de trás para longe, com o mesmo número
+     * ([opening], a abertura), e cada um aparece encurtado; o braço na horizontal, de ponta, vira a junta. Os
+     * halteres de lado (palmas uma para a outra). Só os ombros se movem ([opening]), com a mesma dobra nos cotovelos.
+     * 1. braços na vertical, halteres abaixo dos ombros; 2. braços abertos até a altura dos ombros (90°); 3. de volta.
      *
      * Pontos de postura:
-     * 1. "Costas retas": visível; o tronco é uma forma reta, só encurtada.
-     * 2. "Tronco parado na mesma inclinação": visível; a mesma profundidade em todos os passos.
-     * 3. "Pescoço reto, olhar para o chão": visível; o pescoço em linha com o tronco (0°), a cabeça seguindo a
-     * inclinação dele.
+     * 1. "Costas retas": visível; o tronco é uma forma reta.
+     * 2. "Tronco parado na mesma inclinação": visível; o tronco e as pernas iguais em todos os passos.
+     * 3. "Pescoço reto, olhar para o chão": visível; o pescoço em linha com o tronco (0°), o rosto para o chão.
      */
     private fun reverseFly(): GuideEntry {
-        val legs = Skeleton.THIGH * cos(Math.toRadians(FLY_THIGH)) + Skeleton.SHIN * cos(Math.toRadians(FLY_SHIN))
-        fun fly(abduction: Double) = Pose(
-            hip = Point(0.70, Skeleton.ANKLE_HEIGHT + legs),
-            trunk = 0.0,
+        val shin = FLY_THIGH - FLY_KNEE
+        val hip = Point(
+            0.50 - Skeleton.THIGH * sin(Math.toRadians(FLY_THIGH)) - Skeleton.SHIN * sin(Math.toRadians(shin)),
+            Skeleton.ANKLE_HEIGHT + Skeleton.THIGH * cos(Math.toRadians(FLY_THIGH)) + Skeleton.SHIN * cos(Math.toRadians(shin)),
+        )
+        fun fly(opening: Double) = Pose(
+            hip = hip,
+            trunk = FLY_TRUNK,
+            // O braço na vertical no plano (o ombro igual à inclinação do tronco); a abertura é a profundidade.
             near = Limbs(
-                shoulder = abduction,
-                elbow = FLY_ELBOW,
-                hip = 0.0,
-                knee = 0.0,
-                ankle = 0.0,
-                thighDepth = FLY_THIGH,
-                shinDepth = FLY_SHIN,
+                shoulder = FLY_TRUNK,
+                elbow = 0.0,
+                hip = FLY_THIGH + FLY_TRUNK,
+                knee = FLY_KNEE,
+                ankle = -shin,
+                upperArmDepth = opening,
+                forearmDepth = opening - FLY_ELBOW,
             ),
             supports = setOf(Support.FEET_ON_FLOOR),
-            props = listOf(Prop.Dumbbell(Side.FAR), Prop.Dumbbell(Side.NEAR)),
-            view = View.FRONT,
-            trunkDepth = FLY_TRUNK,
+            props = listOf(Prop.Dumbbell(Side.FAR, grip = DumbbellGrip.SIDE_ON), Prop.Dumbbell(Side.NEAR, grip = DumbbellGrip.SIDE_ON)),
         )
-        val down = fly(abduction = 5.0)
-        val open = fly(abduction = 90.0)
+        val down = fly(opening = 0.0)
+        val open = fly(opening = 90.0)
         return GuideEntry(
             key = "crucifixo_invertido_halteres",
             name = "Crucifixo invertido com halteres",
-            view = View.FRONT,
+            view = View.SIDE,
             bilateral = true,
             steps = listOf(GuideStep(down, SHOULDERS), GuideStep(open, SHOULDERS), GuideStep(down, SHOULDERS)),
         )

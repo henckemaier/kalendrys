@@ -52,7 +52,7 @@ app**, palavra por palavra: quem aprova a ficha aprova o texto.
 | 2 | [Elevação de quadril com halter no banco](elevacao_quadril_halter_banco.md) | `elevacao_quadril_halter_banco` | de lado | pendente |
 | 3 | [Remada baixa sentada](remada_baixa_sentada.md) | `remada_baixa_sentada` | de lado | pendente |
 | 4 | [Supino com halteres pegada neutra](supino_halteres_pegada_neutra.md) | `supino_halteres_pegada_neutra` | de lado | pendente |
-| 5 | [Crucifixo invertido com halteres](crucifixo_invertido_halteres.md) | `crucifixo_invertido_halteres` | de frente | pendente |
+| 5 | [Crucifixo invertido com halteres](crucifixo_invertido_halteres.md) | `crucifixo_invertido_halteres` | de lado | pendente |
 | 6 | [Abdutora](abdutora.md) | `abdutora` | de frente | pendente |
 | 7 | [Panturrilha unilateral com halter](panturrilha_unilateral_halter.md) | `panturrilha_unilateral_halter` | de lado | pendente |
 | 8 | [Rosca alternada](rosca_alternada.md) | `rosca_alternada` | de lado | pendente |

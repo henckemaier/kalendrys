@@ -129,7 +129,16 @@ object PoseCheck {
                 if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
             }
             if (l.ankle !in limits.ankle) add("$side tornozelo ${l.ankle} fora de ${limits.ankle}")
-            if (pose.view == View.SIDE && l.hasDepth) add("$side profundidade na vista de lado")
+            if (pose.view == View.SIDE) {
+                // De lado só os braços saem do plano (14.32, crucifixo de lado): a profundidade de cada braço é a
+                // abertura dele para o lado (o da frente para quem vê, o de trás para longe), conferida contra os limites
+                // de abertura da vista de frente. Pernas e tronco de lado continuam sem profundidade.
+                if (l.thighDepth != 0.0 || l.shinDepth != 0.0) add("$side profundidade de perna na vista de lado")
+                val open = PoseLimits.FRONT.shoulder
+                if (l.upperArmDepth !in open) add("$side braço aberto ${l.upperArmDepth} fora de $open")
+                if (l.forearmDepth !in open) add("$side antebraço aberto ${l.forearmDepth} fora de $open")
+                if (abs(l.forearmDepth - l.upperArmDepth) > PoseLimits.FRONT.elbow.max) add("$side cotovelo (abertura) fora de ${PoseLimits.FRONT.elbow}")
+            }
             if (pose.view == View.FRONT) {
                 // A diferença de profundidade entre um segmento e o anterior é uma flexão: limites de lado (14.17).
                 val side2 = PoseLimits.SIDE

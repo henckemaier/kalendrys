@@ -71,8 +71,9 @@ object PoseGeometry {
         fun side(limbs: Limbs): SidePoints {
             val upperArm = trunkDown + limbs.shoulder
             val forearm = upperArm + limbs.elbow
-            val elbow = shoulder + down(upperArm) * Skeleton.UPPER_ARM
-            val hand = elbow + down(forearm) * Skeleton.FOREARM
+            // De lado, só os braços podem sair do plano (14.32): o comprimento aparente pelo cosseno, como de frente.
+            val elbow = shoulder + down(upperArm) * (Skeleton.UPPER_ARM * cos(rad(limbs.upperArmDepth)))
+            val hand = elbow + down(forearm) * (Skeleton.FOREARM * cos(rad(limbs.forearmDepth)))
             val thigh = trunkDown + limbs.hip
             val shin = thigh - limbs.knee
             val foot = shin + 90.0 + limbs.ankle

@@ -109,16 +109,61 @@ class ForeshorteningTest {
     }
 
     @Test
-    fun `nenhuma pose de lado declara profundidade, e a regra pega`() {
+    fun `de lado so os bracos tem profundidade, e so no crucifixo, e a regra pega o resto (14_32)`() {
         for (e in GuideCatalog.entries.filter { it.view == View.SIDE }) {
             for (step in e.steps) {
                 assertEquals(e.key, 0.0, step.pose.trunkDepth, 0.0)
-                Side.entries.forEach { assertFalse(e.key, step.pose.limbs(it).hasDepth) }
+                for (s in Side.entries) {
+                    val l = step.pose.limbs(s)
+                    assertEquals(e.key, 0.0, l.thighDepth, 0.0)
+                    assertEquals(e.key, 0.0, l.shinDepth, 0.0)
+                    if (e.key != "crucifixo_invertido_halteres") assertFalse(e.key, l.hasDepth)
+                }
             }
         }
         val side = standing.copy(view = View.SIDE, trunk = 0.0)
-        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(thighDepth = 10.0))).any { "profundidade na vista de lado" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(thighDepth = 10.0))).any { "profundidade de perna na vista de lado" in it })
         assertTrue(PoseCheck.problems(side.copy(trunkDepth = 10.0)).any { "tronco com profundidade na vista de lado" in it })
+        // Os braços de lado, contra os limites de abertura de frente.
+        val open = side.copy(near = side.near.copy(upperArmDepth = 90.0, forearmDepth = 82.0))
+        assertTrue(PoseCheck.problems(open).none { "aberto" in it || "abertura" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(upperArmDepth = -30.0))).any { "braço aberto" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(upperArmDepth = 10.0, forearmDepth = 170.0))).any { "cotovelo (abertura)" in it })
+    }
+
+    /** A geometria de lado de antes da 14.32, escrita de novo aqui: a referência dos pontos dos 23 de lado. */
+    private fun sideBefore(pose: Pose): BodyPoints {
+        val t = pose.trunk
+        fun down(a: Double) = Point(sin(rad(a)), -cos(rad(a)))
+        val shoulder = pose.hip + Point(sin(rad(t)), cos(rad(t))) * Skeleton.TRUNK
+        val up = t + pose.neck
+        val upDir = Point(sin(rad(up)), cos(rad(up)))
+        val neckTop = shoulder + upDir * Skeleton.NECK
+        val headCenter = neckTop + upDir * Skeleton.HEAD_HALF_HEIGHT
+        fun side(l: Limbs): SidePoints {
+            val upperArm = -t + l.shoulder
+            val forearm = upperArm + l.elbow
+            val elbow = shoulder + down(upperArm) * Skeleton.UPPER_ARM
+            val hand = elbow + down(forearm) * Skeleton.FOREARM
+            val thigh = -t + l.hip
+            val shin = thigh - l.knee
+            val foot = shin + 90.0 + l.ankle
+            val knee = pose.hip + down(thigh) * Skeleton.THIGH
+            val ankle = knee + down(shin) * Skeleton.SHIN
+            return SidePoints(shoulder, pose.hip, elbow, hand, knee, ankle, ankle + down(foot) * Skeleton.FOOT, ankle - down(foot) * Skeleton.HEEL)
+        }
+        return BodyPoints(View.SIDE, pose.hip, shoulder, neckTop, headCenter, side(pose.near), side(pose.far))
+    }
+
+    @Test
+    fun `os outros 23 exercicios nao mudam um ponto (14_32)`() {
+        val others = GuideCatalog.entries.filter { it.key != "crucifixo_invertido_halteres" }
+        assertEquals(23, others.size)
+        // Os 21 de lado contra a geometria de lado de antes; os 2 de frente não passam por ela (e o teste de frente,
+        // acima, confere os pontos deles).
+        val side = others.filter { it.view == View.SIDE }
+        assertEquals(21, side.size)
+        for (e in side) for (step in e.steps) assertEquals(e.key, sideBefore(step.pose), PoseGeometry.points(step.pose))
     }
 
     @Test

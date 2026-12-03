@@ -659,39 +659,49 @@ class GuideCatalogTest {
     }
 
     @Test
-    fun `lote 6 - os dois de frente, com nome, os dois lados e tres passos`() {
+    fun `lote 6 - nome, vista, os dois lados e tres passos`() {
         val names = mapOf("crucifixo_invertido_halteres" to "Crucifixo invertido com halteres", "abdutora" to "Abdutora")
+        // 14.32: o crucifixo invertido de lado (alternativa A); a abdutora de frente.
+        val views = mapOf("crucifixo_invertido_halteres" to View.SIDE, "abdutora" to View.FRONT)
         for ((key, name) in names) {
             val e = entry(key)
             assertEquals(name, e.name)
-            assertEquals("$key: vista", View.FRONT, e.view)
+            assertEquals("$key: vista", views[key], e.view)
             assertEquals("$key: passos", 3, e.steps.size)
             assertEquals(true, e.bilateral)
             assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
-            e.steps.forEach { assertEquals(View.FRONT, it.pose.view) }
+            e.steps.forEach { assertEquals(views[key], it.pose.view) }
         }
-        assertEquals(setOf("NEAR shoulder", "FAR shoulder"), changed("crucifixo_invertido_halteres"))
+        assertEquals(
+            setOf("NEAR upperArmDepth", "FAR upperArmDepth", "NEAR forearmDepth", "FAR forearmDepth"),
+            changed("crucifixo_invertido_halteres"),
+        )
         assertEquals(setOf("NEAR thighDepth", "FAR thighDepth"), changed("abdutora"))
     }
 
     @Test
-    fun `crucifixo invertido - tronco inclinado para quem ve, cabeca na frente dele, bracos abrem ate a altura dos ombros`() {
+    fun `crucifixo invertido de lado - dobra do terra, bracos na vertical e depois abertos de ponta, a mesma dobra (14_32)`() {
         val e = entry("crucifixo_invertido_halteres")
+        val rdl = entry("levantamento_terra_romeno_halteres").steps[2].pose
         for (step in e.steps) {
-            assertEquals(60.0, step.pose.trunkDepth, 0.0)
-            val order = PoseGeometry.frontOrder(step.pose)
-            assertTrue("cabeça atrás do tronco", order.indexOf(PoseGeometry.BodyPart.HEAD) > order.indexOf(PoseGeometry.BodyPart.TRUNK))
-            assertTrue("braço atrás do tronco", order.indexOf(PoseGeometry.BodyPart.NEAR_UPPER_ARM) > order.indexOf(PoseGeometry.BodyPart.TRUNK))
+            // A dobra no quadril do terra romeno embaixo: o mesmo quadril, tronco, coxa e joelho.
+            assertEquals(rdl.hip, step.pose.hip)
+            assertEquals(rdl.trunk, step.pose.trunk, 0.0)
+            assertEquals(rdl.near.hip, step.pose.near.hip, 0.0)
+            assertEquals(rdl.near.knee, step.pose.near.knee, 0.0)
             assertEquals(0.0, step.pose.neck, 0.0)
+            assertEquals("a mesma dobra nos cotovelos", -8.0, step.pose.near.forearmDepth - step.pose.near.upperArmDepth, 0.0)
+            assertEquals(0.0, step.pose.trunkDepth, 0.0)
+            Side.entries.forEach { assertEquals(0.0, step.pose.limbs(it).thighDepth, 0.0) }
         }
-        assertEquals("a mesma dobra nos cotovelos", 1, e.steps.map { it.pose.near.elbow }.toSet().size)
+        assertEquals(List(3) { DumbbellGrip.SIDE_ON }, grips("crucifixo_invertido_halteres", Side.NEAR))
         val down = PoseGeometry.points(e.steps[0].pose)
-        assertTrue("halter não está abaixo do ombro", kotlin.math.abs(down.near.hand.x - down.near.shoulder.x) < 0.06)
-        assertTrue(down.near.hand.y < down.near.shoulder.y)
+        assertEquals("braço na vertical", down.shoulder.x, down.near.elbow.x, 1e-9)
+        assertTrue(down.near.hand.y < down.near.elbow.y)
+        // Abertos até a altura dos ombros: o braço de ponta vira a junta, e a mão fica junto do ombro.
         val up = PoseGeometry.points(e.steps[1].pose)
-        assertEquals("cotovelo na altura do ombro", up.near.shoulder.y, up.near.elbow.y, 1e-6)
-        // O tronco encurtado: metade do comprimento (cosseno de 60).
-        assertEquals(Skeleton.TRUNK * 0.5, up.shoulder.y - up.hip.y, 1e-9)
+        assertTrue(PoseGeometry.appearsAsJoint(up.near.shoulder.distanceTo(up.near.elbow), Segment.UPPER_ARM, View.SIDE))
+        assertTrue("mão longe do ombro", up.near.hand.distanceTo(up.shoulder) < 0.05)
     }
 
     @Test
