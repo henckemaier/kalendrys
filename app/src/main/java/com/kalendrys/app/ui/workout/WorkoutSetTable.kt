@@ -11,6 +11,8 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,8 +113,12 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  * - Layout, decidido pela tabela inteira medindo o texto de verdade (14.4, 14.12 e 14.13):
  *   1. tudo numa linha com a unidade do peso AO LADO do número ("20 kg"), se cabe (a partir de ~380dp);
  *   2. senão, numa linha com a unidade EMBAIXO do número, em letra menor (360dp com fonte 1.0);
- *   3. senão, repetições e peso em duas linhas (repetições em cima), com o Feito ao lado, SEM o cabeçalho de
+ *   3. senão, numa linha com a unidade embaixo e o NÚMERO avançando até [NUMBER_ADVANCE] sobre a parte vazia da
+ *      área de toque de cada vizinho (o menos e o mais do peso), sem encostar no ícone deles: o peso com decimal
+ *      ("22,5 kg") em 360dp (14.35). As áreas de toque não mudam nem se sobrepõem; o número continua sem ação;
+ *   4. senão, repetições e peso em duas linhas (repetições em cima), com o Feito ao lado, SEM o cabeçalho de
  *      colunas: cada valor leva a sua legenda embaixo ("repetições"; a unidade, ou "peso").
+ *   As três formas que já existiam (1, 2 e 4) têm as mesmas medidas de antes.
  * - Leitor de tela: cada linha é um grupo; menos/mais dizem o que fazem ("Diminuir repetições da série 3");
  *   os valores dizem o que são e de qual série ("Repetições da série 2: 10", "Peso da série 2: 22 kg"); o valor
  *   atual é o estado dos botões menos/mais ("11 repetições", "22 kg"), lido depois de cada toque. Sem região
@@ -122,6 +129,13 @@ data class SetRowState(val number: Int, val reps: Int, val load: String?, val st
  *   diálogo `_N_load_field` e `_N_load_save`.
  * - [currentRowModifier] vai só na linha da vez (CURRENT), além dos modificadores dela (a tela passa o pedido
  *   de rolar até a série da vez).
+ * - "Editar pesos" (ADR-0005 14.34): um botão logo abaixo das séries, alinhado ao fim, com o lápis e 48dp, em
+ *   toda página e nas três formas da tabela (fica fora da linha, que não tem lugar para mais um alvo). Abre um
+ *   diálogo com UM campo por série ("Série N"), cada um com o peso que a linha mostra (o gravado, se feita; o
+ *   ajuste da tela, se por fazer); texto livre, uma linha; em branco = sem peso. Salvar chama [onLoadEdit] só
+ *   para os campos que mudaram (feita: correção do gravado; por fazer: ajuste da tela); a rotina não muda
+ *   (P87). O digitado sobrevive a girar. Tags: o botão `${testTagPrefix}_edit_loads`; no diálogo
+ *   `_N_loads_field`, `${testTagPrefix}_loads_save` e `${testTagPrefix}_loads_cancel`.
  */
 @Composable
 fun WorkoutSetTable(
@@ -137,6 +151,7 @@ fun WorkoutSetTable(
     modifier: Modifier = Modifier,
 ) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editingAll by rememberSaveable { mutableStateOf(false) }
     val styles = TableStyles.current()
     val headers = listOf(
         R.string.workout_table_set, R.string.workout_table_reps, R.string.workout_table_load, R.string.workout_table_done,
@@ -153,24 +168,27 @@ fun WorkoutSetTable(
             val number = maxOf(NUMBER_MIN, rows.maxOfOrNull { width(it.number.toString(), styles.number) } ?: 0.dp, width(headers[0], styles.header))
             val reps = maxOf(STEP_TOUCH * 2 + (rows.maxOfOrNull { width(it.reps.toString(), styles.value) } ?: 0.dp), width(headers[1], styles.header))
             val done = maxOf(STEP_TOUCH, width(headers[3], styles.header))
-            fun load(unitBeside: Boolean): Dp = maxOf(
+            // [advance]: o número pode passar [NUMBER_ADVANCE] de cada lado, sobre o vazio das áreas de toque vizinhas.
+            fun load(unitBeside: Boolean, advance: Boolean = false): Dp = maxOf(
                 shown.maxOfOrNull { s ->
                     when {
                         !s.stepper -> width(s.text.ifEmpty { noLoad }, styles.noLoad) + STEP_TOUCH
                         unitBeside -> STEP_TOUCH * 2 + width(s.number, styles.value) + (if (s.unit.isEmpty()) 0.dp else UNIT_GAP + width(s.unit, styles.legend))
+                        advance -> STEP_TOUCH * 2 + maxOf(width(s.number, styles.value) - NUMBER_ADVANCE * 2, width(s.unit, styles.legend), 0.dp)
                         else -> STEP_TOUCH * 2 + maxOf(width(s.number, styles.value), width(s.unit, styles.legend))
                     }
                 } ?: 0.dp,
                 width(headers[2], styles.header),
             )
-            fun columnsIfFit(unitBeside: Boolean): TableLayout? {
-                val load = load(unitBeside)
+            fun columnsIfFit(unitBeside: Boolean, advance: Boolean = false): TableLayout? {
+                val load = load(unitBeside, advance)
                 val needed = ROW_BORDER * 2 + number + reps + load + done
                 if (constraints.hasBoundedWidth && needed > maxWidth) return null
                 val extra = if (constraints.hasBoundedWidth) (maxWidth - needed) / 2 else 0.dp
-                return TableLayout(Columns(number, reps + extra, load + extra, done), unitBeside)
+                return TableLayout(Columns(number, reps + extra, load + extra, done), unitBeside, numberAdvance = advance)
             }
-            columnsIfFit(unitBeside = true) ?: columnsIfFit(unitBeside = false) ?: TableLayout(columns = null, unitBeside = false)
+            columnsIfFit(unitBeside = true) ?: columnsIfFit(unitBeside = false) ?: columnsIfFit(unitBeside = false, advance = true)
+                ?: TableLayout(columns = null, unitBeside = false)
         }
         Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             // Em duas linhas o cabeçalho deixaria de corresponder às colunas: sai, e cada valor leva a sua legenda.
@@ -190,7 +208,25 @@ fun WorkoutSetTable(
                     onToggle = { onToggle(row.number) },
                 )
             }
+            EditLoadsButton(exerciseName, "${testTagPrefix}_edit_loads") { editingAll = true }
         }
+    }
+
+    if (editingAll) {
+        LoadsEditDialog(
+            exerciseName = exerciseName,
+            rows = rows,
+            tagPrefix = testTagPrefix,
+            onSave = { texts ->
+                editingAll = false
+                // Só o que mudou: salvar sem mexer em nada não grava nada.
+                rows.forEach { row ->
+                    val text = texts[row.number]?.trim() ?: return@forEach
+                    if (text != row.load?.trim().orEmpty()) onLoadEdit(row.number, text)
+                }
+            },
+            onDismiss = { editingAll = false },
+        )
     }
 
     editing?.let { number ->
@@ -210,8 +246,11 @@ fun WorkoutSetTable(
 /** Larguras das colunas quando tudo cabe numa linha. */
 private class Columns(val number: Dp, val reps: Dp, val load: Dp, val done: Dp)
 
-/** [columns] `null` = repetições e peso em duas linhas; [unitBeside] = a unidade do peso ao lado do número. */
-private class TableLayout(val columns: Columns?, val unitBeside: Boolean)
+/**
+ * [columns] `null` = repetições e peso em duas linhas; [unitBeside] = a unidade do peso ao lado do número;
+ * [numberAdvance] = o número do peso pode avançar sobre o vazio das áreas de toque do menos e do mais (14.35).
+ */
+private class TableLayout(val columns: Columns?, val unitBeside: Boolean, val numberAdvance: Boolean = false)
 
 private class TableStyles(val header: TextStyle, val number: TextStyle, val value: TextStyle, val legend: TextStyle, val noLoad: TextStyle) {
     companion object {
@@ -307,7 +346,10 @@ private fun SetRow(
             )
             if (columns != null) {
                 RepsCell(row, styles, tag, legend = false, onRepsStep, Modifier.width(columns.reps))
-                LoadCell(row, styles, tag, unitBeside = layout.unitBeside, legend = false, onLoadStep, onLoadEditRequest, Modifier.width(columns.load))
+                LoadCell(
+                    row, styles, tag, unitBeside = layout.unitBeside, legend = false, onLoadStep, onLoadEditRequest, Modifier.width(columns.load),
+                    advance = layout.numberAdvance,
+                )
             } else {
                 // Respiro em cima e embaixo: a legenda de baixo não encosta na borda da linha.
                 Column(Modifier.weight(1f).padding(vertical = STACKED_PADDING)) {
@@ -380,6 +422,7 @@ private fun LoadCell(
     onStep: (Int) -> Unit,
     onEditRequest: () -> Unit,
     modifier: Modifier,
+    advance: Boolean = false,
 ) {
     val shown = LoadShown.of(row.load)
     val spokenValue = shown.text.ifEmpty { stringResource(R.string.workout_table_no_load_spoken) }
@@ -407,7 +450,18 @@ private fun LoadCell(
                         .testTag("${tag}_load"),
                 ) {
                     val number = @Composable {
-                        Text(shown.number, style = styles.value, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_number"))
+                        // Na forma 3 (14.35) o número se mede inteiro, numa linha, e passa centrado da célula, sobre o vazio
+                        // das áreas de toque do menos e do mais (a coluna já reservou o resto); não tem ação, então não
+                        // tira toque de ninguém.
+                        val overflow = if (advance) Modifier.wrapContentWidth(unbounded = true) else Modifier
+                        Text(
+                            shown.number,
+                            style = styles.value,
+                            textAlign = TextAlign.Center,
+                            maxLines = if (advance) 1 else Int.MAX_VALUE,
+                            softWrap = !advance,
+                            modifier = overflow.testTag("${tag}_load_number"),
+                        )
                     }
                     val unit = @Composable {
                         Text(shown.unit, style = styles.legend, textAlign = TextAlign.Center, modifier = Modifier.testTag("${tag}_load_unit"))
@@ -616,6 +670,73 @@ private fun DoneButton(row: SetRowState, exerciseName: String, totalSets: Int, t
     }
 }
 
+/** "Editar pesos", abaixo das séries, alinhado ao fim: lápis, texto e 48dp; o leitor diz de qual exercício. */
+@Composable
+private fun EditLoadsButton(exerciseName: String, tag: String, onClick: () -> Unit) {
+    val description = stringResource(R.string.workout_table_edit_loads_description, exerciseName)
+    Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.fillMaxWidth()) {
+        TextButton(
+            onClick = onClick,
+            modifier = Modifier
+                .heightIn(min = STEP_TOUCH)
+                .semantics { contentDescription = description }
+                .testTag(tag),
+        ) {
+            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.workout_table_edit_loads), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+/**
+ * O diálogo de "Editar pesos" (14.34): um campo por série, com o peso que a linha mostra, rolando quando não
+ * cabe. [onSave] recebe o texto de cada série (número → texto); quem chama aplica só o que mudou.
+ */
+@Composable
+private fun LoadsEditDialog(
+    exerciseName: String,
+    rows: List<SetRowState>,
+    tagPrefix: String,
+    onSave: (Map<Int, String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // O digitado sobrevive a girar: uma lista de textos na ordem das séries.
+    var texts by rememberSaveable { mutableStateOf(ArrayList(rows.map { it.load?.trim().orEmpty() })) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workout_table_loads_dialog_title, exerciseName)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                rows.forEachIndexed { i, row ->
+                    OutlinedTextField(
+                        value = texts.getOrElse(i) { "" },
+                        onValueChange = { value -> texts = ArrayList(texts).also { if (i < it.size) it[i] = value } },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.workout_table_set_number, row.number)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${tagPrefix}_${row.number}_loads_field"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(rows.mapIndexed { i, row -> row.number to texts.getOrElse(i) { "" } }.toMap()) },
+                modifier = Modifier.testTag("${tagPrefix}_loads_save"),
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("${tagPrefix}_loads_cancel")) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun LoadEditDialog(number: Int, initial: String, tag: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(number) { mutableStateOf(initial) }
@@ -657,5 +778,11 @@ private val ROW_RADIUS = 14.dp
 private val ROW_BORDER = 2.dp
 private val ROW_GAP = 6.dp
 private val UNIT_GAP = 4.dp
+
+/**
+ * Forma 3 da tabela (14.35): quanto o número do peso pode avançar sobre a área de toque de cada vizinho. O ícone do
+ * menos e do mais tem 18dp no meio dos 48dp de toque: sobram 15dp vazios de cada lado dele, e 8dp de avanço deixam 7dp.
+ */
+private val NUMBER_ADVANCE = 8.dp
 private val STACKED_PADDING = 6.dp
 private const val DISABLED_ALPHA = 0.38f

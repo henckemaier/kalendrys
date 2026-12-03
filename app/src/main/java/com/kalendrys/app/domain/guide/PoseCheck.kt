@@ -114,8 +114,12 @@ object PoseCheck {
                 // Encurtamento (14.17): a abertura para o lado é o que sobra no plano (o ângulo no plano vezes o
                 // cosseno da profundidade), contra os limites de abertura de frente; a flexão sai da diferença de
                 // profundidade e é conferida pelos limites de lado, abaixo.
-                fun opening(angle: Double, depth: Double) =
-                    Math.toDegrees(kotlin.math.asin((kotlin.math.sin(Math.toRadians(angle)) * kotlin.math.cos(Math.toRadians(depth))).coerceIn(-1.0, 1.0)))
+                // O arco-seno só vai até 90: passado o horizontal no plano (|ângulo| > 90), a abertura é espelhada
+                // (180 menos o que sobra), senão um ombro em 181 viraria -1 e passaria pelo limite (nota do Lince).
+                fun opening(angle: Double, depth: Double): Double {
+                    val inPlane = Math.toDegrees(kotlin.math.asin((kotlin.math.sin(Math.toRadians(angle)) * kotlin.math.cos(Math.toRadians(depth))).coerceIn(-1.0, 1.0)))
+                    return if (kotlin.math.cos(Math.toRadians(angle)) >= 0.0) inPlane else kotlin.math.sign(angle) * 180.0 - inPlane
+                }
                 val arm = opening(l.shoulder, l.upperArmDepth)
                 val leg = opening(l.hip, l.thighDepth)
                 if (arm !in limits.shoulder) add("$side ombro aberto $arm fora de ${limits.shoulder}")
@@ -129,7 +133,16 @@ object PoseCheck {
                 if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
             }
             if (l.ankle !in limits.ankle) add("$side tornozelo ${l.ankle} fora de ${limits.ankle}")
-            if (pose.view == View.SIDE && l.hasDepth) add("$side profundidade na vista de lado")
+            if (pose.view == View.SIDE) {
+                // De lado só os braços saem do plano (14.32, crucifixo de lado): a profundidade de cada braço é a
+                // abertura dele para o lado (o da frente para quem vê, o de trás para longe), conferida contra os limites
+                // de abertura da vista de frente. Pernas e tronco de lado continuam sem profundidade.
+                if (l.thighDepth != 0.0 || l.shinDepth != 0.0) add("$side profundidade de perna na vista de lado")
+                val open = PoseLimits.FRONT.shoulder
+                if (l.upperArmDepth !in open) add("$side braço aberto ${l.upperArmDepth} fora de $open")
+                if (l.forearmDepth !in open) add("$side antebraço aberto ${l.forearmDepth} fora de $open")
+                if (abs(l.forearmDepth - l.upperArmDepth) > PoseLimits.FRONT.elbow.max) add("$side cotovelo (abertura) fora de ${PoseLimits.FRONT.elbow}")
+            }
             if (pose.view == View.FRONT) {
                 // A diferença de profundidade entre um segmento e o anterior é uma flexão: limites de lado (14.17).
                 val side2 = PoseLimits.SIDE
@@ -150,7 +163,7 @@ object PoseCheck {
             if (!inFrame(point, 0.0)) add("$name fora do quadro ($point)")
         }
         if (!inFrame(p.headCenter, Skeleton.HEAD_HALF_HEIGHT)) add("cabeça fora do quadro")
-        if (pose.view == View.FRONT && pose.supports.any { it != Support.FEET_ON_FLOOR }) add("vista de frente só em pé, por enquanto")
+        if (pose.view == View.FRONT && pose.supports.any { it !in FRONT_SUPPORTS }) add("vista de frente: apoio que só existe de lado")
         if (p.headCenter.y - Skeleton.HEAD_HALF_HEIGHT < -EPS) add("cabeça abaixo do chão")
 
         for (prop in pose.props) when (prop) {
@@ -172,6 +185,10 @@ object PoseCheck {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento fora do quadro")
                 if (listOfNotNull(prop.backTop, prop.pivot).any { !inFrame(it, 0.0) }) add("encosto ou eixo fora do quadro")
                 if (prop.footPlate != null && (prop.footPlate < 0 || prop.footPlate > Skeleton.FRAME_WIDTH)) add("plataforma fora do quadro")
+            }
+            is Prop.FrontMachineChair -> {
+                if (prop.center - prop.seatHalfWidth < 0 || prop.center + prop.seatHalfWidth > Skeleton.FRAME_WIDTH) add("assento de frente fora do quadro")
+                if (prop.backTop > Skeleton.FRAME_HEIGHT || prop.footTop < 0) add("encosto ou apoio dos pés fora do quadro")
             }
             is Prop.Cable -> {
                 if (!inFrame(prop.pulley, PULLEY_RADIUS)) add("polia fora do quadro")
@@ -284,6 +301,27 @@ object PoseCheck {
         }
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         val bars = pose.props.filterIsInstance<Prop.WallBars>().firstOrNull()
+        val front = pose.props.filterIsInstance<Prop.FrontMachineChair>().firstOrNull()
+        if (Support.SEATED_ON_FRONT_MACHINE in pose.supports) {
+            if (front == null) {
+                add("sentado na cadeira de frente sem cadeira")
+            } else {
+                val pelvis = p.hip.y - Skeleton.PELVIS_DROP
+                if (abs(pelvis - front.seatTop) > TOLERANCE) add("bacia fora do assento (y=$pelvis)")
+                if (abs(p.hip.x - front.center) > front.seatHalfWidth) add("quadril fora da largura do assento (x=${p.hip.x})")
+                if (front.backTop < p.shoulder.y) add("encosto abaixo dos ombros")
+            }
+        }
+        if (Support.FEET_ON_FOOTRESTS in pose.supports) {
+            if (front == null) {
+                add("pés nos apoios sem cadeira")
+            } else {
+                for (side in Side.entries) {
+                    val ankle = p.side(side).ankle
+                    if (abs(ankle.y - Skeleton.ANKLE_HEIGHT - front.footTop) > TOLERANCE) add("$side pé fora do apoio (tornozelo y=${ankle.y})")
+                }
+            }
+        }
         if (Support.FEET_ON_PLATE in pose.supports) {
             val plate = chair?.footPlate
             if (plate == null) {
@@ -389,6 +427,13 @@ object PoseCheck {
             ) {
                 add("$name atravessa o banco")
             }
+            // Cadeira de frente: as coxas e a cabeça não entram no assento; o tronco apoia nele pela bacia e as pernas
+            // descem na frente dele.
+            if (front != null && (name.endsWith("coxa") || name == "cabeça") &&
+                shape.entersRect(front.center - front.seatHalfWidth, front.center + front.seatHalfWidth, front.seatTop - Skeleton.BENCH_THICKNESS, front.seatTop)
+            ) {
+                add("$name atravessa o assento de frente")
+            }
             if (bars != null) {
                 val x = PoseGeometry.rungX(bars)
                 if (shape.entersSegment(Point(x, 0.0), Point(x, bars.top)) || shape.entersRect(x - Skeleton.RUNG_RADIUS, x + Skeleton.RUNG_RADIUS, 0.0, bars.top)) {
@@ -488,6 +533,14 @@ object PoseCheck {
                     val (gap, front) = chest.gapTo(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
                     add(Contact("kettlebell", gap, front, of = "do peito", into = "no peito"))
                 }
+                is Prop.FrontMachineChair -> for (side in Side.entries) {
+                    // A almofada do lado de fora do joelho: "à frente" aqui é para fora.
+                    val pad = PoseGeometry.kneePad(p, side)
+                    val legs = listOf(shapes.getValue("$side coxa"), shapes.getValue("$side perna"))
+                    val gap = legs.minOf { it.gapTo(pad, Skeleton.KNEE_PAD_RADIUS).first }
+                    val outside = (pad.x - p.side(side).knee.x) * (if (side == Side.NEAR) 1.0 else -1.0) > 0
+                    add(Contact("almofada $side", gap, outside, of = "do joelho", into = "no joelho"))
+                }
                 is Prop.FlatBench, is Prop.InclineBench, is Prop.WallBars, is Prop.AbWheel, is Prop.Cable -> Unit
             }
         }
@@ -512,6 +565,9 @@ object PoseCheck {
         val front = PoseGeometry.front((p.hip - p.shoulder) * (1.0 / kotlin.math.sqrt(len2)))
         return Edge(gap, f, (corner.x - q.x) * front.x + (corner.y - q.y) * front.y > 0)
     }
+
+    /** Os apoios que existem na vista de frente: em pé; sentado na cadeira vista de frente, com os pés nos apoios. */
+    private val FRONT_SUPPORTS = setOf(Support.FEET_ON_FLOOR, Support.SEATED_ON_FRONT_MACHINE, Support.FEET_ON_FOOTRESTS)
 
     /** O raio da polia do cabo, para o enquadramento. */
     const val PULLEY_RADIUS = 0.03

@@ -274,8 +274,13 @@ class GuideCatalogTest {
             put("neck", pose.neck)
             put("supports", pose.supports)
             put("props", pose.props)
+            put("trunkDepth", pose.trunkDepth)
             for (side in Side.entries) {
                 val l = pose.limbs(side)
+                put("$side upperArmDepth", l.upperArmDepth)
+                put("$side forearmDepth", l.forearmDepth)
+                put("$side thighDepth", l.thighDepth)
+                put("$side shinDepth", l.shinDepth)
                 put("$side shoulder", l.shoulder)
                 put("$side elbow", l.elbow)
                 put("$side hip", l.hip)
@@ -632,6 +637,93 @@ class GuideCatalogTest {
         val belly = pulled.near.hand.y - pulled.hip.y
         assertTrue("puxador fora da barriga ($belly)", belly in 0.0..0.15)
         e.steps.forEach { assertEquals(0.0, it.pose.trunk, 0.0) }
+    }
+
+    // ---- B3, lote 6 (ADR-0005 14.17) ----
+
+    @Test
+    fun `as 24 chaves publicadas, presas - chave publicada nao muda`() {
+        assertEquals(
+            listOf(
+                "supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora",
+                "rosca_direta", "rosca_martelo", "rosca_alternada",
+                "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
+                "remada_unilateral_banco", "agachamento_bulgaro_halteres", "elevacao_quadril_halter_banco",
+                "supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell",
+                "elevacao_joelhos_pendurado_espaldar", "panturrilha_unilateral_halter", "roda_abdominal",
+                "flexora_sentada", "puxada_frontal", "remada_baixa_sentada",
+                "crucifixo_invertido_halteres", "abdutora",
+            ),
+            GuideCatalog.entries.map { it.key },
+        )
+    }
+
+    @Test
+    fun `lote 6 - nome, vista, os dois lados e tres passos`() {
+        val names = mapOf("crucifixo_invertido_halteres" to "Crucifixo invertido com halteres", "abdutora" to "Abdutora")
+        // 14.32: o crucifixo invertido de lado (alternativa A); a abdutora de frente.
+        val views = mapOf("crucifixo_invertido_halteres" to View.SIDE, "abdutora" to View.FRONT)
+        for ((key, name) in names) {
+            val e = entry(key)
+            assertEquals(name, e.name)
+            assertEquals("$key: vista", views[key], e.view)
+            assertEquals("$key: passos", 3, e.steps.size)
+            assertEquals(true, e.bilateral)
+            assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
+            e.steps.forEach { assertEquals(views[key], it.pose.view) }
+        }
+        assertEquals(
+            setOf("NEAR upperArmDepth", "FAR upperArmDepth", "NEAR forearmDepth", "FAR forearmDepth"),
+            changed("crucifixo_invertido_halteres"),
+        )
+        assertEquals(setOf("NEAR thighDepth", "FAR thighDepth"), changed("abdutora"))
+    }
+
+    @Test
+    fun `crucifixo invertido de lado - dobra do terra, bracos na vertical e depois abertos de ponta, a mesma dobra (14_32)`() {
+        val e = entry("crucifixo_invertido_halteres")
+        val rdl = entry("levantamento_terra_romeno_halteres").steps[2].pose
+        for (step in e.steps) {
+            // A dobra no quadril do terra romeno embaixo: o mesmo quadril, tronco, coxa e joelho.
+            assertEquals(rdl.hip, step.pose.hip)
+            assertEquals(rdl.trunk, step.pose.trunk, 0.0)
+            assertEquals(rdl.near.hip, step.pose.near.hip, 0.0)
+            assertEquals(rdl.near.knee, step.pose.near.knee, 0.0)
+            assertEquals(0.0, step.pose.neck, 0.0)
+            assertEquals("a mesma dobra nos cotovelos", -8.0, step.pose.near.forearmDepth - step.pose.near.upperArmDepth, 0.0)
+            assertEquals(0.0, step.pose.trunkDepth, 0.0)
+            Side.entries.forEach { assertEquals(0.0, step.pose.limbs(it).thighDepth, 0.0) }
+        }
+        assertEquals(List(3) { DumbbellGrip.SIDE_ON }, grips("crucifixo_invertido_halteres", Side.NEAR))
+        val down = PoseGeometry.points(e.steps[0].pose)
+        assertEquals("braço na vertical", down.shoulder.x, down.near.elbow.x, 1e-9)
+        assertTrue(down.near.hand.y < down.near.elbow.y)
+        // Abertos até a altura dos ombros: o braço de ponta vira a junta, e a mão fica junto do ombro.
+        val up = PoseGeometry.points(e.steps[1].pose)
+        assertTrue(PoseGeometry.appearsAsJoint(up.near.shoulder.distanceTo(up.near.elbow), Segment.UPPER_ARM, View.SIDE))
+        assertTrue("mão longe do ombro", up.near.hand.distanceTo(up.shoulder) < 0.05)
+    }
+
+    @Test
+    fun `abdutora - coxas de ponta juntas, abertas para os lados, almofadas do lado de fora e pes nos apoios`() {
+        val e = entry("abdutora")
+        val together = PoseGeometry.points(e.steps[0].pose)
+        val open = PoseGeometry.points(e.steps[1].pose)
+        val thighTogether = together.near.hip.distanceTo(together.near.knee)
+        assertTrue("coxa juntas não aparece de ponta", PoseGeometry.appearsAsJoint(thighTogether, Segment.THIGH, View.FRONT))
+        assertTrue("pernas não abriram", open.near.knee.x - open.far.knee.x > together.near.knee.x - together.far.knee.x + 0.2)
+        assertEquals("coxa na horizontal", open.near.hip.y, open.near.knee.y, 1e-9)
+        for (step in e.steps) {
+            val pads = PoseCheck.contacts(step.pose).filter { it.name.startsWith("almofada") }
+            assertEquals(2, pads.size)
+            pads.forEach {
+                assertTrue("$it por dentro", it.inFront)
+                assertEquals("$it longe do joelho", 0.0, it.gap, 0.002)
+            }
+            assertTrue(Support.SEATED_ON_FRONT_MACHINE in step.pose.supports && Support.FEET_ON_FOOTRESTS in step.pose.supports)
+        }
+        // A abertura de 40 graus, dentro dos limites de abertura do quadril de frente.
+        assertEquals(50.0, e.steps[1].pose.near.thighDepth, 0.0)
     }
 
     @Test

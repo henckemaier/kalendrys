@@ -104,6 +104,19 @@ class Migration13To14Test {
             // O treino (workout_session e workout_set) não muda.
             assertEquals(listOf(listOf("1", "Força", "100", "200")), db.rows("SELECT id, routineName, startedAt, finishedAt FROM workout_session") { c -> (0..3).map { c.text(it) } })
             assertEquals(listOf(1L), db.rows("SELECT COUNT(*) FROM workout_set") { it.getLong(0) })
+            // 14.35: a tabela dos ajustes nasce vazia.
+            assertEquals(listOf(0L), db.rows("SELECT COUNT(*) FROM workout_set_draft") { it.getLong(0) })
+        }
+    }
+
+    @Test
+    fun `ajustes - tabela nova com indice unico na sessao, exercicio e serie (14_35)`() {
+        migrate("m14-ajustes").use { db ->
+            db.execSQL("INSERT INTO workout_set_draft (sessionId, exerciseId, setNumber, reps, load) VALUES (1, 10, 2, 12, '22,5 kg')")
+            db.execSQL("INSERT OR REPLACE INTO workout_set_draft (sessionId, exerciseId, setNumber, reps, load) VALUES (1, 10, 2, 11, NULL)")
+            assertEquals(listOf(listOf("1", "10", "2", "11", null)), db.rows("SELECT sessionId, exerciseId, setNumber, reps, load FROM workout_set_draft") { c -> (0..4).map { c.text(it) } })
+            val unique = db.rows("PRAGMA index_list(`workout_set_draft`)") { c -> c.getString(c.getColumnIndexOrThrow("name")) to c.getInt(c.getColumnIndexOrThrow("unique")) }
+            assertTrue(unique.toString(), ("index_workout_set_draft_sessionId_exerciseId_setNumber" to 1) in unique)
         }
     }
 
@@ -121,7 +134,7 @@ class Migration13To14Test {
 
     @Test
     fun `esquema migrado e igual ao de uma instalacao nova`() {
-        val tables = listOf("exercise_item", "saved_exercise", "workout_session", "workout_set")
+        val tables = listOf("exercise_item", "saved_exercise", "workout_session", "workout_set", "workout_set_draft")
         val migrated = migrate("m14-esquema").use { db -> tables.associateWith { db.shape(it) } }
         val fresh = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         try {

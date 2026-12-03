@@ -138,7 +138,8 @@ class Migration12To13ExtrasTest {
         val migrated = helper.runMigrationsAndValidate(name, 14, true, Migration13To14).use { it.schema() }
 
         assertEquals(freshSchema(), migrated)
-        assertEquals(12, migrated.size)
+        // 12 tabelas do banco 13, mais a workout_set_draft da 13→14 (ADR-0005 14.35).
+        assertEquals(13, migrated.size)
     }
 
     @Test

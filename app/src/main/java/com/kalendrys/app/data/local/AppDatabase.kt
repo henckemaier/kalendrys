@@ -31,6 +31,7 @@ import com.kalendrys.app.data.local.entity.ShoppingList
 import com.kalendrys.app.data.local.entity.Task
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import com.kalendrys.app.domain.LegacyShoppingLists
 import java.time.Instant
 import java.time.ZoneId
@@ -49,6 +50,7 @@ import java.time.ZoneId
         SavedExercise::class,
         WorkoutSession::class,
         WorkoutSet::class,
+        WorkoutSetDraft::class,
     ],
     version = 14,
     exportSchema = true,

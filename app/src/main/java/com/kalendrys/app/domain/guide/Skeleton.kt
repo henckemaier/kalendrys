@@ -36,6 +36,12 @@ object Skeleton {
      */
     const val BACK_OFFSET = 0.06
 
+    /** Na vista de frente, quanto a bacia desce abaixo das articulações do quadril (é o que apoia no assento). */
+    const val PELVIS_DROP = 0.05
+
+    /** Almofada da cadeira vista de frente (abdutora): o raio. */
+    const val KNEE_PAD_RADIUS = 0.035
+
     /** Na vista de frente: metade da distância entre os ombros e entre as articulações do quadril. */
     const val SHOULDER_HALF_WIDTH = 0.105
     const val HIP_HALF_WIDTH = 0.055

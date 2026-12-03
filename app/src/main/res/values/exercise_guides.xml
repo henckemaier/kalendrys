@@ -254,4 +254,26 @@
     <string name="guide_remada_baixa_sentada_error_1">Jogar o tronco para trás para puxar.</string>
     <string name="guide_remada_baixa_sentada_error_2">Curvar as costas na volta.</string>
     <string name="guide_remada_baixa_sentada_error_3">Encolher os ombros.</string>
+
+    <!-- Crucifixo invertido com halteres (crucifixo_invertido_halteres) -->
+    <string name="guide_crucifixo_invertido_halteres_step_1">Incline o tronco à frente com as costas retas e os halteres abaixo dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_step_2">Abra os braços para os lados até a altura dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_step_3">Desça devagar até os halteres voltarem abaixo dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_1">Use um peso leve.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_2">Mantenha a mesma dobra nos cotovelos.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_3">Solte o ar ao abrir os braços.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_1">Levantar o tronco para subir o peso.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_2">Arredondar as costas.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_3">Dobrar e esticar os cotovelos durante o movimento.</string>
+
+    <!-- Abdutora (abdutora) -->
+    <string name="guide_abdutora_step_1">Ajuste o aparelho ao seu corpo, com as almofadas do lado de fora dos joelhos.</string>
+    <string name="guide_abdutora_step_2">Abra as pernas para os lados até onde for confortável.</string>
+    <string name="guide_abdutora_step_3">Volte devagar até juntar as pernas.</string>
+    <string name="guide_abdutora_tip_1">Segure as alças do aparelho.</string>
+    <string name="guide_abdutora_tip_2">Pare um instante com as pernas abertas.</string>
+    <string name="guide_abdutora_tip_3">Volte mais devagar do que abre.</string>
+    <string name="guide_abdutora_error_1">Inclinar o tronco para a frente.</string>
+    <string name="guide_abdutora_error_2">Soltar o peso de uma vez na volta.</string>
+    <string name="guide_abdutora_error_3">Usar impulso para abrir.</string>
 </resources>

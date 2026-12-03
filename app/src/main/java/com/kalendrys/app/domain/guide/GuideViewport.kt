@@ -86,6 +86,12 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                         include(PoseGeometry.hangBar(prop), Skeleton.RUNG_RADIUS)
                     }
                     is Prop.AbWheel -> include(p.side(prop.side).hand, Skeleton.WHEEL_RADIUS)
+                    is Prop.FrontMachineChair -> {
+                        include(Point(prop.center - prop.seatHalfWidth, prop.seatTop), 0.0)
+                        include(Point(prop.center + prop.seatHalfWidth, prop.seatTop), 0.0)
+                        include(Point(prop.center, prop.backTop), 0.0)
+                        for (side in Side.entries) include(PoseGeometry.kneePad(p, side), Skeleton.KNEE_PAD_RADIUS)
+                    }
                     is Prop.Cable -> {
                         include(prop.pulley, PoseCheck.PULLEY_RADIUS)
                         include(Point(PoseGeometry.cableColumn(prop), 0.0), MACHINE_HALF_WIDTH)

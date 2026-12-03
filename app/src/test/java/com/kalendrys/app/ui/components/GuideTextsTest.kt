@@ -63,15 +63,16 @@ class GuideTextsTest {
 
     @Test
     fun `a chave, a vista e os acessorios sao os da ficha`() {
+        // Cada acessório da ficha e os tipos do motor que o desenham (a cadeira de máquina vista de lado ou de frente).
         val props = mapOf(
-            "halter" to "Dumbbell",
-            "banco reto" to "FlatBench",
-            "cadeira de máquina" to "MachineChair",
-            "banco inclinado" to "InclineBench",
-            "kettlebell" to "Kettlebell",
-            "barra fixa ou espaldar" to "WallBars",
-            "roda abdominal" to "AbWheel",
-            "cabo com barra ou puxador" to "Cable",
+            "halter" to setOf("Dumbbell"),
+            "banco reto" to setOf("FlatBench"),
+            "cadeira de máquina" to setOf("MachineChair", "FrontMachineChair"),
+            "banco inclinado" to setOf("InclineBench"),
+            "kettlebell" to setOf("Kettlebell"),
+            "barra fixa ou espaldar" to setOf("WallBars"),
+            "roda abdominal" to setOf("AbWheel"),
+            "cabo com barra ou puxador" to setOf("Cable"),
         )
         for (entry in GuideCatalog.entries) {
             val sheet = sheet(entry.key)
@@ -84,15 +85,25 @@ class GuideTextsTest {
             assertEquals("${entry.key}: vista", view, entry.view)
             val expected = field(sheet, "Acessórios").split(",").map { name ->
                 props[name.trim()] ?: error("${entry.key}: acessório '${name.trim()}' sem tipo no motor")
-            }.toSet()
+            }
             val used = entry.steps.flatMap { step -> step.pose.props.map { it::class.simpleName!! } }.toSet()
-            assertEquals("${entry.key}: acessórios", expected, used)
+            // Cada acessório da ficha aparece, e nada aparece que a ficha não tenha.
+            expected.forEach { kinds -> assertTrue("${entry.key}: falta $kinds em $used", kinds.any { it in used }) }
+            used.forEach { kind -> assertTrue("${entry.key}: $kind não está na ficha", expected.any { kind in it }) }
         }
     }
 
     /** O valor de "- **[name]:** valor" na ficha. */
     private fun field(sheet: String, name: String): String =
         Regex("""^- \*\*$name:\*\* (.+)$""", RegexOption.MULTILINE).find(sheet)!!.groupValues[1].trim()
+
+    @Test
+    fun `as 24 fichas e as 24 entradas do catalogo sao as mesmas`() {
+        val dir = listOf(File("../docs/exercicios"), File("docs/exercicios")).first { it.isDirectory }
+        val sheets = dir.listFiles()!!.map { it.name }.filter { it.endsWith(".md") && it != "README.md" }.map { it.removeSuffix(".md") }.toSet()
+        assertEquals(24, sheets.size)
+        assertEquals(sheets, GuideCatalog.entries.map { it.key }.toSet())
+    }
 
     @Test
     fun `nao ha texto de exercicio fora do catalogo`() {

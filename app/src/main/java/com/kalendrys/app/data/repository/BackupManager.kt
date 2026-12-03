@@ -255,6 +255,8 @@ class BackupManager(
                 database.savedExerciseDao().clear()
                 database.workoutDao().clearSets()
                 database.workoutDao().clearSessions()
+                // Os ajustes das séries por fazer não vão no backup (14.35): restaurar esvazia a tabela.
+                database.workoutDao().clearDrafts()
                 database.taskDao().insertAll(tasks)
                 database.completionLogDao().insertAll(logs)
                 database.routineDao().insertAll(routines)

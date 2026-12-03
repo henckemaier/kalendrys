@@ -9,6 +9,7 @@ import com.kalendrys.app.data.local.AppDatabase
 import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.Routine
 import com.kalendrys.app.data.local.entity.SavedExercise
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import com.kalendrys.app.data.settings.SettingsRepository
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.domain.guide.GuideMatch
@@ -105,6 +106,19 @@ class BackupV9Test {
         assertEquals(sourceDb.savedExerciseDao().all(), destDb.savedExerciseDao().all())
         assertEquals(keys, destDb.exerciseItemDao().all().map { it.catalogKey })
         assertEquals(keys, destDb.savedExerciseDao().all().map { it.catalogKey })
+    }
+
+    @Test
+    fun `ajustes das series por fazer nao vao no backup e restaurar esvazia a tabela (14_35)`() = runTest {
+        seed(listOf(null))
+        sourceDb.workoutDao().upsertDraft(WorkoutSetDraft(sessionId = 1, exerciseId = 10, setNumber = 2, reps = 12, load = "22,5 kg"))
+        val (json, _) = backup(sourceDb, "src-draft").serialize()
+        assertEquals(9, JSONObject(json).getInt("schemaVersion"))
+        assertTrue("o ajuste não vai no arquivo", "22,5 kg" !in json && "draft" !in json.lowercase())
+
+        destDb.workoutDao().upsertDraft(WorkoutSetDraft(sessionId = 7, exerciseId = 70, setNumber = 1, reps = 5, load = null))
+        backup(destDb, "dest-draft").restore(json)
+        assertTrue("restaurar esvazia a tabela", destDb.workoutDao().draftsOf(7).isEmpty() && destDb.workoutDao().draftsOf(1).isEmpty())
     }
 
     @Test

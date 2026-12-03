@@ -19,12 +19,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
@@ -257,6 +262,95 @@ class WorkoutSetTableTest {
         assertEquals(listOf("edit 1 []"), events)
     }
 
+    // --- Editar pesos (ADR-0005 14.34) ---
+
+    @Test
+    fun `Editar pesos existe com peso numerico e com nao numerico, e o leitor diz de qual exercicio`() {
+        show()
+        assertEquals("Editar pesos de Supino reto", description("edit_loads"))
+        node("edit_loads").assertHasClickAction()
+        rows.value = listOf(row(1, load = "corporal", status = SetStatus.CURRENT, canToggle = true), row(2, load = null))
+        compose.waitForIdle()
+        node("edit_loads").assertHasClickAction()
+    }
+
+    @Test
+    fun `o dialogo mostra um campo por serie com o peso atual, titulo e rotulos`() {
+        show(listOf(row(1, load = "22 kg", status = SetStatus.DONE, canToggle = true), row(2, load = "21 kg", status = SetStatus.CURRENT, canToggle = true), row(3, load = null), row(4, load = "corporal")))
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("22 kg", "21 kg", "", "corporal"), (1..4).map { fieldText("${it}_loads_field") })
+        assertTrue(compose.onAllNodes(hasText("Pesos de Supino reto")).fetchSemanticsNodes().isNotEmpty())
+        for (n in 1..4) assertTrue("rótulo Série $n", compose.onAllNodes(hasText("Série $n"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun `salvar aplica so o que mudou - 22,5 kg numa, em branco noutra`() {
+        show()
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        node("2_loads_field").performTextClearance()
+        node("2_loads_field").performTextInput("22,5 kg")
+        node("4_loads_field").performTextClearance()
+        node("loads_save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("edit 2 [22,5 kg]", "edit 4 []"), events)
+        assertTrue("o diálogo fecha", compose.onAllNodes(hasTestTag("workout_set_7_1_loads_field")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `cancelar nao muda nada e salvar sem mudar nao grava nada`() {
+        show()
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        node("1_loads_field").performTextInput("9")
+        node("loads_cancel").performClick()
+        compose.waitForIdle()
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        assertEquals("cancelar não guardou o digitado", "20 kg", fieldText("1_loads_field"))
+        node("loads_save").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun `22,5 kg e numerico - a linha mostra o numero com menos e mais`() {
+        assertTrue(com.kalendrys.app.domain.WeightText.isNumeric("22,5 kg"))
+        assertEquals("23,5 kg", com.kalendrys.app.domain.WeightText.step("22,5 kg", +1))
+        show(listOf(row(1, load = "22,5 kg", status = SetStatus.CURRENT, canToggle = true)))
+        node("1_load_minus").assertIsEnabled()
+        node("1_load_plus").assertIsEnabled()
+        assertTrue(compose.onAllNodes(hasTestTag("workout_set_7_1_load_edit")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `o digitado no dialogo sobrevive a girar`() {
+        val restorer = StateRestorationTester(compose)
+        rows.value = standard
+        restorer.setContent {
+            KalendrysTheme(themeMode = ThemeMode.LIGHT) {
+                Surface {
+                    WorkoutSetTable(
+                        exerciseName = "Supino reto", totalSets = 4, rows = rows.value,
+                        onRepsStep = { _, _ -> }, onLoadStep = { _, _ -> }, onLoadEdit = { n, t -> events += "edit $n [$t]" },
+                        onToggle = {}, testTagPrefix = "workout_set_7",
+                    )
+                }
+            }
+        }
+        node("edit_loads").performClick()
+        compose.waitForIdle()
+        node("3_loads_field").performTextClearance()
+        node("3_loads_field").performTextInput("corporal")
+        restorer.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals("corporal", fieldText("3_loads_field"))
+        node("loads_save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("edit 3 [corporal]"), events)
+    }
+
     @Test
     fun `o numero do peso nao e tocavel`() {
         show()
@@ -365,6 +459,10 @@ class WorkoutSetTableTest {
                 assertTrue("$suffix menor que 48dp: $size", size.width >= px48 && size.height >= px48)
             }
         }
+        // "Editar pesos" (14.34) em toda forma da tabela: inteiro na largura e com 48dp de altura.
+        val edit = node("edit_loads").fetchSemanticsNode()
+        assertTrue("Editar pesos fora da largura: ${edit.boundsInRoot}", edit.boundsInRoot.left >= 0f && edit.boundsInRoot.right <= rootWidth + 1)
+        assertTrue("Editar pesos menor que 48dp: ${edit.size}", edit.size.height >= px48)
         // O Feito da série da vez à vista, com 48dp de toque.
         node("2").assertIsDisplayed()
         // Repetições e peso na mesma linha ou o peso embaixo; o Feito ao lado, centrado na linha.
@@ -452,6 +550,49 @@ class WorkoutSetTableTest {
         node("2_load_number").assertTextEquals("20")
         node("2_load_unit").assertTextEquals("kg")
         assertEquals("Peso da série 2: 20 kg", description("2_load"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h740dp-port")
+    fun `360dp fonte 1_0, repeticoes de 2 algarismos e 22,5 kg - uma linha, o numero avanca sem encostar nos icones (14_35)`() {
+        val rows = listOf(
+            row(1, reps = 12, load = "22,5 kg", status = SetStatus.DONE, canToggle = true),
+            row(2, reps = 10, load = "22,5 kg", status = SetStatus.CURRENT, canToggle = true),
+            row(3, reps = 10, load = "22,5 kg"),
+            row(4, reps = 10, load = "22,5 kg"),
+        )
+        assertFalse("em 360dp com fonte 1.0, 2 algarismos e '22,5 kg' cabe numa linha", checkLayout(ThemeMode.LIGHT, 1f, rows))
+        // O número inteiro: uma linha, sem reticências nem corte.
+        node("2_load_number").assertTextEquals("22,5")
+        val results = mutableListOf<TextLayoutResult>()
+        node("2_load_number").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val text = results.single()
+        // Sem encostar nos ícones desenhados do menos e do mais (18dp no meio dos 48dp de toque), e avançando no
+        // máximo 8dp sobre cada área de toque.
+        val number = node("2_load_number").getUnclippedBoundsInRoot()
+        val minus = node("2_load_minus").getUnclippedBoundsInRoot()
+        val plus = node("2_load_plus").getUnclippedBoundsInRoot()
+        val minusIcon = (minus.left + minus.right) / 2 + 9.dp
+        val plusIcon = (plus.left + plus.right) / 2 - 9.dp
+        println(
+            "MEDIDA 14.35 360dp: numero=${number.right - number.left} celula=${plus.left - minus.right} " +
+                "folga_menos=${number.left - minusIcon} folga_mais=${plusIcon - number.right} " +
+                "avanco_menos=${minus.right - number.left} avanco_mais=${number.right - plus.left}",
+        )
+        assertEquals(1, text.lineCount)
+        assertFalse("número com reticências", text.isLineEllipsized(0))
+        // Inteiro: o nó do número tem a largura do texto todo (a largura natural dele, sem limite).
+        val whole = text.multiParagraph.intrinsics.maxIntrinsicWidth
+        val shownPx = node("2_load_number").fetchSemanticsNode().size.width
+        assertTrue("número cortado: $shownPx < $whole", shownPx >= whole - 1f)
+        assertTrue("número encosta no ícone do menos", number.left > minusIcon)
+        assertTrue("número encosta no ícone do mais", number.right < plusIcon)
+        assertTrue("número passa mais de 8dp sobre o menos", number.left >= minus.right - 8.5.dp)
+        assertTrue("número passa mais de 8dp sobre o mais", number.right <= plus.left + 8.5.dp)
+        // A unidade embaixo, e o peso lido inteiro.
+        assertTrue("kg embaixo de 22,5", bounds("2_load_unit").top >= bounds("2_load_number").bottom - 1)
+        assertEquals("Peso da série 2: 22,5 kg", description("2_load"))
     }
 
     @Test

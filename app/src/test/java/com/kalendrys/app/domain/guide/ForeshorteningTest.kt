@@ -47,7 +47,9 @@ class ForeshorteningTest {
 
     @Test
     fun `com profundidade zero os pontos e a ordem sao identicos aos de hoje`() {
-        val front = GuideCatalog.entries.filter { it.view == View.FRONT }.flatMap { e -> e.steps.map { it.pose } } + standing
+        // As poses de frente sem encurtamento (as do lote 6 o declaram e ficam de fora).
+        val front = GuideCatalog.entries.filter { it.view == View.FRONT }.flatMap { e -> e.steps.map { it.pose } }
+            .filter { pose -> pose.trunkDepth == 0.0 && Side.entries.none { pose.limbs(it).hasDepth } } + standing
         assertTrue(front.any { it == GuideCatalog.find("elevacao_lateral")!!.steps[1].pose })
         for (pose in front) {
             assertEquals("pontos", before(pose), PoseGeometry.points(pose))
@@ -101,22 +103,74 @@ class ForeshorteningTest {
         assertTrue(problems(standing.copy(near = standing.near.copy(hip = 90.0, thighDepth = 30.0, shinDepth = 30.0))).any { "quadril aberto" in it })
         // A mesma coxa com 50 de profundidade abre 40: passa.
         assertTrue(problems(standing.copy(near = standing.near.copy(hip = 90.0, knee = 90.0, thighDepth = 50.0))).none { "quadril aberto" in it })
+        // Passado o horizontal no plano, a abertura não volta pelo arco-seno (nota do Lince): o ombro em 181 é 181,
+        // fora de 180; em -181, fora de -10; em 170, dentro. A coxa em 135 abre 135, não 45.
+        val deep = standing.near.copy(upperArmDepth = 10.0, forearmDepth = 10.0)
+        assertTrue(problems(standing.copy(near = deep.copy(shoulder = 181.0, elbow = 0.0))).any { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = deep.copy(shoulder = -181.0, elbow = 0.0))).any { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = standing.near.copy(shoulder = 170.0, elbow = 0.0, upperArmDepth = 0.001, forearmDepth = 0.001))).none { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = standing.near.copy(hip = 135.0, thighDepth = 0.001, shinDepth = 0.001))).any { "quadril aberto" in it })
         // O tronco inclinado para quem vê, pelos limites de lado.
         assertTrue(problems(standing.copy(trunkDepth = 120.0)).any { "tronco (profundidade)" in it })
         assertTrue(problems(standing.copy(trunkDepth = 60.0)).none { "tronco" in it })
     }
 
     @Test
-    fun `nenhuma pose de lado declara profundidade, e a regra pega`() {
+    fun `de lado so os bracos tem profundidade, e so no crucifixo, e a regra pega o resto (14_32)`() {
         for (e in GuideCatalog.entries.filter { it.view == View.SIDE }) {
             for (step in e.steps) {
                 assertEquals(e.key, 0.0, step.pose.trunkDepth, 0.0)
-                Side.entries.forEach { assertFalse(e.key, step.pose.limbs(it).hasDepth) }
+                for (s in Side.entries) {
+                    val l = step.pose.limbs(s)
+                    assertEquals(e.key, 0.0, l.thighDepth, 0.0)
+                    assertEquals(e.key, 0.0, l.shinDepth, 0.0)
+                    if (e.key != "crucifixo_invertido_halteres") assertFalse(e.key, l.hasDepth)
+                }
             }
         }
         val side = standing.copy(view = View.SIDE, trunk = 0.0)
-        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(thighDepth = 10.0))).any { "profundidade na vista de lado" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(thighDepth = 10.0))).any { "profundidade de perna na vista de lado" in it })
         assertTrue(PoseCheck.problems(side.copy(trunkDepth = 10.0)).any { "tronco com profundidade na vista de lado" in it })
+        // Os braços de lado, contra os limites de abertura de frente.
+        val open = side.copy(near = side.near.copy(upperArmDepth = 90.0, forearmDepth = 82.0))
+        assertTrue(PoseCheck.problems(open).none { "aberto" in it || "abertura" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(upperArmDepth = -30.0))).any { "braço aberto" in it })
+        assertTrue(PoseCheck.problems(side.copy(near = side.near.copy(upperArmDepth = 10.0, forearmDepth = 170.0))).any { "cotovelo (abertura)" in it })
+    }
+
+    /** A geometria de lado de antes da 14.32, escrita de novo aqui: a referência dos pontos dos 23 de lado. */
+    private fun sideBefore(pose: Pose): BodyPoints {
+        val t = pose.trunk
+        fun down(a: Double) = Point(sin(rad(a)), -cos(rad(a)))
+        val shoulder = pose.hip + Point(sin(rad(t)), cos(rad(t))) * Skeleton.TRUNK
+        val up = t + pose.neck
+        val upDir = Point(sin(rad(up)), cos(rad(up)))
+        val neckTop = shoulder + upDir * Skeleton.NECK
+        val headCenter = neckTop + upDir * Skeleton.HEAD_HALF_HEIGHT
+        fun side(l: Limbs): SidePoints {
+            val upperArm = -t + l.shoulder
+            val forearm = upperArm + l.elbow
+            val elbow = shoulder + down(upperArm) * Skeleton.UPPER_ARM
+            val hand = elbow + down(forearm) * Skeleton.FOREARM
+            val thigh = -t + l.hip
+            val shin = thigh - l.knee
+            val foot = shin + 90.0 + l.ankle
+            val knee = pose.hip + down(thigh) * Skeleton.THIGH
+            val ankle = knee + down(shin) * Skeleton.SHIN
+            return SidePoints(shoulder, pose.hip, elbow, hand, knee, ankle, ankle + down(foot) * Skeleton.FOOT, ankle - down(foot) * Skeleton.HEEL)
+        }
+        return BodyPoints(View.SIDE, pose.hip, shoulder, neckTop, headCenter, side(pose.near), side(pose.far))
+    }
+
+    @Test
+    fun `os outros 23 exercicios nao mudam um ponto (14_32)`() {
+        val others = GuideCatalog.entries.filter { it.key != "crucifixo_invertido_halteres" }
+        assertEquals(23, others.size)
+        // Os 21 de lado contra a geometria de lado de antes; os 2 de frente não passam por ela (e o teste de frente,
+        // acima, confere os pontos deles).
+        val side = others.filter { it.view == View.SIDE }
+        assertEquals(21, side.size)
+        for (e in side) for (step in e.steps) assertEquals(e.key, sideBefore(step.pose), PoseGeometry.points(step.pose))
     }
 
     @Test
