@@ -114,8 +114,12 @@ object PoseCheck {
                 // Encurtamento (14.17): a abertura para o lado é o que sobra no plano (o ângulo no plano vezes o
                 // cosseno da profundidade), contra os limites de abertura de frente; a flexão sai da diferença de
                 // profundidade e é conferida pelos limites de lado, abaixo.
-                fun opening(angle: Double, depth: Double) =
-                    Math.toDegrees(kotlin.math.asin((kotlin.math.sin(Math.toRadians(angle)) * kotlin.math.cos(Math.toRadians(depth))).coerceIn(-1.0, 1.0)))
+                // O arco-seno só vai até 90: passado o horizontal no plano (|ângulo| > 90), a abertura é espelhada
+                // (180 menos o que sobra), senão um ombro em 181 viraria -1 e passaria pelo limite (nota do Lince).
+                fun opening(angle: Double, depth: Double): Double {
+                    val inPlane = Math.toDegrees(kotlin.math.asin((kotlin.math.sin(Math.toRadians(angle)) * kotlin.math.cos(Math.toRadians(depth))).coerceIn(-1.0, 1.0)))
+                    return if (kotlin.math.cos(Math.toRadians(angle)) >= 0.0) inPlane else kotlin.math.sign(angle) * 180.0 - inPlane
+                }
                 val arm = opening(l.shoulder, l.upperArmDepth)
                 val leg = opening(l.hip, l.thighDepth)
                 if (arm !in limits.shoulder) add("$side ombro aberto $arm fora de ${limits.shoulder}")

@@ -103,6 +103,13 @@ class ForeshorteningTest {
         assertTrue(problems(standing.copy(near = standing.near.copy(hip = 90.0, thighDepth = 30.0, shinDepth = 30.0))).any { "quadril aberto" in it })
         // A mesma coxa com 50 de profundidade abre 40: passa.
         assertTrue(problems(standing.copy(near = standing.near.copy(hip = 90.0, knee = 90.0, thighDepth = 50.0))).none { "quadril aberto" in it })
+        // Passado o horizontal no plano, a abertura não volta pelo arco-seno (nota do Lince): o ombro em 181 é 181,
+        // fora de 180; em -181, fora de -10; em 170, dentro. A coxa em 135 abre 135, não 45.
+        val deep = standing.near.copy(upperArmDepth = 10.0, forearmDepth = 10.0)
+        assertTrue(problems(standing.copy(near = deep.copy(shoulder = 181.0, elbow = 0.0))).any { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = deep.copy(shoulder = -181.0, elbow = 0.0))).any { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = standing.near.copy(shoulder = 170.0, elbow = 0.0, upperArmDepth = 0.001, forearmDepth = 0.001))).none { "ombro aberto" in it })
+        assertTrue(problems(standing.copy(near = standing.near.copy(hip = 135.0, thighDepth = 0.001, shinDepth = 0.001))).any { "quadril aberto" in it })
         // O tronco inclinado para quem vê, pelos limites de lado.
         assertTrue(problems(standing.copy(trunkDepth = 120.0)).any { "tronco (profundidade)" in it })
         assertTrue(problems(standing.copy(trunkDepth = 60.0)).none { "tronco" in it })
