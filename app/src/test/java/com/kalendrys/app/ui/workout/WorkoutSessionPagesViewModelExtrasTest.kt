@@ -596,6 +596,61 @@ class WorkoutSessionPagesViewModelExtrasTest {
         assertEquals(emptyMap<Long, Any>(), WorkoutRoutineViewModel.UiState().guides)
     }
 
+    // --- Editar pesos e ajuste gravado (ADR-0005 14.34 a 14.36) ---------------------------------------
+
+    @Test
+    fun `Editar pesos - 22,5 kg em todas as series, uma feita e as outras por fazer - a feita e corrigida, as outras viram ajuste gravado, e o mais anda de 1 em 1`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 3)
+        val before = db.exerciseItemDao().all()
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(handle(sessionId))
+        vm.uiState.await { it.exercises.isNotEmpty() }
+        vm.toggleSet(supino, 1)
+        vm.uiState.await { it.rows(supino)[0].done }
+
+        // O que o "Salvar" do diálogo faz: um editar por série que mudou.
+        (1..3).forEach { vm.editLoad(supino, it, "22,5 kg") }
+
+        eventually { sets(sessionId).single().load == "22,5 kg" }
+        eventually { draftsInDb(sessionId) == mapOf((supino to 2) to SetValues(10, "22,5 kg"), (supino to 3) to SetValues(10, "22,5 kg")) }
+        val state = vm.uiState.await { s -> s.rows(supino).all { it.values.load == "22,5 kg" } }
+        assertEquals(listOf(true, false, false), state.rows(supino).map { it.done })
+
+        // Numérico: o mais anda de 1 em 1 guardando a vírgula; marcar grava o ajustado e apaga o ajuste da série.
+        vm.stepLoad(supino, 2, +1)
+        vm.uiState.await { it.rows(supino)[1].values.load == "23,5 kg" }
+        vm.toggleSet(supino, 2)
+        eventually { sets(sessionId).size == 2 }
+        assertEquals(listOf<String?>("22,5 kg", "23,5 kg"), sets(sessionId).sortedBy { it.setNumber }.map { it.load })
+        eventually { draftsInDb(sessionId) == mapOf((supino to 3) to SetValues(10, "22,5 kg")) }
+        assertEquals("a rotina não mudou", before, db.exerciseItemDao().all())
+    }
+
+    @Test
+    fun `sair da tela e Continuar - a tela nova abre com os ajustes gravados, e descartar ou treino novo nao deixam ajuste`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val first = sessionVm(handle(sessionId))
+        first.uiState.await { it.exercises.isNotEmpty() }
+        first.editLoad(supino, 1, "corporal")
+        first.stepReps(supino, 2, -4)
+        eventually { draftsInDb(sessionId) == mapOf((supino to 1) to SetValues(10, "corporal"), (supino to 2) to SetValues(6, "20 kg")) }
+
+        val second = sessionVm(handle(sessionId))
+        val reopened = second.uiState.await { it.exercises.isNotEmpty() }
+        assertEquals(listOf(SetValues(10, "corporal"), SetValues(6, "20 kg")), reopened.rows(supino).map { it.values })
+
+        second.discard()
+        eventually { db.workoutDao().sessionById(sessionId) == null }
+        assertEquals(noDrafts, draftsInDb(sessionId))
+        val next = workouts.start(routineId)!!.session.id
+        val third = sessionVm(handle(next))
+        val fresh = third.uiState.await { it.exercises.isNotEmpty() }
+        assertEquals("treino novo parte da rotina", listOf(SetValues(10, "20 kg"), SetValues(10, "20 kg")), fresh.rows(supino).map { it.values })
+    }
+
     private companion object {
         const val TIMEOUT_MS = 10_000L
         const val SETTLE_MS = 300L
