@@ -65,6 +65,18 @@ class WeightTextTest {
     }
 
     @Test
+    fun `split separa numero e unidade como foram escritos`() {
+        assertEquals("20" to "kg", WeightText.split("20 kg"))
+        assertEquals("20" to "kg", WeightText.split("20kg"))
+        assertEquals("12,5" to "kg", WeightText.split(" 12,5 kg "))
+        assertEquals("12.5" to "lb", WeightText.split("12.5lb"))
+        assertEquals("20" to "", WeightText.split("20"))
+        assertEquals("1500" to "kg", WeightText.split("1500 kg"))
+        assertNull(WeightText.split("2x10 kg"))
+        assertNull(WeightText.split(null))
+    }
+
+    @Test
     fun `nao numericos devolvem null`() {
         val nonNumeric = listOf(
             null, "", "   ", "corporal", "banda", "2x10 kg", "20 kg cada", "20-25 kg",
@@ -74,6 +86,7 @@ class WeightTextTest {
             assertFalse("isNumeric($text)", WeightText.isNumeric(text))
             assertNull("step($text, +1)", WeightText.step(text, +1))
             assertNull("step($text, -1)", WeightText.step(text, -1))
+            assertNull("split($text)", WeightText.split(text))
         }
     }
 }

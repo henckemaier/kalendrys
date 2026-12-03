@@ -36,6 +36,17 @@ object WeightText {
         return formatted + parsed.suffix
     }
 
+    /**
+     * O número e a unidade do texto, para a apresentação (a unidade embaixo do número na tabela de séries,
+     * ADR-0005 14.12, A2): "12,5 kg" → ("12,5", "kg"); "20kg" → ("20", "kg"); "20" → ("20", ""). `null`
+     * quando o texto não é numérico. O texto gravado não muda.
+     */
+    fun split(text: String?): Pair<String, String>? {
+        val parsed = parse(text) ?: return null
+        val trimmed = text!!.trim()
+        return trimmed.dropLast(parsed.suffix.length) to parsed.suffix.trim()
+    }
+
     private fun parse(text: String?): Parsed? {
         val t = text?.trim().orEmpty()
         var i = 0

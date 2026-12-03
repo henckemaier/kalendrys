@@ -313,6 +313,41 @@ class WorkoutSetTableTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h740dp-port")
+    fun `360dp fonte 1_0, repeticoes de 2 algarismos e 20 kg - uma linha so, unidade embaixo (A2)`() {
+        val rows = listOf(
+            row(1, reps = 12, load = "20 kg", status = SetStatus.DONE, canToggle = true),
+            row(2, reps = 10, load = "20 kg", status = SetStatus.CURRENT, canToggle = true),
+            row(3, reps = 10, load = "20 kg"),
+            row(4, reps = 10, load = "20 kg"),
+        )
+        val stacked = checkLayout(ThemeMode.LIGHT, 1f, rows)
+        // As medidas por coluna (dp), para o Esquadro.
+        val d = compose.density.density
+        val row = bounds("2_row")
+        val repsMinus = bounds("2_reps_minus")
+        val repsPlus = bounds("2_reps_plus")
+        val loadMinus = bounds("2_load_minus")
+        val loadPlus = bounds("2_load_plus")
+        val done = bounds("2")
+        println(
+            "MEDIDA 360dp: tabela=${row.width / d} numero=${(repsMinus.left - row.left) / d} " +
+                "repeticoes=${(repsPlus.right - repsMinus.left) / d} peso=${(loadPlus.right - loadMinus.left) / d} " +
+                "feito=${done.width / d} sobra=${(row.right - done.right) / d} duas_linhas=$stacked",
+        )
+        assertFalse("em 360dp com fonte 1.0, 2 algarismos e '20 kg' cabe numa linha", stacked)
+        assertTrue("Feito na mesma linha do -/+", done.top < repsMinus.bottom && repsMinus.top < done.bottom)
+        // A unidade embaixo do número, e o peso lido inteiro.
+        val number = bounds("2_load_number")
+        val unit = bounds("2_load_unit")
+        assertTrue("kg embaixo de 20", unit.top >= number.bottom - 1)
+        node("2_load_number").assertTextEquals("20")
+        node("2_load_unit").assertTextEquals("kg")
+        assertEquals("20 kg", description("2_load"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w411dp-h891dp-port")
     fun `411dp fonte 1_0 - tudo numa linha so`() {
         val typical = listOf(
