@@ -36,7 +36,7 @@ mini guia de como fazer o exercício.
 | P53 | A aba lista os treinos (rotinas do tipo Exercício); selecionar um mostra os exercícios e "Iniciar treino" |
 | P54 | Os exercícios salvos são acessados também pela aba Treino (ver, editar, escrever o guia) |
 | P55 | Iniciar treino em qualquer dia e hora |
-| P56 | Uma caixa por série, só marcar; não se digita o que foi feito de verdade |
+| P56 | Uma caixa por série, só marcar; não se digita o que foi feito de verdade (revista na v1.13.0: repetições e peso por série, ADR-0005, seção 14) |
 | P57 | Descanso é o cadastrado no exercício; sem descanso cadastrado, sem temporizador; "Pular" e "+30 s" |
 | P58 | Fim do descanso com som e vibração por canal de notificação novo; tela ligada durante o treino |
 | P59 | Concluir o treino conclui a rotina de hoje, quando ela ocorre hoje, com Desfazer |

@@ -6,6 +6,8 @@
 - **Entrega:** v1.13.0, branch `feat/guia-v1.13.0`, versão própria; o que estava previsto para a v1.13.0 (layout
   adaptativo, calendário, busca, target 36) passa para a v1.14.0
 - **Revisa:** a P61 do ADR-0004 (guia do exercício só em texto, sem imagens)
+- **Emenda aceita (seção 14, 2026-12-02):** boneco caprichado e modo treino por páginas, que
+  revisa a P56 do ADR-0004; o usuário aprovou o protótipo da página e as recomendações P79 a P87
 
 ## 1. Contexto
 
@@ -416,3 +418,328 @@ segmento de comprimento fixo não desenha isso. Na vista de frente, cada segment
 comprimento aparente, declarado na pose, entre zero e o comprimento do esqueleto; o teste de
 geometria deixa de exigir comprimento igual e passa a exigir "nunca maior". O desenho dessa
 parte do modelo volta para parecer antes das poses de frente.
+
+## 14. Emenda de 2026-12-02 — resposta ao portão da G0: boneco caprichado e modo treino por páginas
+
+O usuário viu os dois exercícios e as 24 fichas e respondeu **segue com correções:** "quero um
+boneco mais caprichado, quero que cada exercício tenha uma página própria com as repetições,
+desenho e peso; e não fique só numa lista, conforme for concluindo os exercícios, passa para a
+próxima página com o próximo exercício, quero poder editar as repetições na própria página
+desse exercício, deixe mais intuitivo pra isso".
+
+As fichas não tiveram correção de texto, e as sete escolhas da 13.7 ficam.
+
+São duas mudanças, as duas aceitas. A primeira (14.1) é de desenho. A segunda (14.2 em diante)
+redesenha a tela do modo treino da v1.12.0 e revisa a P56 do ADR-0004 ("só marcar, sem digitar
+repetições e carga").
+
+### 14.1 Boneco caprichado
+
+O esqueleto e a pose por ângulos **continuam** sendo a verdade do modelo: as articulações saem da
+mesma conta. O que muda é o que se desenha em volta delas, e três regras novas de conferência.
+
+**Formas, no lugar de traços.**
+
+- Cada segmento passa a ter **largura nas duas pontas** (coxa mais larga no quadril que no joelho,
+  e assim por diante), e é desenhado como forma cheia, arredondada. Um círculo em cada
+  articulação une as formas sem emenda.
+- Tronco como forma própria (mais largo nos ombros que na cintura), pescoço, cabeça em oval,
+  **mão** na ponta do antebraço e **pé** com calcanhar e ponta.
+- As larguras ficam no domínio, junto das medidas do esqueleto, **uma tabela por vista** (o tronco
+  de frente é mais largo que de lado). Precisam estar no domínio porque as regras de contato e de
+  travessia abaixo usam a largura.
+- Proporções revistas contra a figura humana de sete cabeças e meia a oito.
+- **Cores opacas.** O lado de trás do corpo deixa de ser a cor do corpo com transparência (formas
+  cheias sobrepostas com transparência escurecem na emenda) e passa a ser uma cor sólida, a
+  mistura da cor do corpo com a do fundo. O realce do que trabalha continua na cor primária.
+- **Camadas na vista de lado:** membros do lado de trás, depois o aparelho, depois tronco e
+  cabeça, depois membros do lado da frente. É o que faz o braço da frente passar na frente do
+  banco, como passa de verdade, em vez de parecer atravessá-lo.
+- Halter desenhado como halter (pegada e anilhas), com a mão por cima.
+
+**Três regras novas, com teste, para toda pose do catálogo.**
+
+1. **Equilíbrio.** Em pose cujo único apoio declarado são os pés, a projeção do centro de massa
+   do corpo no chão cai entre o calcanhar e a ponta do pé. O centro de massa sai dos segmentos,
+   com as frações de massa usuais de cada um, num lugar só. Foi o defeito do terra romeno do
+   portão (a cabeça passava dos pés). Não se aplica a pose deitada, sentada, pendurada ou com a
+   mão apoiada.
+2. **Travessia.** Tronco, cabeça e pernas não atravessam o aparelho além do contato declarado.
+   Braços podem se sobrepor ao aparelho na projeção, porque passam ao lado dele; para eles vale
+   a ordem das camadas.
+3. **Enquadramento.** O quadro deixa de ser fixo. Cada exercício tem o seu, calculado no domínio:
+   a caixa que contém todos os passos dele (o mesmo quadro em todos os passos, para o boneco não
+   pular), com o chão e uma margem, e proporção limitada entre quadrada e duas vezes mais larga
+   que alta. Acaba o espaço vazio acima de quem está deitado.
+
+**Vista de frente e encurtamento (complementa a 13.7).** Com formas, o segmento encurtado é a
+mesma forma, mais curta e com a mesma largura; o que aponta para quem olha vira o círculo da sua
+largura. A vista de frente precisa, além do comprimento aparente por segmento, da **ordem de
+profundidade** declarada na pose (o que fica na frente). A elevação lateral não precisa de
+encurtamento, só da tabela de larguras de frente; por isso ela pode ir ao portão antes de o
+encurtamento existir. O desenho do encurtamento continua voltando para parecer antes do
+crucifixo invertido e da abdutora.
+
+**Tronco em um segmento:** mantido. As costas ficam retas por construção, o que é o lado seguro.
+
+**Novo portão visual (substitui o da 13.6 no que é desenho).** Quatro exercícios na tela, antes
+dos outros vinte: os dois refeitos (supino reto e terra romeno), a **elevação lateral** (vista de
+frente) e a **cadeira extensora** (máquina). Mesmas capturas: tema claro e escuro, 360dp com
+fonte normal e 320dp com fonte 2.0. Para isso o motor precisa, antes do portão, da vista de
+frente sem encurtamento e do acessório cadeira de máquina.
+
+### 14.2 Modo treino por páginas
+
+O usuário aprovou um protótipo de desenho da página (três telas: série em andamento, descanso e
+avanço automático) e as recomendações P79 a P87 (14.7). **O protótipo aprovado é a referência
+visual;** esta seção fixa as regras.
+
+Hoje o modo treino é uma lista de exercícios, cada um com as caixas das séries. Passa a ser **uma
+página por exercício,** na mesma tela e na mesma rota: as regras do aviso do descanso (ADR-0004,
+4.3 e 5.2.3) não mudam em nada, porque quem sai e volta da frente continua sendo a mesma tela.
+
+**Topo:** fechar, nome do treino, "Exercício n de 8" e "Concluir". Fechar **sai da tela e deixa o
+treino em andamento,** como o voltar de hoje. "Concluir" continua oferecendo desfazer. Abaixo, a
+barra de progresso por exercício.
+
+**A página:**
+
+- nome do exercício e a meta (séries e repetições da rotina);
+- cartão do guia: o desenho, "Passo n de 3", a frase do passo; **o toque troca o passo;** o botão
+  "Como fazer" abre o guia completo (passos, dicas, erros, as anotações do usuário e o aviso), no
+  diálogo de tela cheia da seção 6. Exercício sem ilustração tem o cartão sem desenho, só com
+  "Como fazer";
+- tabela de séries: em cada linha, menos e mais de **repetições,** menos e mais de **peso** (de 1
+  em 1 kg) e o botão redondo "Feito". A série da vez fica em destaque.
+
+**Embaixo, preso à tela e fora da página que desliza:** o cartão de descanso (tempo, "+30 s",
+"Pular" e a barra do tempo), que aparece ao marcar uma série, e "Anterior" e "Próximo". O
+descanso continua quando a página muda, por isso não pertence a nenhuma página.
+
+**Séries, em ordem (P85).** Só a próxima série do exercício pode ser marcada, e só a última feita
+pode ser desmarcada: é a regra da v1.12.0, e é ela que mantém certos o descanso (que é de uma
+série) e o histórico. O "Feito" das séries seguintes fica desligado. Repetições e peso de uma
+série já feita podem ser corrigidos.
+
+**Repetições (P80).** O número é o que foi feito naquela série, gravado no treino do dia. A
+rotina não muda.
+
+**Peso (P81).** O peso continua sendo texto livre no banco ("20 kg", "corporal", "banda"). Quando
+o texto é um número, com ou sem unidade, a linha mostra menos e mais; quando não é, mostra o
+texto e um editar. Não há coluna nova.
+
+**De onde vêm os números ao abrir (P87).** Repetições: da rotina. Peso de cada série: do que foi
+usado na mesma série no último treino concluído dessa rotina; sem treino anterior, o da rotina.
+**O modo treino nunca altera a rotina.**
+
+**Avanço (P82).** Ao marcar a última série de um exercício, a tela passa sozinha para o próximo
+exercício que ainda tem série a fazer (procurando para a frente e dando a volta), com o aviso
+"X concluído", e o descanso continua. Se não falta nenhum, fica onde está. A ordem é livre:
+"Anterior", "Próximo" e deslizar levam a qualquer exercício a qualquer hora. Não há lista para
+pular direto (P84).
+
+### 14.3 Dados e camadas
+
+- **Nenhuma coluna nova além da já prevista.** `workout_set` já guarda repetições e carga por
+  série (ADR-0004, 4.1). A migração 13 para 14 continua sendo só a `catalogKey`; backup 9 igual.
+- **Repositório do treino:** marcar passa a aceitar repetições e peso informados; operação nova
+  para corrigir série feita; leitura das séries do último treino concluído da rotina. Detalhe na
+  14.8.
+- **Domínio, funções puras:** o menos e mais sobre o texto do peso; os valores de partida de uma
+  série; o próximo exercício com série a fazer.
+- **Estado só de tela** (guardado para sobreviver à recriação): a página atual, o passo do
+  desenho em cada página e os números ainda não gravados das séries por fazer. Ao abrir, a
+  página inicial é a do primeiro exercício com série a fazer.
+- **O repositório das rotinas e o dos exercícios não são tocados** pelo modo treino.
+- **Sem dependência nova:** o componente de páginas já vem na biblioteca de interface do projeto.
+
+### 14.4 Acessibilidade e tamanhos
+
+- **Leitor de tela:** ao mudar de página, anuncia "Exercício 2 de 8" e o nome. A barra de
+  progresso é decorativa. O cartão do guia tem uma ação com nome ("Próximo passo") e anuncia
+  "Passo 2 de 3" e a frase: só o gesto de tocar não basta. Menos e mais dizem o que fazem
+  ("Diminuir repetições da série 3") e o valor é lido depois de cada toque. **Com o leitor de
+  tela ligado a tela não avança sozinha:** anuncia que o exercício terminou e deixa o foco onde
+  está.
+- **Área de toque:** 48dp no mínimo. O "Feito" pode ser desenhado com 44dp, como no protótipo; a
+  área tocável tem 48dp.
+- **Animação:** com as animações do sistema desligadas, a troca de página é seca.
+- **320dp com fonte 2.0:** a página rola na vertical; o desenho tem altura máxima; se a linha da
+  série não cabe numa linha só, repetições e peso quebram em duas, com o "Feito" ao lado. O
+  cartão de descanso encolhe para uma faixa.
+- **Paisagem:** desenho à esquerda, séries à direita; descanso, "Anterior" e "Próximo" numa
+  faixa só.
+- **Tema escuro:** cores do tema.
+- **Aceite, que substitui o da 5.2.4 do ADR-0004:** durante o descanso, a série da vez e o seu
+  "Feito" ficam visíveis e tocáveis, em 320dp com fonte 2.0 e em paisagem. As regras de layout
+  da 5.2.4 são refeitas para o conjunto novo de baixo (cartão de descanso, "Anterior" e
+  "Próximo"), com este aceite.
+
+### 14.5 Esboço
+
+O protótipo aprovado é a referência. Este esboço só registra a estrutura.
+
+```
++------------------------------------+
+| X   Treino A   Exercicio 2 de 8    |
+|                        [ Concluir ]|
+| ====== ====== ------ ------ ------ |  barra de progresso
++------------------------------------+
+|  Supino reto com halteres          |
+|  4 series de 10                    |
+|  +------------------------------+  |
+|  |     (desenho do passo 1)     |  |
+|  |  Passo 1 de 3                |  |
+|  |  Deite no banco com os pes   |  |
+|  |  no chao...     [Como fazer] |  |
+|  +------------------------------+  |
+|  1   [-] 10 [+]   [-] 20 kg [+] (ok)|
+|  2   [-]  9 [+]   [-] 20 kg [+] (ok)|
+|  3   [-] 10 [+]   [-] 21 kg [+] ( ) |  serie da vez
+|  4   [-] 10 [+]   [-] 21 kg [+]  .  |
++------------------------------------+
+|  Descanso  0:42   [ +30 s ] [Pular]|
+|  ==========--------                |
+|  [ Anterior ]         [ Proximo ]  |
++------------------------------------+
+```
+
+```
+ Feito numa serie que nao e a ultima
+     -> grava, comeca o descanso, fica na pagina
+ Feito na ultima serie do exercicio
+     -> grava, comeca o descanso, aviso "X concluido"
+     -> ha outro exercicio com serie a fazer?
+          sim -> vai para a pagina dele (o descanso continua embaixo)
+          nao -> fica
+ Anterior, Proximo ou deslizar
+     -> qualquer pagina, a qualquer hora
+ Leitor de tela ligado
+     -> nao avanca sozinho; anuncia o fim do exercicio
+ X no topo
+     -> sai da tela; o treino fica em andamento
+```
+
+### 14.6 Versão e etapas
+
+**Tudo na v1.13.0, em duas frentes paralelas, com uma saída combinada (P79).** A página funciona
+sem desenho (exercício sem ilustração), e o boneco não depende da página. **A saída:** se o novo
+portão visual não for aprovado na primeira apresentação, a v1.13.0 sai com as páginas e a
+edição, sem ilustração, e o guia ilustrado passa a ser a v1.14.0, levando junto a migração e o
+backup novo. Para a saída ser barata, a `catalogKey` fica na frente do boneco.
+
+| Frente | Etapa | Entrega |
+|---|---|---|
+| Boneco | B1 | Motor com formas, larguras por vista, camadas, equilíbrio, travessia e enquadramento; vista de frente sem encurtamento; cadeira de máquina |
+| Boneco | **Portão 2** | Os quatro exercícios da 14.1 na tela, para o usuário |
+| Boneco | B2 | Encurtamento e ordem de profundidade (com parecer antes); os outros acessórios |
+| Boneco | B3 | Os outros vinte exercícios, pose contra ficha, e os textos deles |
+| Boneco | B4 | Dados: `catalogKey`, migração 13 para 14, backup 9, regra de casamento; escolha do catálogo no editor |
+| Páginas | T1 | Repositório e domínio (14.8) |
+| Páginas | T2 | A tela por páginas: topo, barra, tabela de séries, descanso, avanço, acessibilidade |
+| Páginas | T3 | O cartão do guia com o desenho e o guia completo (depende de B1) |
+| As duas | Fechamento | Folha de conferência aprovada, perfil com a jornada do modo treino refeita, APK, matriz, atualização real da v1.12.0 |
+
+As etapas G1 a G5 da seção 9 ficam substituídas por estas.
+
+**Riscos novos.**
+
+| Risco | Tratamento |
+|---|---|
+| Redesenhar uma tela publicada há dias, com a lógica do descanso e do aviso dentro | Mesma rota e mesmo ViewModel de sessão; os testes do descanso, do aviso e do anúncio da v1.12.0 continuam passando sem mudança de regra; só muda o teste de layout, pelo aceite da 14.4 |
+| "Mais caprichado" é gosto, e pode pedir mais de uma volta | Portão 2 com quatro exercícios; a saída combinada |
+| Formas cheias feitas por código ficarem piores que os traços | Formas simples (segmento afilado e círculo na junta); o portão decide |
+| Texto de peso que parece número e não é ("2x10 kg") | O menos e mais só aparece quando o texto é um número seguido, no máximo, de uma unidade só de letras; o resto fica com editar |
+| Tabela de séries apertada em tela estreita | Quebra em duas linhas (14.4); teste de layout em 320dp com fonte 2.0 |
+| Avanço automático desorientar | Não avança com leitor de tela; "Anterior" sempre à mão |
+
+### 14.7 Decisões do usuário (2026-12-02)
+
+O usuário aprovou o protótipo e todas as recomendações.
+
+| # | Decisão |
+|---|---|
+| P79 | Boneco caprichado e páginas juntos na v1.13.0; se o boneco novo não for aprovado de primeira, as páginas saem antes, sem desenho |
+| P80 | Repetições com menos e mais em cada série: o número é o que foi feito, gravado no treino do dia; a rotina não muda |
+| P81 | Peso com menos e mais de 1 kg em cada série quando o texto é um número; quando não é, o texto com um editar. O peso continua texto livre no banco |
+| P82 | Ao marcar a última série, a tela vai sozinha para o próximo exercício com série a fazer, com o aviso "X concluído" e o descanso continuando; com leitor de tela ligado, não avança sozinha |
+| P83 | No cartão do guia o toque troca o passo; "Como fazer" abre o guia completo |
+| P84 | Sem lista para pular direto: "Anterior", "Próximo", deslizar e a barra de progresso |
+| P85 | Só a próxima série é marcada e só a última feita é desmarcada; repetições e peso de série feita podem ser corrigidos |
+| P86 | Novo portão com quatro exercícios (supino reto, terra romeno, elevação lateral, cadeira extensora) antes dos outros vinte |
+| P87 | Ao abrir a página, as repetições vêm da rotina e o peso de cada série vem do último treino concluído da rotina; o modo treino nunca altera a rotina |
+
+Também decidido com o protótipo: o fechar do topo sai da tela e deixa o treino em andamento.
+
+Revisa a P56 do ADR-0004 ("só marcar, sem digitar repetições e carga").
+
+### 14.8 Detalhe da T1: repositório e domínio
+
+A T1 **não tem tela.** A tela atual continua funcionando sobre ela, sem edição de regra.
+
+**Domínio, Kotlin puro.**
+
+1. **Texto do peso.** Uma função diz se o texto é numérico e outra soma ou subtrai.
+   - É numérico o texto que, aparado, é um número (inteiro ou com uma vírgula ou um ponto
+     decimal) seguido de nada ou de uma unidade **só de letras,** com ou sem espaço antes: "20",
+     "20kg", "20 kg", "12,5 kg", "45 lb". Não é numérico: vazio, "corporal", "banda", "2x10 kg",
+     "20 kg cada", "20-25 kg".
+   - Somar ou subtrair devolve o texto **no mesmo formato:** mesma unidade, mesmo espaço, mesmo
+     separador decimal e as mesmas casas ("12,5 kg" mais 1 dá "13,5 kg"). Conta em decimal exato,
+     não em ponto flutuante.
+   - Limites: não desce abaixo de zero e não passa de 999; no limite, o texto volta igual.
+   - Texto que não é numérico não tem soma: a função devolve "não se aplica", e a tela mostra o
+     editar.
+2. **Valores de partida de uma série.** Dados o exercício, o número da série e as séries do
+   último treino concluído da rotina: repetições, as do exercício na rotina; peso, o da mesma
+   série do mesmo exercício no último treino; se lá houve menos séries, o da última feita desse
+   exercício; se o exercício não aparece lá, o da rotina.
+3. **Próximo exercício com série a fazer.** Dados os exercícios em ordem, as séries feitas e o
+   índice atual: o primeiro índice diferente do atual, para a frente e dando a volta, que ainda
+   tem série a fazer; ou nenhum.
+4. **Normalização dos valores de uma série,** num lugar só e igual à do editor: repetições entre
+   1 e 999; peso aparado, e em branco vira sem peso.
+
+**Repositório do treino** (mesma trava, cada operação numa transação).
+
+1. **Marcar** ganha os valores informados (repetições e peso), opcionais. Sem eles, o repositório
+   grava os **valores de partida** do item 2, que ele mesmo calcula sob a trava: quem marca sem
+   informar grava o mesmo que a página mostraria. Com eles, grava os informados, normalizados.
+   Continua valendo tudo o mais: só a próxima série, descanso pela regra de sempre, um registro
+   só para dois toques.
+2. **Corrigir série feita** (operação nova): troca repetições e peso de uma série que existe,
+   num treino **em andamento.** Não mexe na hora em que a série foi feita, nem no descanso, nem
+   em outra série. Recusa: treino concluído ou inexistente, série que não existe.
+3. **Séries do último treino concluído de uma rotina** (leitura nova, sobre a consulta que a aba
+   Treino já usa para o último treino).
+4. Desmarcar, descanso, concluir, desfazer o concluir e descartar: sem mudança.
+
+No banco entra só uma atualização de repetições e peso de uma série. **Nenhuma mudança de
+esquema;** `AppDatabase`, migrações e `BackupManager` não são tocados na T1.
+
+**Mudança de comportamento que a T1 já traz, antes da tela nova:** marcar pela tela atual passa a
+gravar o peso do último treino, e não o da rotina, quando há treino anterior. É a P87. Os testes
+da v1.12.0 que afirmam "a série copia a carga da rotina" continuam valendo sem treino anterior;
+os que mudarem por essa regra são listados na entrega.
+
+**Testes.**
+
+- Texto do peso: cada exemplo acima, nos dois sentidos; zero menos um; 999 mais um; decimal com
+  vírgula e com ponto; unidade colada e separada; texto com espaços nas pontas; os não numéricos.
+- Valores de partida: mesma série no último treino; menos séries no último treino; exercício
+  ausente do último treino; sem último treino; repetições sempre da rotina.
+- Próximo exercício: para a frente; dando a volta; nenhum; o atual é o único com série a fazer.
+- Marcar: com valores, grava os informados e normalizados; sem valores, grava os de partida, com
+  e sem treino anterior; dois toques na mesma série com valores diferentes gravam um registro.
+- Corrigir: troca só repetições e peso; hora da série e descanso iguais antes e depois; recusa
+  em treino concluído e em série inexistente; corrigida, a série aparece corrigida depois de
+  concluir o treino e no backup exportado.
+- Regressão: a suíte do repositório e das regras do treino da v1.12.0 passa, com as mudanças
+  listadas.
+
+**Aceite da T1:** os testes acima; nenhum arquivo de tela, de navegação, de banco ou de backup
+alterado, fora a consulta nova no acesso ao banco do treino; sem dependência nova.
+
+**Limite conhecido, aceito no desenho:** mudar o peso numa série não muda o valor de partida das
+séries seguintes do mesmo treino; cada uma parte do que foi usado nela da última vez. Na vez
+seguinte, todas partem do que foi feito hoje.
