@@ -41,6 +41,10 @@ data class BodyPoints(
  * - braço = eixo do tronco + ombro; antebraço = braço + cotovelo;
  * - coxa = eixo do tronco + quadril; perna = coxa − joelho; pé = perna + 90° + tornozelo.
  *
+ * ENCURTAMENTO (14.17), só de frente: cada segmento pode sair do plano ([Pose.trunkDepth], [Limbs.upperArmDepth] e
+ * os outros); ele aparece com o comprimento vezes o cosseno desse ângulo, com a mesma largura. O pescoço e a cabeça
+ * seguem o tronco. A ordem do desenho de frente sai da profundidade do meio de cada segmento ([frontOrder]).
+ *
  * VISTA DE FRENTE (o corpo no plano do desenho, ADR-0005 13.7 sem encurtamento): o tronco é vertical; os
  * ombros e as articulações do quadril ficam afastados para cada lado ([Skeleton.SHOULDER_HALF_WIDTH],
  * [Skeleton.HIP_HALF_WIDTH]); o lado [Side.NEAR] fica à direita de quem vê. Por lado, com σ = +1 (NEAR) ou −1:
@@ -82,22 +86,83 @@ object PoseGeometry {
     }
 
     private fun front(pose: Pose): BodyPoints {
-        val shoulder = pose.hip + Point(0.0, Skeleton.TRUNK)
-        val neckTop = shoulder + Point(0.0, Skeleton.NECK)
-        val headCenter = neckTop + Point(0.0, Skeleton.HEAD_HALF_HEIGHT)
+        // Comprimento aparente (14.17): o comprimento vezes o cosseno de quanto o segmento sai do plano.
+        fun apparent(length: Double, depth: Double) = length * cos(rad(depth))
+        val trunkScale = cos(rad(pose.trunkDepth))
+        val shoulder = pose.hip + Point(0.0, Skeleton.TRUNK * trunkScale)
+        val neckTop = shoulder + Point(0.0, Skeleton.NECK * trunkScale)
+        val headCenter = neckTop + Point(0.0, Skeleton.HEAD_HALF_HEIGHT * trunkScale)
         fun side(limbs: Limbs, sign: Double): SidePoints {
             fun dir(angle: Double) = Point(sign * sin(rad(angle)), -cos(rad(angle)))
             val shoulderJoint = shoulder + Point(sign * Skeleton.SHOULDER_HALF_WIDTH, 0.0)
             val hipJoint = pose.hip + Point(sign * Skeleton.HIP_HALF_WIDTH, 0.0)
-            val elbow = shoulderJoint + dir(limbs.shoulder) * Skeleton.UPPER_ARM
-            val hand = elbow + dir(limbs.shoulder - limbs.elbow) * Skeleton.FOREARM
-            val knee = hipJoint + dir(limbs.hip) * Skeleton.THIGH
-            val ankle = knee + dir(limbs.hip - limbs.knee) * Skeleton.SHIN
+            val elbow = shoulderJoint + dir(limbs.shoulder) * apparent(Skeleton.UPPER_ARM, limbs.upperArmDepth)
+            val hand = elbow + dir(limbs.shoulder - limbs.elbow) * apparent(Skeleton.FOREARM, limbs.forearmDepth)
+            val knee = hipJoint + dir(limbs.hip) * apparent(Skeleton.THIGH, limbs.thighDepth)
+            val ankle = knee + dir(limbs.hip - limbs.knee) * apparent(Skeleton.SHIN, limbs.shinDepth)
             val toe = ankle + Point(sign * Skeleton.FOOT_FRONT, 0.0)
             val heel = ankle - Point(sign * Skeleton.FOOT_FRONT * 0.4, 0.0)
             return SidePoints(shoulderJoint, hipJoint, elbow, hand, knee, ankle, toe, heel)
         }
         return BodyPoints(View.FRONT, pose.hip, shoulder, neckTop, headCenter, side(pose.near, 1.0), side(pose.far, -1.0))
+    }
+
+    /**
+     * As partes do desenho de frente, na ordem fixa de hoje (pernas de trás, pernas da frente, tronco e cabeça,
+     * braços de trás, braços da frente): é a ordem de desempate de [frontOrder].
+     */
+    enum class BodyPart(val side: Side?) {
+        FAR_FOOT(Side.FAR), FAR_SHIN(Side.FAR), FAR_THIGH(Side.FAR),
+        NEAR_FOOT(Side.NEAR), NEAR_SHIN(Side.NEAR), NEAR_THIGH(Side.NEAR),
+        TRUNK(null), NECK(null), HEAD(null),
+        FAR_UPPER_ARM(Side.FAR), FAR_FOREARM(Side.FAR),
+        NEAR_UPPER_ARM(Side.NEAR), NEAR_FOREARM(Side.NEAR),
+    }
+
+    /**
+     * A profundidade (perto de quem vê, positiva) do meio de cada parte, na vista de frente (14.17): a soma dos
+     * comprimentos vezes o seno de quanto cada segmento sai do plano, a partir do quadril. O pé fica na profundidade
+     * do tornozelo.
+     */
+    fun frontDepths(pose: Pose): Map<BodyPart, Double> {
+        fun out(length: Double, depth: Double) = length * sin(rad(depth))
+        val shoulder = out(Skeleton.TRUNK, pose.trunkDepth)
+        val neckTop = shoulder + out(Skeleton.NECK, pose.trunkDepth)
+        val head = neckTop + out(Skeleton.HEAD_HALF_HEIGHT, pose.trunkDepth)
+        return buildMap {
+            put(BodyPart.TRUNK, shoulder / 2)
+            put(BodyPart.NECK, (shoulder + neckTop) / 2)
+            put(BodyPart.HEAD, head)
+            for (side in Side.entries) {
+                val l = pose.limbs(side)
+                val elbow = shoulder + out(Skeleton.UPPER_ARM, l.upperArmDepth)
+                val knee = out(Skeleton.THIGH, l.thighDepth)
+                val ankle = knee + out(Skeleton.SHIN, l.shinDepth)
+                val far = side == Side.FAR
+                put(if (far) BodyPart.FAR_UPPER_ARM else BodyPart.NEAR_UPPER_ARM, (shoulder + elbow) / 2)
+                put(if (far) BodyPart.FAR_FOREARM else BodyPart.NEAR_FOREARM, elbow + out(Skeleton.FOREARM, l.forearmDepth) / 2)
+                put(if (far) BodyPart.FAR_THIGH else BodyPart.NEAR_THIGH, knee / 2)
+                put(if (far) BodyPart.FAR_SHIN else BodyPart.NEAR_SHIN, (knee + ankle) / 2)
+                put(if (far) BodyPart.FAR_FOOT else BodyPart.NEAR_FOOT, ankle)
+            }
+        }
+    }
+
+    /**
+     * Um segmento encurtado cujo comprimento aparente é menor que a própria largura aparece como a junta (14.17): a
+     * coxa vista de ponta, na abdutora. Só para segmento com profundidade: os que estão no plano se desenham como
+     * sempre.
+     */
+    fun appearsAsJoint(apparentLength: Double, segment: Segment, view: View): Boolean =
+        apparentLength < Skeleton.widths(view, segment).start
+
+    /**
+     * A ordem do desenho de frente (14.17): do mais longe para o mais perto de quem vê, pela profundidade do meio de
+     * cada parte; empate mantém a ordem fixa de hoje ([BodyPart]). Sem encurtamento, é exatamente a ordem de hoje.
+     */
+    fun frontOrder(pose: Pose): List<BodyPart> {
+        val depth = frontDepths(pose)
+        return BodyPart.entries.sortedBy { depth.getValue(it) }
     }
 
     /**

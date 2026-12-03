@@ -113,12 +113,20 @@ private class Figure(
                 cableGrip()
                 arm(Side.NEAR)
             }
-            View.FRONT -> {
-                legs(Side.FAR)
-                legs(Side.NEAR)
-                trunkAndHead()
-                arm(Side.FAR)
-                arm(Side.NEAR)
+            // De frente, do mais longe para o mais perto de quem vê (14.17); sem encurtamento, a ordem de sempre:
+            // pernas, tronco e cabeça, braços.
+            View.FRONT -> PoseGeometry.frontOrder(pose).forEach { part ->
+                val side = part.side ?: Side.NEAR
+                when (part) {
+                    PoseGeometry.BodyPart.FAR_FOOT, PoseGeometry.BodyPart.NEAR_FOOT -> foot(side)
+                    PoseGeometry.BodyPart.FAR_SHIN, PoseGeometry.BodyPart.NEAR_SHIN -> shin(side)
+                    PoseGeometry.BodyPart.FAR_THIGH, PoseGeometry.BodyPart.NEAR_THIGH -> thigh(side)
+                    PoseGeometry.BodyPart.TRUNK -> trunk()
+                    PoseGeometry.BodyPart.NECK -> neck()
+                    PoseGeometry.BodyPart.HEAD -> head()
+                    PoseGeometry.BodyPart.FAR_UPPER_ARM, PoseGeometry.BodyPart.NEAR_UPPER_ARM -> upperArm(side)
+                    PoseGeometry.BodyPart.FAR_FOREARM, PoseGeometry.BodyPart.NEAR_FOREARM -> forearm(side)
+                }
             }
         }
     }
@@ -126,16 +134,35 @@ private class Figure(
     // ---- Corpo ----
 
     private fun legs(side: Side) {
-        val s = p.side(side)
         foot(side)
-        taper(Segment.SHIN, s.knee, s.ankle, bodyColor(Segment.SHIN, side))
-        taper(Segment.THIGH, s.hip, s.knee, bodyColor(Segment.THIGH, side))
+        shin(side)
+        thigh(side)
+    }
+
+    private fun shin(side: Side) {
+        val s = p.side(side)
+        segment(Segment.SHIN, s.knee, s.ankle, bodyColor(Segment.SHIN, side), pose.limbs(side).shinDepth)
+    }
+
+    private fun thigh(side: Side) {
+        val s = p.side(side)
+        segment(Segment.THIGH, s.hip, s.knee, bodyColor(Segment.THIGH, side), pose.limbs(side).thighDepth)
     }
 
     private fun arm(side: Side) {
+        upperArm(side)
+        forearm(side)
+    }
+
+    private fun upperArm(side: Side) {
         val s = p.side(side)
-        taper(Segment.UPPER_ARM, s.shoulder, s.elbow, bodyColor(Segment.UPPER_ARM, side))
-        taper(Segment.FOREARM, s.elbow, s.hand, bodyColor(Segment.FOREARM, side))
+        segment(Segment.UPPER_ARM, s.shoulder, s.elbow, bodyColor(Segment.UPPER_ARM, side), pose.limbs(side).upperArmDepth)
+    }
+
+    /** O antebraço, com o que a mão segura e a mão por cima. */
+    private fun forearm(side: Side) {
+        val s = p.side(side)
+        segment(Segment.FOREARM, s.elbow, s.hand, bodyColor(Segment.FOREARM, side), pose.limbs(side).forearmDepth)
         pose.props.filterIsInstance<Prop.Dumbbell>().firstOrNull { it.side == side }?.let { dumbbell(it, side) }
         if (pose.props.any { it is Prop.Kettlebell && it.side == side }) kettlebell(side)
         if (pose.props.any { it is Prop.AbWheel && it.side == side }) abWheel(s.hand, side)
@@ -144,9 +171,19 @@ private class Figure(
     }
 
     private fun trunkAndHead() {
+        trunk()
+        neck()
+        head()
+    }
+
+    private fun trunk() {
         val trunk = bodyColor(Segment.TRUNK, null)
         if (pose.view == View.FRONT) frontTrunk(trunk) else taper(Segment.TRUNK, p.hip, p.shoulder, trunk)
-        taper(Segment.NECK, p.shoulder, p.neckTop, bodyColor(Segment.NECK, null))
+    }
+
+    private fun neck() = taper(Segment.NECK, p.shoulder, p.neckTop, bodyColor(Segment.NECK, null))
+
+    private fun head() {
         // Cabeça oval, alinhada com o pescoço.
         val center = at(p.headCenter)
         val up = p.headCenter - p.neckTop
@@ -424,6 +461,18 @@ private class Figure(
     }
 
     // ---- Primitivas ----
+
+    /**
+     * Um segmento do corpo: a forma afilada de sempre ou, se ele sai do plano ([depth], 14.17) e o comprimento
+     * aparente ficou menor que a largura, só a junta, na largura da ponta de dentro.
+     */
+    private fun segment(segment: Segment, a: Point, b: Point, color: Color, depth: Double) {
+        if (depth != 0.0 && PoseGeometry.appearsAsJoint(a.distanceTo(b), segment, pose.view)) {
+            scope.drawCircle(color, px(Skeleton.widths(pose.view, segment).start / 2), at(a))
+            return
+        }
+        taper(segment, a, b, color)
+    }
 
     /** Forma afilada de [a] a [b], com a largura da tabela da vista e um círculo em cada ponta (articulação). */
     private fun taper(segment: Segment, a: Point, b: Point, color: Color) {

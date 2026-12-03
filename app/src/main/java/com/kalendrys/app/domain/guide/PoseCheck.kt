@@ -110,12 +110,38 @@ object PoseCheck {
         if (pose.neck !in limits.neck) add("pescoço ${pose.neck} fora de ${limits.neck}")
         for (side in Side.entries) {
             val l = pose.limbs(side)
-            if (l.shoulder !in limits.shoulder) add("$side ombro ${l.shoulder} fora de ${limits.shoulder}")
-            if (l.elbow !in limits.elbow) add("$side cotovelo ${l.elbow} fora de ${limits.elbow}")
-            if (l.hip !in limits.hip) add("$side quadril ${l.hip} fora de ${limits.hip}")
-            if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
+            if (pose.view == View.FRONT && l.hasDepth) {
+                // Encurtamento (14.17): a abertura para o lado é o que sobra no plano (o ângulo no plano vezes o
+                // cosseno da profundidade), contra os limites de abertura de frente; a flexão sai da diferença de
+                // profundidade e é conferida pelos limites de lado, abaixo.
+                fun opening(angle: Double, depth: Double) =
+                    Math.toDegrees(kotlin.math.asin((kotlin.math.sin(Math.toRadians(angle)) * kotlin.math.cos(Math.toRadians(depth))).coerceIn(-1.0, 1.0)))
+                val arm = opening(l.shoulder, l.upperArmDepth)
+                val leg = opening(l.hip, l.thighDepth)
+                if (arm !in limits.shoulder) add("$side ombro aberto $arm fora de ${limits.shoulder}")
+                if (leg !in limits.hip) add("$side quadril aberto $leg fora de ${limits.hip}")
+                if (l.upperArmDepth == 0.0 && l.forearmDepth == 0.0 && l.elbow !in limits.elbow) add("$side cotovelo ${l.elbow} fora de ${limits.elbow}")
+                if (l.thighDepth == 0.0 && l.shinDepth == 0.0 && l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
+            } else {
+                if (l.shoulder !in limits.shoulder) add("$side ombro ${l.shoulder} fora de ${limits.shoulder}")
+                if (l.elbow !in limits.elbow) add("$side cotovelo ${l.elbow} fora de ${limits.elbow}")
+                if (l.hip !in limits.hip) add("$side quadril ${l.hip} fora de ${limits.hip}")
+                if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
+            }
             if (l.ankle !in limits.ankle) add("$side tornozelo ${l.ankle} fora de ${limits.ankle}")
+            if (pose.view == View.SIDE && l.hasDepth) add("$side profundidade na vista de lado")
+            if (pose.view == View.FRONT) {
+                // A diferença de profundidade entre um segmento e o anterior é uma flexão: limites de lado (14.17).
+                val side2 = PoseLimits.SIDE
+                val td = pose.trunkDepth
+                if (l.upperArmDepth + td !in side2.shoulder) add("$side ombro (profundidade) ${l.upperArmDepth + td} fora de ${side2.shoulder}")
+                if (l.forearmDepth - l.upperArmDepth !in side2.elbow) add("$side cotovelo (profundidade) ${l.forearmDepth - l.upperArmDepth} fora de ${side2.elbow}")
+                if (l.thighDepth + td !in side2.hip) add("$side quadril (profundidade) ${l.thighDepth + td} fora de ${side2.hip}")
+                if (l.thighDepth - l.shinDepth !in side2.knee) add("$side joelho (profundidade) ${l.thighDepth - l.shinDepth} fora de ${side2.knee}")
+            }
         }
+        if (pose.view == View.SIDE && pose.trunkDepth != 0.0) add("tronco com profundidade na vista de lado")
+        if (pose.view == View.FRONT && pose.trunkDepth !in PoseLimits.SIDE.trunk) add("tronco (profundidade) ${pose.trunkDepth} fora de ${PoseLimits.SIDE.trunk}")
         if (bilateral && pose.near != pose.far) add("exercício dos dois lados com lados diferentes")
 
         val p = PoseGeometry.points(pose)

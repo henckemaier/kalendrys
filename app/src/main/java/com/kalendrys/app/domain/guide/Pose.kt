@@ -233,7 +233,19 @@ data class Limbs(
     val hip: Double,
     val knee: Double,
     val ankle: Double,
-)
+    /**
+     * Encurtamento (ADR-0005 14.17), só na vista de frente: quanto cada segmento sai do plano do desenho, em graus,
+     * positivo para perto de quem vê. Padrão zero: o segmento no plano, como sempre foi. É o ângulo do segmento, não
+     * relativo ao anterior; a diferença para o anterior é a flexão, conferida contra os limites de lado.
+     */
+    val upperArmDepth: Double = 0.0,
+    val forearmDepth: Double = 0.0,
+    val thighDepth: Double = 0.0,
+    val shinDepth: Double = 0.0,
+) {
+    /** Algum segmento deste lado sai do plano do desenho. */
+    val hasDepth: Boolean get() = upperArmDepth != 0.0 || forearmDepth != 0.0 || thighDepth != 0.0 || shinDepth != 0.0
+}
 
 /**
  * Uma pose: a posição do quadril, a inclinação do tronco ([trunk], graus a partir da vertical; + para a
@@ -250,6 +262,11 @@ data class Pose(
     val props: List<Prop> = emptyList(),
     /** Vista desta pose; todos os passos de um exercício têm a mesma ([GuideEntry.view]). */
     val view: View = View.SIDE,
+    /**
+     * Encurtamento do tronco (14.17), só na vista de frente: quanto o tronco, do quadril ao ombro, sai do plano do
+     * desenho, positivo para perto de quem vê (o tronco inclinado à frente de quem olha de frente). Padrão zero.
+     */
+    val trunkDepth: Double = 0.0,
 ) {
     fun limbs(side: Side): Limbs = if (side == Side.NEAR) near else far
 }
