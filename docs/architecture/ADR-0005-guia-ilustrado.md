@@ -282,8 +282,8 @@ nem em tela de produção.**
 - **Onde:** `docs/exercicios/`, um arquivo por exercício, com a chave no nome
   (`supino_reto_halteres.md`), e um `README.md` com a lista dos 24, o treino de cada um (A, B ou
   C) e o estado (pendente ou aprovada, com a data).
-- **Chave:** minúsculas, sem acento, palavras separadas por sublinhado. Não muda depois de
-  publicada.
+- **Chave:** o nome em minúsculas, sem acento, sem as palavras de ligação (com, de, no, na),
+  com as palavras separadas por sublinhado. Não muda depois de publicada.
 - **Formato, igual para as 24, nesta ordem:** nome (exatamente o do app, P77); chave; vista (de
   lado ou de frente); acessórios, da lista fechada da 3.2; posição inicial; posição final; o que
   se move e o que fica parado; pontos de postura (três); passos (2 a 4, uma frase cada); dicas
@@ -376,3 +376,43 @@ As capturas não entram no repositório.
 
 **Respostas possíveis:** segue; segue com correções de ficha ou de estilo; ou não serve, e a
 versão para e a decisão da 3.1 é reaberta.
+
+### 13.7 Revisão da G0 (2026-12-02)
+
+Lida em `dev/forja` (commits 0941c13, d39d0d3, daa14f2, 4296faa e d095a30): **aprovada com um
+ajuste,** pequeno.
+
+**Fichas.** As 24 estão no formato: seções na ordem, nome igual ao do app, chave igual ao nome do
+arquivo, três pontos de postura, 2 a 4 passos, até três dicas e três erros. As cinco de máquina
+têm "ajuste o aparelho ao seu corpo"; as três de um lado só terminam com "repita do outro lado";
+nenhuma fala de dor ou lesão. A conferência foi de formato e de regra de texto; **o movimento
+não foi conferido por esta revisão.**
+
+**Chave sem palavras de ligação:** aceita, e passa a valer na 13.1. As chaves só ficam
+congeladas quando a v1.13.0 for publicada.
+
+**Motor.** Conforme a 13.3: esqueleto com as medidas num lugar só, ângulos relativos ao segmento
+anterior, geometria em função pura, limites num lugar só, catálogo com as duas entradas. Só
+vista de lado, halter e banco reto. Os textos são ligados à chave um a um, e não por nome
+montado na hora, porque o build de release apaga recurso que só um nome montado alcança: fica
+como regra para a G4. A atividade de depuração só existe no build de depuração. Nada de banco,
+backup, navegação ou tela de produção foi tocado, e não há dependência nova.
+
+**Ajuste: o passo 3 do terra romeno.** A ficha diz "pare quando os halteres passarem dos
+joelhos"; a pose põe os halteres na altura dos joelhos. A pose segue a ficha: halteres um pouco
+abaixo dos joelhos. É o critério da 3.3 (cada ponto da ficha aparece na pose), e é justamente o
+exercício que o usuário vai julgar no portão.
+
+**Escolhas feitas nas fichas por falta de dado,** que vão ao usuário no portão: rosca direta com
+halteres; desenvolvimento no banco inclinado quase reto; tríceps francês sentado no banco reto;
+roda abdominal ajoelhado; panturrilha no chão com a mão na espaldar; crucifixo invertido em pé;
+elevação de joelhos de costas para a espaldar. Nenhuma fere este ADR: todas cabem nos oito
+acessórios. São decisões de conteúdo, do usuário.
+
+**Regra nova para a G1: a vista de frente precisa de encurtamento.** Três fichas pedem vista de
+frente. Na elevação lateral o corpo todo está no plano do desenho. No crucifixo invertido o
+tronco inclina na direção de quem olha, e na abdutora as coxas apontam para quem olha: um
+segmento de comprimento fixo não desenha isso. Na vista de frente, cada segmento passa a ter um
+comprimento aparente, declarado na pose, entre zero e o comprimento do esqueleto; o teste de
+geometria deixa de exigir comprimento igual e passa a exigir "nunca maior". O desenho dessa
+parte do modelo volta para parecer antes das poses de frente.
