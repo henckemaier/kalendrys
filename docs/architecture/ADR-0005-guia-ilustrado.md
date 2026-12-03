@@ -1562,3 +1562,59 @@ se leem. **Goblet em 320dp com fonte 2.0: a mão cobre quase todo o aro da alça
 corpo do kettlebell, junto ao peito, é o que identifica o acessório, e "mão na alça" é
 justamente a mão por cima dela. Os lotes 2 e 3 ficam fechados, com a folha de conferência do
 usuário como conferência final.
+
+### 14.28 Lote 5, pegada do halter e a figura alta no cartão (2026-12-03)
+
+**Lote 5, pelo código** (`dev/forja` d4819f1: flexora sentada, puxada frontal, remada baixa
+sentada): **aprovado com dois ajustes obrigatórios, os dois na puxada.**
+
+Conforme: chave, nome, vista e acessórios como nas fichas; a cadeira de máquina declara o lado
+do rolo, e o contato confere o lado declarado (a nota 3 da 14.19); encosto e eixo passam a ser
+opcionais, com a extensora sem mudança; rolo das coxas conferido como contato; plataforma dos
+pés com o apoio próprio; cabo reto da polia às mãos, com a regra nova de que **o cabo não passa
+pela cabeça, pelo pescoço nem pelo tronco,** que é o "barra sempre à frente do rosto" da ficha
+virando teste. Os dois consertos na conta de alcance (braço todo estendido sem resto de
+arredondamento; ângulo da junta sempre entre menos e mais 180 graus) são correções, não mudança
+de regra.
+
+- **Ajuste 1: a coluna do cabo da puxada atravessa as coxas.** A coluna fica a 0,12 à frente da
+  polia; pela conta, a polia fica perto de x = 0,52 e a coluna em x = 0,64, e as coxas vão do
+  quadril (0,55) ao joelho (0,79) na altura de 0,3. A coluna sobe do chão à polia passando pelo
+  colo. A regra de travessia não pega porque só confere o cabo, não a coluna. **Correção:** a
+  posição da coluna passa a ser declarada pelo exercício e fica fora do corpo (na puxada, à
+  frente, além dos joelhos, com o braço da polia vindo dela até a polia); e a travessia passa a
+  conferir a coluna do cabo contra tronco, cabeça e pernas, com teste. A remada baixa já tem a
+  coluna além da plataforma.
+- **Ajuste 2: o poste do rolo das coxas fica solto na puxada.** Ele nasce na altura da armação,
+  no x do rolo; na puxada o rolo fica 0,08 além da frente do assento, então o poste começa no
+  ar. É a regra da 14.11 ao contrário: nenhuma peça do aparelho fica sem ligação com a armação.
+  **Correção:** o poste liga à armação ou à coluna (com a coluna à frente, o rolo das coxas sai
+  dela, como no aparelho de verdade). Na flexora o rolo cai na frente do assento e está ligado.
+
+O que olhar nas capturas do lote 5: na flexora, passo 2, o rolo de baixo e o braço dele sob o
+assento, sem se embolar com a coluna e a base; na puxada, a barra na altura do queixo à frente
+do rosto, o cabo sem cruzar o rosto e a coluna nova sem parecer encostar nos joelhos; na remada
+baixa, o cabo passando entre os joelhos (está na camada do aparelho, atrás da perna da frente) e
+os pés de pé na plataforma.
+
+**Pegada do halter e braço de trás da alternada** (d7b3115): **conformes à 14.26.** O halter
+ganha a pegada, de ponta por padrão; de lado na rosca martelo, no supino pegada neutra e no
+tríceps testa; na rosca alternada, de lado embaixo e de ponta em cima, com o braço de trás 10
+graus à frente. Há o teste de que nenhum par de exercícios tem todos os passos iguais. Vista a
+captura da rosca alternada: lê-se.
+
+**Figura alta no cartão.** Na elevação de joelhos o quadro tem a altura de quem está pendurado
+(cerca de 1,3 contra 1,0 de quem está em pé), e com o teto de 160dp o boneco sai uns três
+quartos do tamanho dos outros; vista a captura, lê-se no limite. **Corrigir: a altura máxima da
+figura no cartão acompanha a altura do quadro,** para o boneco ter a mesma escala do boneco em
+pé: 160dp vezes a altura do quadro sobre a altura do quadro de quem está em pé, nunca menos que
+160dp e com teto de 210dp. Em paisagem continua valendo o limite pela altura da janela. O aceite
+de 360 por 800 da 14.22 (figura inteira e série da vez inteira à vista) é reconferido com este
+exercício; se não couber, volta para mim.
+
+**Lote 4, capturas vistas** (elevação de joelhos e panturrilha, tema claro): lêem-se na tela de
+conferência. Observação: na panturrilha, a perna dobrada de trás também aparece na cor de
+destaque, apagada, porque o destaque é por segmento; aceito, pela mesma razão da rosca alternada.
+
+**Para a folha de conferência.** O nome na ficha é "Elevação de joelhos pendurado na espaldar";
+o nome é o do usuário (P77) e fica como está até ele dizer outra coisa.
