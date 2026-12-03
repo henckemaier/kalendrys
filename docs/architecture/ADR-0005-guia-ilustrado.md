@@ -945,3 +945,17 @@ anunciada sai do fim gravado menos a hora da série que abriu o descanso. O anú
 ficou fora da vista, numa área mínima com texto transparente: **se o leitor de tela de verdade
 continua anunciando início e fim é o que o reteste no emulador tem de confirmar.** As duas
 ressalvas da 14.12 (marcar pelo ajuste guardado e a largura em 360dp) já tinham entrado antes.
+
+**Reteste com o leitor de tela de verdade (2026-12-03).** Confirmado: o foco depois de trocar de
+página vai ao cabeçalho nos dois sentidos; o anúncio do descanso, fora da vista, continua
+falado; o ruído de valores soltos acabou. Três decisões:
+
+1. **O nome do exercício é dito duas vezes na troca de página** (o anúncio da troca e o foco no
+   cabeçalho, cerca de 4 s). Aceito; limite conhecido. Mexer arriscaria o foco que ficou certo.
+2. **O valor depois de menos e mais** passou a ser estado do botão, lido com o botão em foco. O
+   emulador não dá o foco do leitor por comando, e não houve teste com dedo: **não confirmado.**
+   Aceito como risco registrado, sem anúncio explícito, que tenderia a falar duas vezes. É o
+   primeiro item a conferir quando houver aparelho com dedo.
+3. **Teclado:** menos e mais não recebiam foco próprio. Pedido, pequeno: cada um aceita foco de
+   teclado e dá um passo com Enter ou Espaço, sem mudar o toque nem o segurar. Se a mudança
+   mexer no gesto ou no foco do leitor de tela já aprovado, não entra e vira limite conhecido.
