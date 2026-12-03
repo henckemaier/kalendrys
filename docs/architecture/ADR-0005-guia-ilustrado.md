@@ -1763,3 +1763,78 @@ lado: a experiência é juntada, a ficha muda de "de frente" para "de lado" (só
 texto), a entrada de frente sai, e fica valendo que **na vista de lado só os dois segmentos do
 braço podem ter profundidade.** Se escolher sem desenho: detalha-se o guia só com texto de uma
 entrada do catálogo, e a entrada de frente sai do mesmo jeito.
+
+### 14.34 Decisões do usuário, crucifixo de lado e "Editar pesos" (2026-12-03)
+
+| # | Assunto | Decisão do usuário |
+|---|---|---|
+| Crucifixo invertido | Vista | **De lado** (alternativa A da 14.32). A ficha passa de "de frente" para "de lado"; nenhum texto muda |
+| Peso numérico | Editar com texto livre | **Incluir.** O menos e o mais ficam; o número continua não tocável (R6). Motivo: hoje não se chega a "22,5 kg" nem a "corporal" na página, e pela P87 mudar na rotina não tem efeito depois do primeiro treino |
+| Reduções da 14.15 | Sem apelidos; guia fora do editor e dos salvos | Ficam como recomendado; o usuário não se manifestou |
+
+**Crucifixo de lado: experiência revisada e aprovada para juntar** (branch de experiência, commit
+9ea5f47, lido o código de produção).
+
+- Na vista de lado, **só os dois segmentos do braço** podem ter profundidade, que é a abertura
+  do braço para o lado; é conferida contra os limites de abertura da vista de frente. Pernas e
+  tronco de lado com profundidade continuam sendo erro. O comprimento aparente e a regra de
+  virar a junta são os mesmos da vista de frente.
+- A pose é a dobra no quadril do terra romeno (tronco a 70 graus, joelhos a 15), igual nos
+  passos; os braços na vertical no passo 1 e abertos a 90 graus no passo 2, com a mesma dobra
+  de cotovelo; halteres de lado (pegada neutra, como diz a ficha).
+- Há teste de que os outros 23 exercícios não mudam um ponto.
+
+Regras para juntar:
+
+1. a ficha muda **só a linha da vista,** e a tabela das fichas acompanha; nenhum texto do app
+   muda;
+2. a entrada de frente sai (a de lado a substitui no lugar, com a mesma chave);
+3. os comentários que ainda dizem "os dois de frente" e "a ficha diz de frente" são acertados;
+4. o teste "a vista é a da ficha" volta a passar; a suíte fica inteira verde;
+5. a profundidade do tronco e das pernas na vista de frente fica no motor, com os testes dela,
+   embora só a abdutora use a das pernas hoje;
+6. o crucifixo entra na folha de conferência, e a captura dele no cartão, no tema escuro e em
+   320dp com fonte 2.0 vai na rodada final de teste. A limitação do passo 2 (14.33) é limite
+   conhecido, aceito pelo usuário.
+
+**"Editar pesos".** Na linha da série não cabe mais um alvo de 48dp: em 360dp a tabela só fica
+numa linha com a unidade embaixo do número (14.12). Por isso o editar não entra na linha.
+
+- **Onde:** um botão **"Editar pesos"** logo abaixo da tabela de séries, alinhado ao fim, com o
+  ícone de lápis e 48dp de altura. Existe em toda página, com peso numérico ou não, e em todas
+  as formas da tabela (uma linha, unidade embaixo, duas linhas). Fica fora da linha, então não
+  disputa espaço com o menos e o mais em nenhuma largura.
+- **O que abre:** um diálogo com **um campo de texto por série** do exercício ("Série 1", "Série
+  2"...), cada um com o peso atual daquela série (o gravado, se feita; o ajuste da tela, se por
+  fazer). Texto livre, uma linha; em branco quer dizer sem peso. "Salvar" e "Cancelar". O
+  diálogo rola quando não cabe. Um campo por série, e não um só, porque quem vai a 22,5 kg quer
+  o exercício inteiro nele, e pela P88 a mudança de uma série não vai sozinha para as seguintes.
+- **Salvar** aplica só os campos que mudaram, pelo mesmo caminho do editar de hoje: série feita
+  é correção do que está gravado; série por fazer é ajuste da tela, gravado ao marcar. A rotina
+  não muda (P87).
+- **Depois de salvar:** a linha segue a regra que já existe. Texto numérico ("22,5 kg") mostra o
+  número com menos e mais, de 1 em 1; texto não numérico ("corporal") mostra o texto e o lápis
+  da linha.
+- **O lápis da linha** (peso não numérico) continua como está, abrindo o diálogo de uma série.
+- **Leitor de tela:** o botão diz "Editar pesos de `<exercício>`"; o diálogo tem título com o
+  nome do exercício; cada campo tem o rótulo "Série N". O número do peso continua sem ação.
+- **Estado:** o que foi digitado no diálogo sobrevive a girar a tela.
+
+Arquivos prováveis: `ui/workout/WorkoutSetTable.kt` (o botão e o diálogo), os textos em
+`strings_workout_pages.xml` e os testes. O ViewModel já tem o caminho (`editLoad`).
+
+Aceite e testes:
+
+1. o botão existe com peso numérico e com peso não numérico, nas três formas da tabela, e a
+   tabela de 360dp continua numa linha;
+2. o diálogo mostra uma linha por série com o valor atual, inclusive ajuste ainda não gravado;
+3. "22,5 kg" numa série por fazer: a linha mostra 22,5 com menos e mais; ao marcar, grava 22,5;
+4. "corporal": a linha mostra o texto e o lápis;
+5. mudar uma série já feita corrige o gravado; as outras não mudam;
+6. cancelar não muda nada; salvar sem mudar nada não grava nada;
+7. girar com o diálogo aberto mantém o digitado;
+8. 320dp com fonte 2.0: botão inteiro e com 48dp; diálogo rolando; nada cortado;
+9. leitor de tela: rótulos do botão, do título e dos campos;
+10. a rotina e os exercícios dela não são alterados;
+11. os aceites de 360 por 800 e 360 por 640 da 14.22 continuam passando (o botão fica abaixo da
+    tabela).
