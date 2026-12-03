@@ -68,9 +68,24 @@ class GuideDomainExtrasTest {
         GuideCatalog.entries.flatMap { entry -> entry.steps.mapIndexed { i, step -> Triple("${entry.key} passo ${i + 1}", entry, step.pose) } }
 
     /** Os campos de um acessório que são posição no quadro: em x, em y, e os que são só uma distância. */
-    private val xFields = setOf("left", "right", "seatBack", "seatFront", "face", "footPlate")
-    private val yFields = setOf("top", "seatTop")
-    private val distanceFields = setOf("hangReach")
+    private val xFields = setOf("left", "right", "seatBack", "seatFront", "face", "footPlate", "column", "center")
+    // "backTop" é um ponto na cadeira e no banco inclinado (anda inteiro) e uma altura na cadeira vista de frente.
+    private val yFields = setOf("top", "seatTop", "backTop", "footTop")
+    private val distanceFields = setOf("hangReach", "seatHalfWidth")
+
+    /**
+     * A profundidade declarada num lado (lote 6: o segmento que sai do plano do desenho), lida pelo nome do campo
+     * para este teste compilar antes e depois de ela existir; zero se o campo não existe.
+     */
+    private fun depth(limbs: Limbs, vararg names: String): Boolean = names.any { name ->
+        val field = runCatching { Limbs::class.java.getDeclaredField(name) }.getOrNull() ?: return@any false
+        field.isAccessible = true
+        (field.get(limbs) as? Double ?: 0.0) != 0.0
+    }
+
+    private fun armOutOfPlane(limbs: Limbs) = depth(limbs, "upperArmDepth", "forearmDepth")
+
+    private fun legOutOfPlane(limbs: Limbs) = depth(limbs, "thighDepth", "shinDepth")
 
     /**
      * O acessório deslocado ([dx], [dy]), campo a campo: os pontos e as posições em x e em y andam; o resto (lado,
@@ -108,7 +123,7 @@ class GuideDomainExtrasTest {
         "Dumbbell" -> "halter"
         "FlatBench" -> "banco reto"
         "InclineBench" -> "banco inclinado"
-        "MachineChair" -> "cadeira de máquina"
+        "MachineChair", "FrontMachineChair" -> "cadeira de máquina"
         "Kettlebell" -> "kettlebell"
         "WallBars" -> "barra fixa ou espaldar"
         "AbWheel" -> "roda abdominal"
@@ -233,21 +248,33 @@ class GuideDomainExtrasTest {
 
     @Test
     fun `cada articulacao de cada pose do catalogo, um grau fora da faixa, e pega pelo nome`() {
+        var planar = 0
         for ((name, _, pose) in catalogPoses()) {
             val limits = PoseLimits.of(pose.view)
             fun check(joint: String, broken: Pose) =
                 assertTrue("$name: $joint fora da faixa passou", PoseCheck.problems(broken).any { it.contains(joint) && it.contains("fora de") })
             for (out in listOf(limits.trunk.max + 1, limits.trunk.min - 1)) check("tronco", pose.copy(trunk = out))
             for (out in listOf(limits.neck.max + 1, limits.neck.min - 1)) check("pescoço", pose.copy(neck = out))
-            for (out in listOf(limits.shoulder.max + 1, limits.shoulder.min - 1)) {
-                check("NEAR ombro", pose.copy(near = pose.near.copy(shoulder = out)))
-                check("FAR ombro", pose.copy(far = pose.far.copy(shoulder = out)))
+            // Membro que sai do plano do desenho (profundidade, lote 6): o ângulo dele no plano é conferido por
+            // outra conta, a da profundidade, que tem os testes dela; aqui fica só o membro que está no plano.
+            if (!armOutOfPlane(pose.near)) {
+                for (out in listOf(limits.shoulder.max + 1, limits.shoulder.min - 1)) check("NEAR ombro", pose.copy(near = pose.near.copy(shoulder = out)))
+                for (out in listOf(limits.elbow.max + 1, limits.elbow.min - 1)) check("cotovelo", pose.copy(near = pose.near.copy(elbow = out)))
+                planar++
             }
-            for (out in listOf(limits.elbow.max + 1, limits.elbow.min - 1)) check("cotovelo", pose.copy(near = pose.near.copy(elbow = out)))
-            for (out in listOf(limits.hip.max + 1, limits.hip.min - 1)) check("quadril", pose.copy(far = pose.far.copy(hip = out)))
-            for (out in listOf(limits.knee.max + 1, limits.knee.min - 1)) check("joelho", pose.copy(near = pose.near.copy(knee = out)))
+            if (!armOutOfPlane(pose.far)) {
+                for (out in listOf(limits.shoulder.max + 1, limits.shoulder.min - 1)) check("FAR ombro", pose.copy(far = pose.far.copy(shoulder = out)))
+            }
+            if (!legOutOfPlane(pose.far)) {
+                for (out in listOf(limits.hip.max + 1, limits.hip.min - 1)) check("quadril", pose.copy(far = pose.far.copy(hip = out)))
+            }
+            if (!legOutOfPlane(pose.near)) {
+                for (out in listOf(limits.knee.max + 1, limits.knee.min - 1)) check("joelho", pose.copy(near = pose.near.copy(knee = out)))
+                planar++
+            }
             for (out in listOf(limits.ankle.max + 1, limits.ankle.min - 1)) check("tornozelo", pose.copy(far = pose.far.copy(ankle = out)))
         }
+        assertTrue("quase todas as poses têm braço e perna no plano: $planar", planar >= catalogPoses().size)
     }
 
     @Test
