@@ -138,21 +138,24 @@ class WorkoutSessionViewModel(
     private val drafts = MutableStateFlow<Map<Pair<Long, Int>, SetValues>?>(null)
 
     /**
-     * Cada ajuste vai ao banco nesta fila, na ordem dos toques, no escopo do app: sair da tela não perde o último.
-     * O repositório grava pela mesma trava que marca e corrige, e recusa o ajuste de uma série já feita.
+     * Cada ajuste vai ao banco no escopo do app (sair da tela não perde o último), um por vez: quem grava lê o
+     * valor MAIS RECENTE da série na cópia em memória, então a ordem em que as gravações rodam não importa (a
+     * última sempre grava o último valor). O repositório grava pela mesma trava que marca e corrige, e recusa o
+     * ajuste de uma série já feita; série que saiu da cópia (marcada) não grava.
      */
-    private val draftWrites = Channel<Pair<Pair<Long, Int>, SetValues>>(Channel.UNLIMITED)
+    private val draftWrites = Mutex()
 
     init {
         viewModelScope.launch { drafts.value = workouts.drafts(sessionId) }
-        appScope.launch {
-            for ((key, values) in draftWrites) workouts.saveDraft(sessionId, key.first, key.second, values)
-        }
     }
 
-    override fun onCleared() {
-        // A fila fecha, mas o que já entrou nela ainda é gravado.
-        draftWrites.close()
+    private fun persistDraft(key: Pair<Long, Int>) {
+        appScope.launch {
+            draftWrites.withLock {
+                val values = drafts.value?.get(key) ?: return@withLock
+                workouts.saveDraft(sessionId, key.first, key.second, values)
+            }
+        }
     }
 
     private val _events = Channel<ExerciseDone>(Channel.BUFFERED)
@@ -281,7 +284,7 @@ class WorkoutSessionViewModel(
             val changed = transform(current).normalized()
             if (changed != current) {
                 drafts.value = drafts.value.orEmpty() + (key to changed)
-                draftWrites.trySend(key to changed)
+                persistDraft(key)
             }
         }
     }
