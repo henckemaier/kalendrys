@@ -39,9 +39,11 @@ class WorkoutSetValuesTest {
     }
 
     @Test
-    fun `serie sem peso no ultimo treino parte sem peso, nao do da rotina`() {
-        val last = listOf(done(7, 1, 10, null))
-        assertEquals(SetValues(10, null), WorkoutSetValues.starting(bench, 1, last))
+    fun `serie sem peso no ultimo treino nao conta - parte do peso da rotina (A1)`() {
+        assertEquals(SetValues(10, "20 kg"), WorkoutSetValues.starting(bench, 1, listOf(done(7, 1, 10, null))))
+        assertEquals(SetValues(10, "20 kg"), WorkoutSetValues.starting(bench, 1, listOf(done(7, 1, 10, "  "))))
+        // Menos series la e a ultima feita sem peso: tambem a rotina.
+        assertEquals(SetValues(10, "20 kg"), WorkoutSetValues.starting(bench, 2, listOf(done(7, 1, 10, null))))
     }
 
     @Test
