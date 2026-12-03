@@ -1373,3 +1373,33 @@ dos arquivos está como a 14.18 pediu. Decisões sobre as quatro escolhas:
 | Nenhum halter marcado como rente às pernas | Aceito. Nas roscas o halter fica ao lado do corpo, e de lado aparece sobre a coxa; rente é só onde a ficha diz |
 | Tríceps francês sentado na ponta do banco, braço a 170 graus, passando na frente da cabeça | Aceito. O braço da frente cobrir parte da cabeça é a ordem das camadas, e lê-se como "perto da cabeça"; o halter desce atrás dela |
 | Tríceps testa com o braço a 95 graus | Aceito. O braço fica parado e para cima, e o halter desce ao lado da cabeça |
+
+### 14.23 Revisão da B4: banco 14, backup 9 e escolha do guia (2026-12-03)
+
+Lida em `dev/forja`, commits 7da8ec3, b48bf23 e 6b696a2: **aprovada, sem correção.** O ajuste da
+14.22 (ícones das barras do sistema seguindo o tema no guia completo) entrou em b3b3433 e foi
+reaproveitado na lista.
+
+- **Banco.** `catalogKey` texto, nulo, sem valor padrão, nas duas tabelas; `Migration13To14` com
+  os dois `ALTER TABLE` e nada mais; versão 14 com o `14.json`. Testes presentes: linhas
+  preservadas com a chave nula, formato igual ao de instalação nova, cadeia desde a versão 1, e
+  banco migrado igual ao restaurado de um backup 8.
+- **Backup 9.** A chave só é lida de arquivo 9 ou mais; entra o reservado ou um texto no formato
+  da chave com até 64 caracteres, exista ou não no catálogo; o resto, vazio inclusive, vira nulo
+  (`GuideMatch.storableKey`). Testes presentes para os cinco casos da 14.15.
+- **Cópia.** `ExerciseFields.catalogKey` depois de `guide` e sempre passado pelo nome; `of`,
+  `toItem` e `normalized` (vazio vira nulo, a nota 1 da 14.20). Duplicar, salvar para reutilizar,
+  aplicar um salvo e a rotina ainda não gravada passam todos por ele; há um teste por caminho, e
+  os de "renomear não apaga" e "editar outro campo não apaga a chave desconhecida".
+- **Leitura.** O modo treino e a tela da rotina passam a chave do exercício à regra de casamento.
+- **Escolha.** Sem rota nova: a linha "Guia ilustrado" no diálogo do exercício, um nó só com a
+  ação "Escolher guia ilustrado", e a lista em diálogo de tela cheia com "Automático (pelo
+  nome)", "Sem ilustração", as entradas em ordem alfabética e a busca pela mesma normalização.
+  A escolha é guardada com os outros campos; confirmar sem abrir a lista devolve a chave que
+  havia; escolher com o nome vazio preenche o nome.
+
+**Falta, e não é do código:** as capturas da linha e da lista (320dp com fonte 2.0, paisagem,
+dois temas) e a passagem com o leitor de tela, que são o aceite 6 da 14.15.
+
+**Observação.** Com chave desconhecida, nenhuma opção da lista aparece selecionada; a linha do
+diálogo já diz "Sem ilustração (guia indisponível nesta versão)". Aceito.
