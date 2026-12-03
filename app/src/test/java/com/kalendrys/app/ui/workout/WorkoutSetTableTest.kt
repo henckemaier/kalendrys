@@ -38,6 +38,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -163,6 +168,30 @@ class WorkoutSetTableTest {
         compose.mainClock.advanceTimeBy(ms)
         node(suffix).performTouchInput { up() }
         compose.waitForIdle()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `teclado - Tab chega em cada menos e mais da linha, e Enter ou Espaco da um passo (14_13, reteste)`() {
+        show()
+        fun focused(suffix: String) = node(suffix).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+
+        node("2_reps_minus").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        assertTrue("o menos recebe foco de teclado", focused("2_reps_minus"))
+        node("2_reps_minus").performKeyInput { pressKey(Key.Enter) }
+        compose.waitForIdle()
+        assertEquals(listOf("reps 2 -1"), events)
+
+        // Tab passa pelos outros três botões da linha, na ordem.
+        for (suffix in listOf("2_reps_plus", "2_load_minus", "2_load_plus")) {
+            node("2_reps_minus").performKeyInput { pressKey(Key.Tab) }
+            compose.waitForIdle()
+            assertTrue("Tab não chegou em $suffix", focused(suffix))
+        }
+        node("2_load_plus").performKeyInput { pressKey(Key.Spacebar) }
+        compose.waitForIdle()
+        assertEquals(listOf("reps 2 -1", "load 2 1"), events)
     }
 
     @Test
