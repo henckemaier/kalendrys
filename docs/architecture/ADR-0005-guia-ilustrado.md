@@ -875,3 +875,62 @@ O protótipo aprovado tem 390 de largura e mostra uma linha. Decisão:
 **Não conferido por esta revisão:** se o leitor de tela anuncia de fato "Exercício 2 de 8" ao
 trocar de página (a região viva está dentro de um título agrupado) e o aviso "X concluído". Não
 há passagem com leitor de tela de verdade neste projeto; fica registrado como risco.
+
+### 14.13 Teste da T2 no emulador: regras de correção (2026-12-03)
+
+O comportamento foi aprovado no emulador (páginas, tabela, partida do peso, avanço, descanso,
+aviso com a tela fora, paisagem, tema escuro, regressão da v1.12.0). O leitor de tela de verdade
+anuncia a troca de página e o aviso de exercício concluído: o risco registrado na 14.12 não se
+confirmou. **Reprovado o layout em 320dp com fonte 2.0.** Regras, vistas as capturas:
+
+**Tela estreita com fonte grande (320dp com fonte 2.0).** Princípio: nada é cortado e nenhuma
+palavra quebra no meio; quando não cabe, o elemento desce de linha ou vira ícone.
+
+- **Topo em duas linhas:** em cima, sair, "Concluir" e o menu; embaixo, na largura toda, o nome
+  da rotina (uma linha, com reticências) e "Exercício 2 de 6" inteiro.
+- **Descanso:** o tempo nunca é cortado. O tempo tem a sua largura garantida; se "+30 s" e
+  "Pular" não cabem ao lado, descem para a linha de baixo (a regra da 5.2.4 do ADR-0004).
+- **"Anterior" e "Próximo":** se algum rótulo não cabe inteiro numa linha, os dois viram só a
+  seta, com 48dp e o nome para o leitor de tela.
+- **Tabela em duas linhas:** sem o cabeçalho das colunas, que deixa de corresponder a elas. Cada
+  valor leva a sua legenda embaixo, em letra menor: "repetições" sob o número de repetições, e a
+  unidade (ou "peso") sob o do peso.
+
+**O anúncio do descanso não ocupa lugar na tela.** A linha "Descanso de 25 s começou" existe
+para o leitor de tela e não está no protótipo; deixa de ser visível, e o anúncio do início e do
+fim continua, conferido de novo com o leitor de tela de verdade.
+
+**O número anunciado é a duração do descanso pelos dados,** e não o que falta no relógio: o fim
+gravado menos a hora em que a série que o abriu foi marcada. Com a troca de página entre a
+marcação e o anúncio, o relógio já tinha andado e o anúncio dizia 24 s para um descanso de 25.
+Isto refina a regra da 5.2.4 do ADR-0004: continua proibido usar o "agora" que a tela guarda, e
+o dado gravado é melhor que o relógio. Descanso que já não corre continua sem anúncio.
+
+**"Concluir" em destaque quando não falta série:** passa de botão de texto a botão cheio.
+
+**Aviso de exercício concluído sem gênero:** "Concluído: `<nome>`".
+
+**Cartão do guia sem ilustração:** sem o título repetido; só o começo do texto e o botão "Como
+fazer", com o ícone de informação. Os pontos de passo entram com o desenho, na T3.
+
+**Menos e mais.** O número do peso deixa de ser tocável (o toque na borda dele diminuía o peso).
+Para mudanças grandes, **segurar o menos ou o mais repete o passo.** Peso que não é número
+continua com o editar. No limite (1 repetição, 0 kg, 999) o botão fica desligado de verdade: não
+responde, aparece apagado e é dito como desligado.
+
+**Leitor de tela.** O peso é lido com o que é e de qual série ("Peso da série 2: 22 kg"), nunca
+só o valor. Depois de trocar de página, o foco não para num elemento chamado só "Página".
+
+**Diferenças para o protótipo.** As cores continuam vindo do tema, para o tema escuro funcionar.
+
+| Diferença | Decisão |
+|---|---|
+| Azul mais acinzentado que o do protótipo | Fica o primário do tema |
+| Cartão de descanso azul-marinho com rótulo e barra azul-claros | Fundo no papel escuro neutro do tema; **rótulo e barra no azul claro do tema** (o primário invertido); rótulo só "DESCANSO", sem o nome do exercício, que vai na leitura do leitor de tela |
+| "Pular" branco com texto escuro | Entra, com as cores invertidas do tema |
+| Linha do anúncio acima do cartão | Sai da vista (acima) |
+| "Como fazer" sem ícone e sem pontos de passo | Ícone entra agora; pontos na T3 |
+| Faixa de baixo com fundo diferente do da página | Passa a ter o fundo da página |
+| Linhas da tabela mais altas (58dp contra 52dp) | A unidade vai ao lado do número quando cabe numa linha (largura a partir de cerca de 380dp) e embaixo quando não cabe (360dp); a linha mais alta em 360dp é o preço dos 48dp de toque |
+| Nome da rotina no topo, e não "Treino A · Segunda" | Fica o nome da rotina, que é o dado do usuário |
+| Menu no topo | Fica: é onde está "Descartar treino" |
