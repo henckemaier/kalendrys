@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -701,7 +702,7 @@ private fun LoadsEditDialog(
     onDismiss: () -> Unit,
 ) {
     // O digitado sobrevive a girar: uma lista de textos na ordem das séries.
-    var texts by rememberSaveable { mutableStateOf(ArrayList(rows.map { it.load?.trim().orEmpty() })) }
+    var texts by rememberSaveable(stateSaver = TextsSaver) { mutableStateOf(rows.map { it.load?.trim().orEmpty() }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.workout_table_loads_dialog_title, exerciseName)) },
@@ -713,7 +714,7 @@ private fun LoadsEditDialog(
                 rows.forEachIndexed { i, row ->
                     OutlinedTextField(
                         value = texts.getOrElse(i) { "" },
-                        onValueChange = { value -> texts = ArrayList(texts).also { if (i < it.size) it[i] = value } },
+                        onValueChange = { value -> texts = texts.mapIndexed { j, old -> if (j == i) value else old } },
                         singleLine = true,
                         label = { Text(stringResource(R.string.workout_table_set_number, row.number)) },
                         modifier = Modifier
@@ -762,6 +763,9 @@ private fun LoadEditDialog(number: Int, initial: String, tag: String, onSave: (S
         },
     )
 }
+
+/** Os textos do "Editar pesos" (uma lista imutável, um por série), guardados para sobreviver a girar. */
+private val TextsSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })
 
 /** Segurar o menos ou o mais: começa a repetir depois disto. */
 private const val REPEAT_START_MS = 400L
