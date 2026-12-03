@@ -804,3 +804,34 @@ o comportamento antigo passa a afirmar o novo.
 
 **Observação, sem pedido.** Um texto com número acima de 999 conta como numérico, mas o menos e
 mais não sai do lugar. Na tela (T2), esse caso mostra o editar, como texto que não é número.
+
+### 14.11 Capturas do portão 2: regras de desenho para a B2 (2026-12-02)
+
+Vistas as capturas da cadeira extensora e do terra romeno (tema claro, 360dp). O supino e a
+elevação lateral não têm sobreposição a corrigir. Regras:
+
+**Aparelho de máquina.**
+
+- **Nenhuma peça da estrutura nasce de uma articulação do corpo.** O eixo onde o braço do
+  aparelho gira é sustentado por uma peça que sai da armação do assento, e não por uma coluna
+  que desce do joelho ao chão. A base e a coluna central seguram o assento.
+- **Camadas:** toda a estrutura (base, colunas, assento, encosto, suporte do eixo e o braço que
+  leva o rolo) fica na camada do aparelho, atrás do tronco e dos membros da frente. Na frente da
+  perna só aparece o **rolo.**
+- **Rolo encostado, sem entrar:** o rolo fica tangente à frente da perna, perto do tornozelo; a
+  distância do centro dele ao eixo da perna é a meia-largura da perna naquele ponto mais o raio
+  do rolo. Vale nos três passos.
+- **Alça:** desenhada na frente, com a mão por cima e um pedaço dela aparecendo além da mão, para
+  ler como "segurando". O braço da frente passar por cima da coxa está certo: é a ordem das
+  camadas.
+
+**Contato sem sobreposição, regra geral, com teste.** O que a ficha diz que encosta no corpo ou
+passa rente a ele (rolo, halter rente à perna) fica tangente à forma do corpo, sem cobri-la:
+distância igual à soma das meias-larguras, com a folga de contato. A regra de travessia da 14.1
+passa a incluir o rolo contra a perna.
+
+**Terra romeno.** Não há travessia: o braço da frente passa na frente da perna, o que está
+certo. O que se corrige é o halter por cima do joelho nos passos 2 e 3: "rente às pernas" é à
+frente delas e encostado, não em cima. A mão com o halter inteiro (as duas anilhas) fica à
+frente da linha da perna, tangente a ela ou com folga pequena. O equilíbrio é conferido de novo
+depois da mudança.
