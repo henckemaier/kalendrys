@@ -1287,3 +1287,18 @@ claro, passos 1 a 3, e no escuro, passos 1 e 2; terra romeno no claro, passos 2 
    conferir o lado declarado.
 4. **Equilíbrio sem margem:** o centro de massa do passo 3 fica a 0,023 do calcanhar. Dentro da
    regra, que continua sem margem (limite da 14.9).
+
+### 14.20 Revisão da B4a (2026-12-03)
+
+Lida em `dev/forja`, commit 1a64a16 (`GuideMatch` e o teste dele): **conforme a 14.15, sem
+correção.** A tabela de casamento, o valor reservado fora do formato da chave, a normalização
+sem depender do idioma do aparelho e os cinco estados do editor estão como descritos, cada um
+com teste.
+
+Duas notas para a B4, que grava e lê a coluna:
+
+1. **Texto vazio na chave é tratado como chave desconhecida** pela regra. Quem grava (o
+   `normalized()` do `ExerciseFields`) e quem lê o backup têm de transformar vazio em nulo antes,
+   como a 14.15 já pede.
+2. **Espaço que não quebra linha no meio do nome** não é tratado como espaço pela normalização.
+   Não vem do teclado; nome colado com ele não casa sozinho, e a pessoa escolhe à mão. Aceito.
