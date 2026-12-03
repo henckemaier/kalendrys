@@ -91,8 +91,6 @@ class V113NotasTest {
         withTimeout(TIMEOUT_MS) { while (!condition()) delay(10) }
     }
 
-    /** Dá tempo (de relógio de verdade) para um toque que NÃO deve fazer nada terminar de não fazer. */
-    private suspend fun settle() = withContext(Dispatchers.Default) { delay(SETTLE_MS) }
 
     private fun TestScope.sessionVm(handle: SavedStateHandle): WorkoutSessionViewModel =
         testDb.track(
@@ -141,7 +139,10 @@ class V113NotasTest {
 
         eventually { sets(sessionId).size == 1 }
         vm.uiState.await { it.rows(supino)[0].done }
-        settle()
+        // Sem tempo fixo (era 300 ms de relógio de verdade, instável no CI): o rascunho da série só sai depois de a
+        // correção terminar (na mesma trava), então "rascunho vazio" quer dizer "o +1 já foi tratado". Sem a
+        // correção do N1 o rascunho sai logo após o Feito, e a asserção abaixo pega o 10.
+        eventually { savedLines(saved).isEmpty() }
         val set = sets(sessionId).single()
         println("NOTA N1 gravado=${set.reps} linha=${vm.uiState.value.rows(supino)[0].values} guardado=${savedLines(saved)}")
         assertEquals("N1: o +1 tocado logo depois do Feito tem de ficar gravado", 11, set.reps)
@@ -167,6 +168,5 @@ class V113NotasTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
-        const val SETTLE_MS = 300L
     }
 }
