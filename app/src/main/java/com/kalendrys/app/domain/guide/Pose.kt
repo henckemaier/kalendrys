@@ -116,6 +116,15 @@ enum class Support {
      * da plataforma ([Prop.MachineChair.footPlate]).
      */
     FEET_ON_PLATE,
+
+    /**
+     * Sentado na cadeira vista de frente (B3, lote 6, abdutora): a bacia ([Skeleton.PELVIS_DROP] abaixo do quadril)
+     * no assento, o quadril dentro da largura dele, e o encosto atrás do tronco até acima dos ombros.
+     */
+    SEATED_ON_FRONT_MACHINE,
+
+    /** Os dois pés nos apoios da cadeira vista de frente (B3, lote 6): o tornozelo [Skeleton.ANKLE_HEIGHT] acima deles. */
+    FEET_ON_FOOTRESTS,
 }
 
 /**
@@ -215,6 +224,21 @@ sealed interface Prop {
      * camada do aparelho. Nem o cabo nem a coluna passam pelo corpo ([PoseCheck]).
      */
     data class Cable(val pulley: Point, val grip: CableGrip, val column: Double, val side: Side = Side.NEAR) : Prop
+
+    /**
+     * Cadeira de máquina vista de frente (B3, lote 6, abdutora; 14.11): o assento centrado em x = [center], com o
+     * tampo em y = [seatTop] e meia-largura [seatHalfWidth]; o encosto atrás do tronco, do assento até y = [backTop];
+     * os apoios dos pés em y = [footTop], que acompanham as pernas; as almofadas tangentes do lado de fora dos
+     * joelhos ([PoseGeometry.kneePad]); as alças nas mãos. Tudo na camada do aparelho, atrás do corpo; na frente, só
+     * as almofadas. As alavancas saem de um eixo sob o assento, nada nasce de articulação.
+     */
+    data class FrontMachineChair(
+        val center: Double,
+        val seatTop: Double,
+        val backTop: Double,
+        val footTop: Double,
+        val seatHalfWidth: Double = 0.17,
+    ) : Prop
 }
 
 /**

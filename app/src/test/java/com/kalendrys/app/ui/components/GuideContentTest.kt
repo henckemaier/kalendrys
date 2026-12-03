@@ -256,6 +256,20 @@ class GuideContentTest {
     @Test
     fun `remada baixa - escuro, fonte 2_0`() = check("remada_baixa_sentada", ThemeMode.DARK, 2f)
 
+    // B3, lote 6.
+
+    @Test
+    fun `crucifixo invertido - claro, fonte 1_0`() = check("crucifixo_invertido_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `crucifixo invertido - escuro, fonte 2_0`() = check("crucifixo_invertido_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `abdutora - claro, fonte 1_0`() = check("abdutora", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `abdutora - escuro, fonte 2_0`() = check("abdutora", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
         // Um por teste (uma composição por teste): os quatro do portão 2 e os dos lotes.
@@ -268,6 +282,7 @@ class GuideContentTest {
                 "supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell",
                 "elevacao_joelhos_pendurado_espaldar", "panturrilha_unilateral_halter", "roda_abdominal",
                 "flexora_sentada", "puxada_frontal", "remada_baixa_sentada",
+                "crucifixo_invertido_halteres", "abdutora",
             ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )

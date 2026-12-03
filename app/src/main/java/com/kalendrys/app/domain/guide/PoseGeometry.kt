@@ -149,6 +149,32 @@ object PoseGeometry {
     }
 
     /**
+     * A almofada do lado de fora do joelho de [side] (B3, lote 6, abdutora; vista de frente): na altura do joelho,
+     * para fora, tangente às formas da coxa e da perna (as duas com a largura de frente). Com a coxa vista de ponta,
+     * a junta dela é que encosta.
+     */
+    fun kneePad(p: BodyPoints, side: Side): Point {
+        val s = p.side(side)
+        val out = if (side == Side.NEAR) 1.0 else -1.0
+        val thigh = Skeleton.widths(View.FRONT, Segment.THIGH)
+        val shin = Skeleton.widths(View.FRONT, Segment.SHIN)
+        val shapes = listOf(Triple(s.hip, s.knee, thigh), Triple(s.knee, s.ankle, shin))
+        fun gap(c: Point): Double = shapes.minOf { (a, b, w) ->
+            (0..KNEE_PAD_SAMPLES).minOf { i ->
+                val f = i.toDouble() / KNEE_PAD_SAMPLES
+                c.distanceTo(a + (b - a) * f) - (w.start + (w.end - w.start) * f) / 2 - Skeleton.KNEE_PAD_RADIUS
+            }
+        }
+        var d = shin.start / 2 + Skeleton.KNEE_PAD_RADIUS
+        repeat(20) {
+            val g = gap(s.knee + Point(out * d, 0.0))
+            if (g >= 0.0) return s.knee + Point(out * d, 0.0)
+            d += -g + 1e-6
+        }
+        return s.knee + Point(out * d, 0.0)
+    }
+
+    /**
      * Um segmento encurtado cujo comprimento aparente é menor que a própria largura aparece como a junta (14.17): a
      * coxa vista de ponta, na abdutora. Só para segmento com profundidade: os que estão no plano se desenham como
      * sempre.
@@ -296,6 +322,8 @@ object PoseGeometry {
     /** Raio do rolo e distância dele ao tornozelo, subindo pela perna. */
     const val PAD_RADIUS = 0.035
     const val PAD_FROM_ANKLE = 0.045
+
+    private const val KNEE_PAD_SAMPLES = 400
 
     /** A distância da coluna do cabo à polia, na remada baixa (a coluna junto da plataforma). */
     const val CABLE_COLUMN = 0.12

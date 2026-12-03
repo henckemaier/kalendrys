@@ -115,20 +115,64 @@ private class Figure(
             }
             // De frente, do mais longe para o mais perto de quem vê (14.17); sem encurtamento, a ordem de sempre:
             // pernas, tronco e cabeça, braços.
-            View.FRONT -> PoseGeometry.frontOrder(pose).forEach { part ->
-                val side = part.side ?: Side.NEAR
-                when (part) {
-                    PoseGeometry.BodyPart.FAR_FOOT, PoseGeometry.BodyPart.NEAR_FOOT -> foot(side)
-                    PoseGeometry.BodyPart.FAR_SHIN, PoseGeometry.BodyPart.NEAR_SHIN -> shin(side)
-                    PoseGeometry.BodyPart.FAR_THIGH, PoseGeometry.BodyPart.NEAR_THIGH -> thigh(side)
-                    PoseGeometry.BodyPart.TRUNK -> trunk()
-                    PoseGeometry.BodyPart.NECK -> neck()
-                    PoseGeometry.BodyPart.HEAD -> head()
-                    PoseGeometry.BodyPart.FAR_UPPER_ARM, PoseGeometry.BodyPart.NEAR_UPPER_ARM -> upperArm(side)
-                    PoseGeometry.BodyPart.FAR_FOREARM, PoseGeometry.BodyPart.NEAR_FOREARM -> forearm(side)
-                }
+            View.FRONT -> {
+                // A camada do aparelho, declarada, antes de todo o corpo (fora da ordem por profundidade); as almofadas
+                // entram logo depois da última parte das pernas (14.31 N1).
+                equipment()
+                frontBody()
             }
         }
+    }
+
+    /** O corpo de frente, do mais longe para o mais perto de quem vê (14.17), com as almofadas depois das pernas. */
+    private fun frontBody() {
+        val legs = PoseGeometry.BodyPart.entries.take(6).toSet()
+        var legsLeft = legs.size
+        PoseGeometry.frontOrder(pose).forEach { part ->
+            val side = part.side ?: Side.NEAR
+            when (part) {
+                PoseGeometry.BodyPart.FAR_FOOT, PoseGeometry.BodyPart.NEAR_FOOT -> foot(side)
+                PoseGeometry.BodyPart.FAR_SHIN, PoseGeometry.BodyPart.NEAR_SHIN -> shin(side)
+                PoseGeometry.BodyPart.FAR_THIGH, PoseGeometry.BodyPart.NEAR_THIGH -> thigh(side)
+                PoseGeometry.BodyPart.TRUNK -> trunk()
+                PoseGeometry.BodyPart.NECK -> neck()
+                PoseGeometry.BodyPart.HEAD -> head()
+                PoseGeometry.BodyPart.FAR_UPPER_ARM, PoseGeometry.BodyPart.NEAR_UPPER_ARM -> upperArm(side)
+                PoseGeometry.BodyPart.FAR_FOREARM, PoseGeometry.BodyPart.NEAR_FOREARM -> forearm(side)
+            }
+            if (part in legs && --legsLeft == 0) frontPads()
+        }
+    }
+
+    /** As almofadas da cadeira de frente, do lado de fora dos joelhos: na frente das pernas (14.11). */
+    private fun frontPads() {
+        if (pose.props.none { it is Prop.FrontMachineChair }) return
+        for (side in Side.entries) scope.drawCircle(colors.equipment, px(Skeleton.KNEE_PAD_RADIUS), at(PoseGeometry.kneePad(p, side)))
+    }
+
+    /**
+     * A cadeira vista de frente (B3, lote 6), na camada do aparelho: sapata e coluna sob o assento, o encosto atrás
+     * do tronco, o assento, as alavancas do eixo sob o assento até as almofadas e os apoios dos pés, e as alças
+     * saindo do assento até as mãos.
+     */
+    private fun frontChair(chair: Prop.FrontMachineChair) {
+        val c = colors.equipment
+        val frame = chair.seatTop - Skeleton.BENCH_THICKNESS
+        val pivot = Point(chair.center, frame - 0.04)
+        line(Point(chair.center - 0.12, FOOT_PAD / 2), Point(chair.center + 0.12, FOOT_PAD / 2), FOOT_PAD, c)
+        line(Point(chair.center, 0.0), Point(chair.center, frame), LEG * 1.4, c)
+        rect(chair.center - FRONT_BACKREST, chair.seatTop, chair.center + FRONT_BACKREST, chair.backTop, c)
+        for (side in Side.entries) {
+            val s = p.side(side)
+            line(pivot, PoseGeometry.kneePad(p, side), LEVER, c)
+            val rest = Point(s.ankle.x, chair.footTop)
+            line(pivot, rest, LEVER, c)
+            line(rest - Point(FOOTREST, 0.0), rest + Point(FOOTREST, 0.0), FOOT_PAD, c)
+            val edge = chair.center + (if (side == Side.NEAR) 1 else -1) * chair.seatHalfWidth
+            line(Point(edge, chair.seatTop - Skeleton.BENCH_THICKNESS / 2), s.hand, HANDLE, c)
+            scope.drawCircle(colors.floor, px(HANDLE), at(s.hand))
+        }
+        rect(chair.center - chair.seatHalfWidth, frame, chair.center + chair.seatHalfWidth, chair.seatTop, c)
     }
 
     // ---- Corpo ----
@@ -198,7 +242,7 @@ private class Figure(
     /** Tronco de frente: um trapézio dos ombros à bacia, mais largo nos ombros, com os ombros arredondados. */
     private fun frontTrunk(color: Color) {
         val w = Skeleton.widths(View.FRONT, Segment.TRUNK)
-        val pelvis = p.hip - Point(0.0, PELVIS_DROP)
+        val pelvis = p.hip - Point(0.0, Skeleton.PELVIS_DROP)
         polygon(
             listOf(
                 pelvis + Point(-w.start / 2, 0.0),
@@ -296,6 +340,7 @@ private class Figure(
             is Prop.InclineBench -> inclineBench(prop)
             is Prop.WallBars -> wallBars(prop)
             is Prop.Cable -> cable(prop)
+            is Prop.FrontMachineChair -> frontChair(prop)
             is Prop.Dumbbell, is Prop.Kettlebell, is Prop.AbWheel -> Unit
         }
     }
@@ -537,5 +582,6 @@ private const val PLATE_HEIGHT = 0.32
 /** A espessura do aro da alça do kettlebell. */
 private const val KETTLEBELL_HANDLE_WIDTH = 0.012
 
-/** Quanto a bacia desce abaixo das articulações do quadril, na vista de frente. */
-private const val PELVIS_DROP = 0.05
+/** Cadeira de frente: a meia-largura do encosto e a meia-largura de cada apoio de pé. */
+private const val FRONT_BACKREST = 0.15
+private const val FOOTREST = 0.05

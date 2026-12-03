@@ -35,7 +35,7 @@ object GuideCatalog {
     val entries: List<GuideEntry> =
         listOf(benchPress(), romanianDeadlift(), lateralRaise(), legExtension()) + GuideCatalogLot1.entries + GuideCatalogLot2.entries +
             GuideCatalogLot3.entries + GuideCatalogLot4.entries +
-            GuideCatalogLot5.entries
+            GuideCatalogLot5.entries + GuideCatalogLot6.entries
 
     fun find(key: String): GuideEntry? = entries.firstOrNull { it.key == key }
 
