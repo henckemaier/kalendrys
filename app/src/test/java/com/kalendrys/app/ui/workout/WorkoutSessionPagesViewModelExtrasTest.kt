@@ -579,10 +579,10 @@ class WorkoutSessionPagesViewModelExtrasTest {
         assertEquals("rosca_direta", marked.exercises[0].guide?.key)
 
         // Trocar o nome refaz o casamento, nos dois sentidos, com o treino aberto.
-        db.exerciseItemDao().updateFields(near, name = "tríceps TESTA com halteres", sets = 1, reps = 10, load = "20 kg", restSeconds = 60, guide = "")
+        db.exerciseItemDao().updateFields(near, name = "tríceps TESTA com halteres", sets = 1, reps = 10, load = "20 kg", restSeconds = 60, guide = "", catalogKey = null)
         val renamed = vm.uiState.await { it.exercises[2].guide != null }
         assertEquals("triceps_testa_halteres", renamed.exercises[2].guide?.key)
-        db.exerciseItemDao().updateFields(exact, name = "Minha rosca", sets = 2, reps = 10, load = "20 kg", restSeconds = 60, guide = "")
+        db.exerciseItemDao().updateFields(exact, name = "Minha rosca", sets = 2, reps = 10, load = "20 kg", restSeconds = 60, guide = "", catalogKey = null)
         val lost = vm.uiState.await { it.exercises[0].guide == null }
         assertTrue("a série feita continua feita", lost.rows(exact)[0].done)
     }
