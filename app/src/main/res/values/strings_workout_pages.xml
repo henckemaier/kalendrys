@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modo treino por páginas (v1.13.0, ADR-0005 14): a tabela de séries (WorkoutSetTable).
+     Arquivo próprio para não disputar com as outras strings das páginas. -->
+<resources>
+    <!-- Cabeçalho da tabela (mostrado em caixa alta). -->
+    <string name="workout_table_set">Série</string>
+    <string name="workout_table_reps">Repetições</string>
+    <string name="workout_table_load">Peso</string>
+    <string name="workout_table_done">Feito</string>
+
+    <!-- Leitor de tela: o que cada botão faz (%1$d = número da série). -->
+    <string name="workout_table_reps_decrease">Diminuir repetições da série %1$d</string>
+    <string name="workout_table_reps_increase">Aumentar repetições da série %1$d</string>
+    <string name="workout_table_load_decrease">Diminuir peso da série %1$d</string>
+    <string name="workout_table_load_increase">Aumentar peso da série %1$d</string>
+    <string name="workout_table_load_edit">Editar peso da série %1$d</string>
+
+    <!-- Leitor de tela: o valor com o que é e de qual série, lido depois de cada toque (14.13). -->
+    <string name="workout_table_reps_spoken">Repetições da série %1$d: %2$d</string>
+    <!-- %2$s = o peso como escrito ("22 kg", "corporal") ou workout_table_no_load_spoken. -->
+    <string name="workout_table_load_spoken">Peso da série %1$d: %2$s</string>
+    <string name="workout_table_no_load_spoken">sem peso</string>
+    <!-- Estado dos botões menos/mais das repetições: o valor atual, lido depois de cada toque. -->
+    <plurals name="workout_table_reps_state">
+        <item quantity="one">%1$d repetição</item>
+        <item quantity="other">%1$d repetições</item>
+    </plurals>
+
+    <!-- Legendas embaixo dos valores quando a tabela está em duas linhas (14.13). -->
+    <plurals name="workout_table_reps_legend">
+        <item quantity="one">repetição</item>
+        <item quantity="other">repetições</item>
+    </plurals>
+    <string name="workout_table_load_legend">peso</string>
+
+    <!-- Peso em branco. -->
+    <string name="workout_table_no_load">Sem peso</string>
+    <!-- Diálogo de editar o peso (%1$d = número da série). -->
+    <string name="workout_table_load_dialog_title">Peso da série %1$d</string>
+</resources>

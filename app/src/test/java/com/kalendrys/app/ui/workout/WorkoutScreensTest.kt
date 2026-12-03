@@ -169,7 +169,8 @@ class WorkoutScreensTest {
         assertTrue(skip.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= 48.dp)
 
         val clockNode = compose.onNodeWithTag("workout_rest_clock").fetchSemanticsNode().config
-        assertEquals(listOf("Faltam 1 min de descanso"), clockNode[SemanticsProperties.ContentDescription])
+        // 14.13 (V2): o cartão mostra só "DESCANSO"; o nome do exercício vai na leitura do tempo.
+        assertEquals(listOf("Descanso · Supino, Faltam 1 min de descanso"), clockNode[SemanticsProperties.ContentDescription])
         assertNull("o tempo não é anunciado a cada segundo", clockNode.getOrNull(SemanticsProperties.LiveRegion))
 
         val announcement = compose.onNodeWithTag("workout_rest_announcement")
@@ -222,6 +223,33 @@ class WorkoutScreensTest {
     }
 
     @Test
+    fun `o anuncio diz a duracao pelos dados gravados, mesmo com o relogio andando antes do efeito (R4 da 14_13)`() {
+        val (sessionId, supino, _) = showSession(supinoRest = 25)
+        val announcement = compose.onNodeWithTag("workout_rest_announcement")
+        fun text() = announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+
+        // Marca e, antes de a tela ver a marcação, o relógio anda 2 s: o que falta seria 23 s.
+        compose.mainClock.autoAdvance = false
+        setBox(supino, 1).performClick()
+        waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.size == 1 }
+        clock.advanceBy(Duration.ofSeconds(2))
+        compose.mainClock.autoAdvance = true
+
+        waitFor { text().isNotEmpty() }
+        assertEquals("Descanso de 25 s começou", text())
+    }
+
+    @Test
+    fun `o anuncio do descanso existe para o leitor mas fica fora da vista (R1e da 14_13)`() {
+        val (_, supino, _) = showSession()
+        setBox(supino, 1).performClick()
+        val announcement = compose.onNodeWithTag("workout_rest_announcement", useUnmergedTree = true)
+        waitFor { announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString() == "Descanso de 1 min começou" }
+        val bounds = announcement.fetchSemanticsNode().boundsInRoot
+        assertTrue("o anúncio ocupa no máximo 1dp na tela: $bounds", bounds.width <= 4f && bounds.height <= 4f)
+    }
+
+    @Test
     fun `descanso vencido e gravado nao aparece como em curso (O2 da W2)`() {
         val (sessionId, supino, _) = showSession()
         setBox(supino, 1).performClick()
@@ -235,14 +263,15 @@ class WorkoutScreensTest {
     }
 
     @Test
-    fun `tocar no exercicio abre o guia`() {
-        val (_, supino, _) = showSession()
+    fun `Como fazer abre o guia`() {
+        showSession()
 
-        compose.onNodeWithTag("workout_block_$supino").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("workout_how_to_open").performSemanticsAction(SemanticsActions.OnClick)
 
-        waitFor { compose.onAllNodesWithText("Escápulas presas.").fetchSemanticsNodes().isNotEmpty() }
+        // O cartão já mostra o começo do guia; o diálogo é o segundo.
+        waitFor { compose.onAllNodesWithText("Escápulas presas.").fetchSemanticsNodes().size == 2 }
         compose.onNode(hasText("Fechar") and hasClickAction()).performClick()
-        waitFor { compose.onAllNodesWithText("Escápulas presas.").fetchSemanticsNodes().isEmpty() }
+        waitFor { compose.onAllNodesWithText("Escápulas presas.").fetchSemanticsNodes().size == 1 }
     }
 
     @Test
@@ -257,6 +286,112 @@ class WorkoutScreensTest {
         waitFor { closed == 1 }
         waitFor { runBlocking { testDb.db.workoutDao().sessionById(sessionId)!!.finishedAt } != null }
         assertTrue(offers.pending.value?.target is com.kalendrys.app.UndoTarget.FinishedWorkout)
+    }
+
+    // --- Páginas (v1.13.0, ADR-0005 14.2 e 14.4, T2) -------------------------------------------------
+
+    private fun position(): String =
+        compose.onNodeWithTag("workout_position", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+    @Test
+    fun `paginas - abre no primeiro com serie a fazer, Anterior e Proximo navegam e desligam nas pontas`() {
+        val (_, supino, prancha) = showSession()
+        assertEquals("Exercício 1 de 2", position())
+        compose.onNodeWithTag("workout_previous").assertIsNotEnabled()
+
+        compose.onNodeWithTag("workout_next").performClick()
+        waitFor { position() == "Exercício 2 de 2" }
+        compose.onNodeWithTag("workout_next").assertIsNotEnabled()
+        waitFor { compose.onAllNodes(hasTestTag("workout_set_${prancha}_1")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("workout_previous").performClick()
+        waitFor { position() == "Exercício 1 de 2" }
+        setBox(supino, 1).assertIsEnabled()
+    }
+
+    @Test
+    fun `avanco - a ultima serie do exercicio leva ao proximo com serie a fazer e avisa X concluido`() {
+        val (sessionId, supino, prancha) = showSession(supinoRest = 0)
+        for (n in 1..2) {
+            setBox(supino, n).performClick()
+            waitFor { setBox(supino, n).state() == "feita" }
+        }
+        // A última: a página do Supino sai da tela ao avançar, então confere no banco.
+        setBox(supino, 3).performClick()
+        waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.size == 3 }
+
+        waitFor { position() == "Exercício 2 de 2" }
+        waitFor { compose.onAllNodes(hasText("Concluído: Supino")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(
+            LiveRegionMode.Polite,
+            compose.onNodeWithTag("workout_completed").fetchSemanticsNode().config[SemanticsProperties.LiveRegion],
+        )
+        setBox(prancha, 1).assertIsEnabled()
+    }
+
+    @Test
+    fun `avanco - com o leitor de tela ligado nao avanca, so avisa`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        val (_, supino, _) = showSession(supinoRest = 0)
+        for (n in 1..3) {
+            setBox(supino, n).performClick()
+            waitFor { setBox(supino, n).state() == "feita" }
+        }
+
+        waitFor { compose.onAllNodes(hasText("Concluído: Supino")).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("Exercício 1 de 2", position())
+    }
+
+    @Test
+    fun `leitor ligado - depois de trocar de pagina, para a frente e para tras, o foco vai para o cabecalho (R7b)`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        val (_, supino, prancha) = showSession()
+        fun focused(id: Long) = compose.onNodeWithTag("workout_block_$id", useUnmergedTree = true)
+            .fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+
+        compose.onNodeWithTag("workout_next").performClick()
+        waitFor { position() == "Exercício 2 de 2" && focused(prancha) }
+        assertEquals(
+            listOf("Exercício 2 de 2, Prancha"),
+            compose.onNodeWithTag("workout_block_$prancha", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ContentDescription],
+        )
+
+        compose.onNodeWithTag("workout_previous").performClick()
+        waitFor { position() == "Exercício 1 de 2" && focused(supino) }
+    }
+
+    @Test
+    fun `sair pelo X deixa o treino em andamento`() {
+        val (sessionId, supino, _) = showSession()
+        setBox(supino, 1).performClick()
+        waitFor { setBox(supino, 1).state() == "feita" }
+
+        compose.onNode(hasContentDescription("Sair do treino") and hasClickAction()).performClick()
+
+        waitFor { closed == 1 }
+        assertNull(runBlocking { testDb.db.workoutDao().sessionById(sessionId)!!.finishedAt })
+    }
+
+    @Test
+    fun `peso - mais e menos ajustam a serie da vez e marcar grava o mostrado, e a feita e corrigida`() {
+        val (sessionId, supino, _) = showSession()
+        compose.onNodeWithTag("workout_set_${supino}_1_reps_minus").performClick()
+        compose.onNodeWithTag("workout_set_${supino}_1_load_plus").performClick()
+        // A tabela mostra "21" com "kg" embaixo (A2 da T2); o leitor lê o peso inteiro.
+        waitFor {
+            compose.onNodeWithTag("workout_set_${supino}_1_load", useUnmergedTree = true).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() == "Peso da série 1: 21kg"
+        }
+
+        setBox(supino, 1).performClick()
+        waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.singleOrNull()?.let { it.reps to it.load } == (9 to "21kg") }
+        waitFor { setBox(supino, 1).state() == "feita" }
+
+        compose.onNodeWithTag("workout_set_${supino}_1_reps_plus").performClick()
+        waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.single().reps == 10 }
     }
 
     private companion object {

@@ -1,0 +1,81 @@
+package com.kalendrys.app.domain.guide
+
+/**
+ * O recorte do mundo que o desenho mostra (ADR-0005 14.1, enquadramento): x de [left] a [right], y de [bottom]
+ * a [top], com o chão (y = 0) dentro.
+ */
+data class GuideViewport(val left: Double, val bottom: Double, val right: Double, val top: Double) {
+    val width get() = right - left
+    val height get() = top - bottom
+    val aspect get() = width / height
+
+    companion object {
+        /** Margem em volta de tudo, e abaixo do chão (para a linha dele e as sapatas do aparelho). */
+        const val MARGIN = 0.04
+        const val FLOOR_MARGIN = 0.03
+
+        /** Proporção (largura / altura) entre quadrada e duas vezes mais larga que alta. */
+        const val MIN_ASPECT = 1.0
+        const val MAX_ASPECT = 2.0
+
+        /**
+         * O quadro de um exercício: a caixa que contém TODOS os passos (o mesmo quadro em todos, para o boneco
+         * não pular), com as larguras das formas, os halteres e o aparelho até o chão; mais a margem. Se ficar
+         * estreita demais, alarga para os dois lados; se ficar larga demais, cresce para cima.
+         */
+        fun of(entry: GuideEntry): GuideViewport = of(entry.steps.map { it.pose })
+
+        fun of(poses: List<Pose>): GuideViewport {
+            var minX = Double.MAX_VALUE
+            var maxX = -Double.MAX_VALUE
+            var maxY = 0.0
+            fun include(p: Point, r: Double) {
+                minX = minOf(minX, p.x - r)
+                maxX = maxOf(maxX, p.x + r)
+                maxY = maxOf(maxY, p.y + r)
+            }
+            for (pose in poses) {
+                val p = PoseGeometry.points(pose)
+                val half = Skeleton.maxHalfWidth(pose.view)
+                include(p.hip, half)
+                include(p.shoulder, half)
+                include(p.headCenter, Skeleton.HEAD_HALF_HEIGHT)
+                for (side in Side.entries) {
+                    val s = p.side(side)
+                    listOf(s.shoulder, s.hip, s.elbow, s.knee, s.ankle, s.toe, s.heel).forEach { include(it, half) }
+                    include(s.hand, Skeleton.HAND_RADIUS)
+                }
+                for (prop in pose.props) when (prop) {
+                    is Prop.Dumbbell -> include(p.side(prop.side).hand, Skeleton.DUMBBELL_EXTENT)
+                    is Prop.FlatBench -> {
+                        include(Point(prop.left, prop.top), 0.0)
+                        include(Point(prop.right, prop.top), 0.0)
+                    }
+                    is Prop.MachineChair -> {
+                        include(Point(prop.seatBack, prop.seatTop), 0.0)
+                        include(Point(prop.seatFront, prop.seatTop), 0.0)
+                        include(prop.backTop, MACHINE_HALF_WIDTH)
+                        include(prop.pivot, MACHINE_HALF_WIDTH)
+                        include(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
+                    }
+                }
+            }
+            var left = minX - MARGIN
+            var right = maxX + MARGIN
+            val bottom = -FLOOR_MARGIN
+            var top = maxY + MARGIN
+            val aspect = (right - left) / (top - bottom)
+            if (aspect < MIN_ASPECT) {
+                val extra = (top - bottom) * MIN_ASPECT - (right - left)
+                left -= extra / 2
+                right += extra / 2
+            } else if (aspect > MAX_ASPECT) {
+                top = bottom + (right - left) / MAX_ASPECT
+            }
+            return GuideViewport(left, bottom, right, top)
+        }
+
+        /** Meia-largura das peças do aparelho (encosto, eixo) no desenho. */
+        const val MACHINE_HALF_WIDTH = 0.02
+    }
+}

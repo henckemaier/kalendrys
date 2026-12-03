@@ -3,11 +3,24 @@ package com.kalendrys.app.domain.guide
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Os pontos de um lado do corpo, calculados da pose. */
-data class SidePoints(val elbow: Point, val hand: Point, val knee: Point, val ankle: Point, val toe: Point)
+/**
+ * Os pontos de um lado do corpo, calculados da pose. [shoulder] e [hip] são as articulações DESTE lado: na
+ * vista de lado coincidem com o centro do ombro e do quadril; na de frente ficam afastadas para o lado.
+ */
+data class SidePoints(
+    val shoulder: Point,
+    val hip: Point,
+    val elbow: Point,
+    val hand: Point,
+    val knee: Point,
+    val ankle: Point,
+    val toe: Point,
+    val heel: Point,
+)
 
 /** Os pontos do boneco numa pose (cinemática direta, [PoseGeometry.points]). */
 data class BodyPoints(
+    val view: View,
     val hip: Point,
     val shoulder: Point,
     val neckTop: Point,
@@ -21,22 +34,35 @@ data class BodyPoints(
 /**
  * Geometria do boneco (ADR-0005 13.3): função pura que dá a posição de cada ponto a partir da pose.
  *
- * Cada segmento tem uma direção "a partir de baixo": o ângulo α, em graus, medido da vertical para baixo e
- * crescendo para o lado para onde o boneco olha; a direção é (sen α, −cos α). Os ângulos da pose são
- * relativos ao segmento anterior ([Limbs]) e somam ao longo da cadeia:
+ * VISTA DE LADO. Cada segmento tem uma direção "a partir de baixo": o ângulo α, em graus, medido da vertical
+ * para baixo e crescendo para o lado para onde o boneco olha; a direção é (sen α, −cos α). Os ângulos da
+ * pose são relativos ao segmento anterior ([Limbs]) e somam ao longo da cadeia:
  * - tronco: o ombro fica em quadril + TRONCO·(sen t, cos t); o eixo "para baixo" do tronco é α = −t;
  * - braço = eixo do tronco + ombro; antebraço = braço + cotovelo;
  * - coxa = eixo do tronco + quadril; perna = coxa − joelho; pé = perna + 90° + tornozelo.
+ *
+ * VISTA DE FRENTE (o corpo no plano do desenho, ADR-0005 13.7 sem encurtamento): o tronco é vertical; os
+ * ombros e as articulações do quadril ficam afastados para cada lado ([Skeleton.SHOULDER_HALF_WIDTH],
+ * [Skeleton.HIP_HALF_WIDTH]); o lado [Side.NEAR] fica à direita de quem vê. Por lado, com σ = +1 (NEAR) ou −1:
+ * - ombro: abertura do braço para o lado (0 = junto ao corpo, 90 = na altura do ombro), direção
+ *   (σ·sen a, −cos a); cotovelo: o antebraço volta [elbow] graus para baixo (a = abertura − cotovelo);
+ * - quadril: abertura da perna para o lado; joelho: a perna volta [knee] graus para dentro;
+ * - pé: um toco para fora, do tornozelo ([Skeleton.FOOT_FRONT]); o tornozelo da pose não entra.
  */
 object PoseGeometry {
 
-    fun points(pose: Pose): BodyPoints {
+    fun points(pose: Pose): BodyPoints = when (pose.view) {
+        View.SIDE -> side(pose)
+        View.FRONT -> front(pose)
+    }
+
+    private fun side(pose: Pose): BodyPoints {
         val t = pose.trunk
         val shoulder = pose.hip + Point(sin(rad(t)), cos(rad(t))) * Skeleton.TRUNK
         val up = t + pose.neck
         val upDir = Point(sin(rad(up)), cos(rad(up)))
         val neckTop = shoulder + upDir * Skeleton.NECK
-        val headCenter = neckTop + upDir * Skeleton.HEAD_RADIUS
+        val headCenter = neckTop + upDir * Skeleton.HEAD_HALF_HEIGHT
         val trunkDown = -t
         fun side(limbs: Limbs): SidePoints {
             val upperArm = trunkDown + limbs.shoulder
@@ -49,12 +75,74 @@ object PoseGeometry {
             val knee = pose.hip + down(thigh) * Skeleton.THIGH
             val ankle = knee + down(shin) * Skeleton.SHIN
             val toe = ankle + down(foot) * Skeleton.FOOT
-            return SidePoints(elbow, hand, knee, ankle, toe)
+            val heel = ankle - down(foot) * Skeleton.HEEL
+            return SidePoints(shoulder, pose.hip, elbow, hand, knee, ankle, toe, heel)
         }
-        return BodyPoints(pose.hip, shoulder, neckTop, headCenter, side(pose.near), side(pose.far))
+        return BodyPoints(View.SIDE, pose.hip, shoulder, neckTop, headCenter, side(pose.near), side(pose.far))
     }
 
-    /** A direção de um segmento de ângulo [alpha] (graus, a partir da vertical para baixo). */
+    private fun front(pose: Pose): BodyPoints {
+        val shoulder = pose.hip + Point(0.0, Skeleton.TRUNK)
+        val neckTop = shoulder + Point(0.0, Skeleton.NECK)
+        val headCenter = neckTop + Point(0.0, Skeleton.HEAD_HALF_HEIGHT)
+        fun side(limbs: Limbs, sign: Double): SidePoints {
+            fun dir(angle: Double) = Point(sign * sin(rad(angle)), -cos(rad(angle)))
+            val shoulderJoint = shoulder + Point(sign * Skeleton.SHOULDER_HALF_WIDTH, 0.0)
+            val hipJoint = pose.hip + Point(sign * Skeleton.HIP_HALF_WIDTH, 0.0)
+            val elbow = shoulderJoint + dir(limbs.shoulder) * Skeleton.UPPER_ARM
+            val hand = elbow + dir(limbs.shoulder - limbs.elbow) * Skeleton.FOREARM
+            val knee = hipJoint + dir(limbs.hip) * Skeleton.THIGH
+            val ankle = knee + dir(limbs.hip - limbs.knee) * Skeleton.SHIN
+            val toe = ankle + Point(sign * Skeleton.FOOT_FRONT, 0.0)
+            val heel = ankle - Point(sign * Skeleton.FOOT_FRONT * 0.4, 0.0)
+            return SidePoints(shoulderJoint, hipJoint, elbow, hand, knee, ankle, toe, heel)
+        }
+        return BodyPoints(View.FRONT, pose.hip, shoulder, neckTop, headCenter, side(pose.near, 1.0), side(pose.far, -1.0))
+    }
+
+    /**
+     * O centro de massa do corpo (só x importa para o equilíbrio), pela massa de cada segmento
+     * ([Skeleton.mass]) no meio dele; a cabeça no centro dela. Os halteres não entram: são leves perto do corpo
+     * e ficam junto às mãos.
+     */
+    fun centerOfMass(p: BodyPoints): Point {
+        fun mid(a: Point, b: Point) = (a + b) * 0.5
+        var sum = p.headCenter * Skeleton.mass(Segment.HEAD) + mid(p.hip, p.shoulder) * Skeleton.mass(Segment.TRUNK)
+        var total = Skeleton.mass(Segment.HEAD) + Skeleton.mass(Segment.TRUNK)
+        for (side in Side.entries) {
+            val s = p.side(side)
+            for ((segment, a, b) in listOf(
+                Triple(Segment.UPPER_ARM, s.shoulder, s.elbow),
+                Triple(Segment.FOREARM, s.elbow, s.hand),
+                Triple(Segment.THIGH, s.hip, s.knee),
+                Triple(Segment.SHIN, s.knee, s.ankle),
+                Triple(Segment.FOOT, s.heel, s.toe),
+            )) {
+                sum += mid(a, b) * Skeleton.mass(segment)
+                total += Skeleton.mass(segment)
+            }
+        }
+        return sum * (1.0 / total)
+    }
+
+    /**
+     * O centro do rolo da cadeira de máquina ([Prop.MachineChair]): na frente da perna de [Prop.MachineChair.padSide],
+     * perto do tornozelo ("o rolo na frente das pernas, perto dos tornozelos"), encostado nela. Vista de lado.
+     */
+    fun machinePad(p: BodyPoints, chair: Prop.MachineChair): Point {
+        val s = p.side(chair.padSide)
+        val along = (s.ankle - s.knee) * (1.0 / s.ankle.distanceTo(s.knee))
+        // A frente da perna é o lado para onde o boneco olha quando ela está na vertical: a direção girada 90°.
+        val front = Point(-along.y, along.x)
+        val shin = Skeleton.widths(View.SIDE, Segment.SHIN)
+        return s.ankle - along * PAD_FROM_ANKLE + front * (shin.end / 2 + PAD_RADIUS)
+    }
+
+    /** Raio do rolo e distância dele ao tornozelo, subindo pela perna. */
+    const val PAD_RADIUS = 0.035
+    const val PAD_FROM_ANKLE = 0.045
+
+    /** A direção de um segmento de ângulo [alpha] (graus, a partir da vertical para baixo), vista de lado. */
     fun down(alpha: Double): Point = Point(sin(rad(alpha)), -cos(rad(alpha)))
 
     private fun rad(degrees: Double) = Math.toRadians(degrees)

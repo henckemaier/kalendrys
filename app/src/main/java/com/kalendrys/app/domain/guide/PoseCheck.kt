@@ -1,105 +1,237 @@
 package com.kalendrys.app.domain.guide
 
+import kotlin.math.abs
+
 /** Faixa aceita de um ângulo, em graus. */
 data class Range(val min: Double, val max: Double) {
     operator fun contains(value: Double) = value in min..max
 }
 
+/** As faixas de cada ângulo da pose numa vista. */
+data class JointLimits(
+    val trunk: Range,
+    val neck: Range,
+    val shoulder: Range,
+    val elbow: Range,
+    val hip: Range,
+    val knee: Range,
+    val ankle: Range,
+)
+
 /**
- * Limites humanos de cada articulação, num lugar só (ADR-0005 13.3), na convenção de [Limbs] e [Pose].
- * Faixas largas de propósito: pegam a pose que um corpo não faz, não a pose errada para o exercício (essa é
- * a ficha, 3.3).
+ * Limites humanos de cada articulação, num lugar só (ADR-0005 13.3), UMA TABELA POR VISTA (revisão da B1):
+ * o mesmo número quer dizer movimentos diferentes em cada vista ([PoseGeometry]). Faixas largas de
+ * propósito: pegam a pose que um corpo não faz, não a pose errada para o exercício (essa é a ficha, 3.3).
  */
 object PoseLimits {
-    val TRUNK = Range(-100.0, 100.0)
-    val NECK = Range(-30.0, 45.0)
-    val SHOULDER = Range(-60.0, 180.0)
-    val ELBOW = Range(0.0, 150.0)
-    val HIP = Range(-30.0, 130.0)
-    val KNEE = Range(0.0, 150.0)
-    val ANKLE = Range(-50.0, 30.0)
+    /** De lado: flexão e extensão no plano do desenho. */
+    val SIDE = JointLimits(
+        trunk = Range(-100.0, 100.0),
+        neck = Range(-30.0, 45.0),
+        shoulder = Range(-60.0, 180.0),
+        elbow = Range(0.0, 150.0),
+        hip = Range(-30.0, 130.0),
+        knee = Range(0.0, 150.0),
+        ankle = Range(-50.0, 30.0),
+    )
+
+    /**
+     * De frente, sem encurtamento: ombro e quadril são ABERTURA lateral (abdução; negativo = cruzar para
+     * dentro, pouco); o cotovelo dobra o antebraço de volta para baixo no plano; o joelho de frente quase não
+     * dobra no plano (o que dobra vai para quem vê, e isso é encurtamento, B2). Tronco e pescoço de frente
+     * ficam retos: a geometria de frente não os inclina, então só aceita zero.
+     */
+    val FRONT = JointLimits(
+        trunk = Range(0.0, 0.0),
+        neck = Range(0.0, 0.0),
+        shoulder = Range(-10.0, 180.0),
+        elbow = Range(0.0, 150.0),
+        hip = Range(-10.0, 45.0),
+        knee = Range(0.0, 15.0),
+        ankle = Range(-50.0, 30.0),
+    )
+
+    fun of(view: View): JointLimits = when (view) {
+        View.SIDE -> SIDE
+        View.FRONT -> FRONT
+    }
 }
 
 /**
  * Confere se uma pose é possível (ADR-0005 13.5). Devolve a lista de problemas, vazia se a pose passa:
- * - cada articulação dentro da faixa ([PoseLimits]);
+ * - cada articulação dentro da faixa da vista ([PoseLimits.of]);
  * - nenhum ponto abaixo do chão nem fora do quadro (cabeça e halter com o raio);
- * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo dele;
+ * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo; sentado na máquina tem o
+ *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho;
+ * - EQUILÍBRIO (14.1): em pose cujo ÚNICO apoio são os pés, o centro de massa cai entre o calcanhar e a
+ *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada;
+ * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado; os braços
+ *   podem passar na frente dele na projeção (a ordem das camadas do desenho resolve);
  * - exercício dos dois lados ([bilateral]) tem os dois lados iguais.
  */
 object PoseCheck {
 
-    /** Folga, em fração da altura do corpo, para "no chão" e "no banco". */
+    /** Folga, em fração da altura do corpo, para "no chão", "no banco" e "no eixo". */
     const val TOLERANCE = 0.02
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
-        if (pose.trunk !in PoseLimits.TRUNK) add("tronco ${pose.trunk} fora de ${PoseLimits.TRUNK}")
-        if (pose.neck !in PoseLimits.NECK) add("pescoço ${pose.neck} fora de ${PoseLimits.NECK}")
+        val limits = PoseLimits.of(pose.view)
+        if (pose.trunk !in limits.trunk) add("tronco ${pose.trunk} fora de ${limits.trunk}")
+        if (pose.neck !in limits.neck) add("pescoço ${pose.neck} fora de ${limits.neck}")
         for (side in Side.entries) {
             val l = pose.limbs(side)
-            if (l.shoulder !in PoseLimits.SHOULDER) add("$side ombro ${l.shoulder} fora de ${PoseLimits.SHOULDER}")
-            if (l.elbow !in PoseLimits.ELBOW) add("$side cotovelo ${l.elbow} fora de ${PoseLimits.ELBOW}")
-            if (l.hip !in PoseLimits.HIP) add("$side quadril ${l.hip} fora de ${PoseLimits.HIP}")
-            if (l.knee !in PoseLimits.KNEE) add("$side joelho ${l.knee} fora de ${PoseLimits.KNEE}")
-            if (l.ankle !in PoseLimits.ANKLE) add("$side tornozelo ${l.ankle} fora de ${PoseLimits.ANKLE}")
+            if (l.shoulder !in limits.shoulder) add("$side ombro ${l.shoulder} fora de ${limits.shoulder}")
+            if (l.elbow !in limits.elbow) add("$side cotovelo ${l.elbow} fora de ${limits.elbow}")
+            if (l.hip !in limits.hip) add("$side quadril ${l.hip} fora de ${limits.hip}")
+            if (l.knee !in limits.knee) add("$side joelho ${l.knee} fora de ${limits.knee}")
+            if (l.ankle !in limits.ankle) add("$side tornozelo ${l.ankle} fora de ${limits.ankle}")
         }
         if (bilateral && pose.near != pose.far) add("exercício dos dois lados com lados diferentes")
 
         val p = PoseGeometry.points(pose)
-        val named = buildList {
-            add("quadril" to p.hip)
-            add("ombro" to p.shoulder)
-            add("pescoço" to p.neckTop)
-            for (side in Side.entries) {
-                val s = p.side(side)
-                add("$side cotovelo" to s.elbow)
-                add("$side mão" to s.hand)
-                add("$side joelho" to s.knee)
-                add("$side tornozelo" to s.ankle)
-                add("$side ponta do pé" to s.toe)
-            }
-        }
-        for ((name, point) in named) {
-            if (point.y < -1e-9) add("$name abaixo do chão (y=${point.y})")
+        for ((name, point) in namedPoints(p)) {
+            if (point.y < -EPS) add("$name abaixo do chão (y=${point.y})")
             if (!inFrame(point, 0.0)) add("$name fora do quadro ($point)")
         }
-        if (!inFrame(p.headCenter, Skeleton.HEAD_RADIUS)) add("cabeça fora do quadro")
-        if (p.headCenter.y - Skeleton.HEAD_RADIUS < -1e-9) add("cabeça abaixo do chão")
+        if (!inFrame(p.headCenter, Skeleton.HEAD_HALF_HEIGHT)) add("cabeça fora do quadro")
+        if (pose.view == View.FRONT && pose.supports.any { it != Support.FEET_ON_FLOOR }) add("vista de frente só em pé, por enquanto")
+        if (p.headCenter.y - Skeleton.HEAD_HALF_HEIGHT < -EPS) add("cabeça abaixo do chão")
 
         for (prop in pose.props) when (prop) {
             is Prop.Dumbbell -> {
                 val c = p.side(prop.side).hand
-                if (!inFrame(c, Skeleton.DUMBBELL_RADIUS)) add("halter ${prop.side} fora do quadro")
-                if (c.y - Skeleton.DUMBBELL_RADIUS < -1e-9) add("halter ${prop.side} abaixo do chão")
+                if (!inFrame(c, Skeleton.DUMBBELL_EXTENT)) add("halter ${prop.side} fora do quadro")
+                if (c.y - Skeleton.DUMBBELL_EXTENT < -EPS) add("halter ${prop.side} abaixo do chão")
             }
             is Prop.FlatBench -> {
                 if (prop.left < 0 || prop.right > Skeleton.FRAME_WIDTH || prop.left >= prop.right) add("banco fora do quadro")
                 if (prop.top <= 0 || prop.top > Skeleton.FRAME_HEIGHT) add("tampo do banco fora do quadro")
+            }
+            is Prop.MachineChair -> {
+                if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento fora do quadro")
+                if (!inFrame(prop.backTop, 0.0) || !inFrame(prop.pivot, 0.0)) add("encosto ou eixo fora do quadro")
             }
         }
 
         if (Support.FEET_ON_FLOOR in pose.supports) {
             for (side in Side.entries) {
                 val s = p.side(side)
-                if (kotlin.math.abs(s.ankle.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("$side tornozelo fora do chão (y=${s.ankle.y})")
-                if (kotlin.math.abs(s.toe.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("$side pé fora do chão (ponta y=${s.toe.y})")
+                if (abs(s.ankle.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("$side tornozelo fora do chão (y=${s.ankle.y})")
+                if (abs(s.toe.y - Skeleton.ANKLE_HEIGHT) > TOLERANCE) add("$side pé fora do chão (ponta y=${s.toe.y})")
             }
         }
+        val bench = pose.props.filterIsInstance<Prop.FlatBench>().firstOrNull()
         if (Support.BACK_ON_BENCH in pose.supports) {
-            val bench = pose.props.filterIsInstance<Prop.FlatBench>().firstOrNull()
             if (bench == null) {
                 add("costas no banco sem banco")
             } else {
                 val surface = bench.top + Skeleton.BACK_OFFSET
                 for ((name, point) in listOf("quadril" to p.hip, "ombro" to p.shoulder)) {
-                    if (kotlin.math.abs(point.y - surface) > TOLERANCE) add("$name fora do tampo do banco (y=${point.y})")
+                    if (abs(point.y - surface) > TOLERANCE) add("$name fora do tampo do banco (y=${point.y})")
                     if (point.x < bench.left || point.x > bench.right) add("$name fora do comprimento do banco (x=${point.x})")
                 }
             }
         }
+        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
+        if (Support.SEATED_ON_MACHINE in pose.supports) {
+            if (chair == null) {
+                add("sentado na máquina sem máquina")
+            } else {
+                val surface = chair.seatTop + Skeleton.BACK_OFFSET
+                if (abs(p.hip.y - surface) > TOLERANCE) add("quadril fora do assento (y=${p.hip.y})")
+                if (p.hip.x < chair.seatBack || p.hip.x > chair.seatFront) add("quadril fora do comprimento do assento (x=${p.hip.x})")
+                val back = distanceToSegment(p.shoulder, Point(chair.seatBack, chair.seatTop), chair.backTop)
+                if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto (distância=$back)")
+                val knee = p.side(chair.padSide).knee
+                if (knee.distanceTo(chair.pivot) > TOLERANCE * 1.5) add("joelho fora do eixo do aparelho ($knee x ${chair.pivot})")
+            }
+        }
+
+        // Equilíbrio (14.1): só quando os pés são o único apoio declarado.
+        if (pose.supports == setOf(Support.FEET_ON_FLOOR)) {
+            val xs = Side.entries.flatMap { listOf(p.side(it).heel.x, p.side(it).toe.x) }
+            val left = xs.min()
+            val right = xs.max()
+            val com = PoseGeometry.centerOfMass(p)
+            if (com.x < left - EPS || com.x > right + EPS) add("sem equilíbrio: centro de massa em x=${com.x}, pés de $left a $right")
+        }
+
+        // Travessia (14.1): tronco, cabeça e pernas, COM A LARGURA da forma, não entram no aparelho mais que a
+        // folga do contato. Os braços ficam de fora: passam ao lado do aparelho, e a camada do desenho resolve.
+        for ((name, shape) in bodyShapes(p)) {
+            if (bench != null && shape.entersRect(bench.left, bench.right, bench.top - Skeleton.BENCH_THICKNESS, bench.top)) {
+                add("$name atravessa o banco")
+            }
+            if (chair != null) {
+                if (shape.entersRect(chair.seatBack, chair.seatFront, chair.seatTop - Skeleton.BENCH_THICKNESS, chair.seatTop)) {
+                    add("$name atravessa o assento")
+                }
+                if (shape.entersSegment(Point(chair.seatBack, chair.seatTop), chair.backTop)) add("$name atravessa o encosto")
+            }
+        }
+    }
+
+    /** Uma forma afilada do corpo: de [a] (meia-largura [ha]) a [b] (meia-largura [hb]). */
+    private class Shape(val a: Point, val b: Point, val ha: Double, val hb: Double) {
+        private fun samples() = (0..SAMPLES).map { i ->
+            val f = i.toDouble() / SAMPLES
+            (a + (b - a) * f) to (ha + (hb - ha) * f)
+        }
+
+        fun entersRect(left: Double, right: Double, bottom: Double, top: Double) = samples().any { (q, h) ->
+            val dx = maxOf(left - q.x, q.x - right)
+            val dy = maxOf(bottom - q.y, q.y - top)
+            val signed = if (dx <= 0 && dy <= 0) maxOf(dx, dy) else kotlin.math.hypot(maxOf(dx, 0.0), maxOf(dy, 0.0))
+            signed < h - TOLERANCE
+        }
+
+        fun entersSegment(from: Point, to: Point) = samples().any { (q, h) -> distanceToSegment(q, from, to) < h - TOLERANCE }
+    }
+
+    /** As formas de tronco, pescoço, cabeça e pernas, com a largura da vista ([Skeleton.widths]). */
+    private fun bodyShapes(p: BodyPoints): List<Pair<String, Shape>> {
+        fun shape(segment: Segment, a: Point, b: Point): Shape {
+            val w = Skeleton.widths(p.view, segment)
+            return Shape(a, b, w.start / 2, w.end / 2)
+        }
+        return buildList {
+            add("tronco" to shape(Segment.TRUNK, p.hip, p.shoulder))
+            add("pescoço" to shape(Segment.NECK, p.shoulder, p.neckTop))
+            add("cabeça" to Shape(p.headCenter, p.headCenter, Skeleton.HEAD_HALF_WIDTH, Skeleton.HEAD_HALF_WIDTH))
+            for (side in Side.entries) {
+                val s = p.side(side)
+                add("$side coxa" to shape(Segment.THIGH, s.hip, s.knee))
+                add("$side perna" to shape(Segment.SHIN, s.knee, s.ankle))
+            }
+        }
+    }
+
+    private fun namedPoints(p: BodyPoints): List<Pair<String, Point>> = buildList {
+        add("quadril" to p.hip)
+        add("ombro" to p.shoulder)
+        add("pescoço" to p.neckTop)
+        for (side in Side.entries) {
+            val s = p.side(side)
+            add("$side cotovelo" to s.elbow)
+            add("$side mão" to s.hand)
+            add("$side joelho" to s.knee)
+            add("$side tornozelo" to s.ankle)
+            add("$side ponta do pé" to s.toe)
+            add("$side calcanhar" to s.heel)
+        }
+    }
+
+    private fun distanceToSegment(p: Point, a: Point, b: Point): Double {
+        val ab = b - a
+        val len2 = ab.x * ab.x + ab.y * ab.y
+        val t = (((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len2).coerceIn(0.0, 1.0)
+        return p.distanceTo(a + ab * t)
     }
 
     private fun inFrame(point: Point, radius: Double): Boolean =
-        point.x - radius >= -1e-9 && point.x + radius <= Skeleton.FRAME_WIDTH + 1e-9 &&
-            point.y + radius <= Skeleton.FRAME_HEIGHT + 1e-9
+        point.x - radius >= -EPS && point.x + radius <= Skeleton.FRAME_WIDTH + EPS &&
+            point.y + radius <= Skeleton.FRAME_HEIGHT + EPS
+
+    private const val EPS = 1e-9
+    private const val SAMPLES = 40
 }

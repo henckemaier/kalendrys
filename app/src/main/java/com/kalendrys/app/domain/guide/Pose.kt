@@ -17,10 +17,16 @@ data class Point(val x: Double, val y: Double) {
     fun distanceTo(other: Point): Double = kotlin.math.hypot(x - other.x, y - other.y)
 }
 
-/** Vista do desenho. Na G0 só [SIDE]; a de frente é da G1 (ADR-0005 13.3). */
-enum class View { SIDE }
+/**
+ * Vista do desenho. [SIDE]: o boneco olha para a direita. [FRONT]: o boneco olha para quem vê, com o corpo
+ * no plano do desenho (sem encurtamento: segmento que aponta para quem vê é da emenda da 13.7, G1).
+ */
+enum class View { SIDE, FRONT }
 
-/** Os dois lados do corpo. Na vista de lado, [NEAR] é o que fica à frente do desenho e [FAR] o de trás. */
+/**
+ * Os dois lados do corpo. Na vista de lado, [NEAR] é o que fica à frente do desenho e [FAR] o de trás. Na de
+ * frente, [NEAR] aparece à direita de quem vê e [FAR] à esquerda.
+ */
 enum class Side { NEAR, FAR }
 
 /** Os segmentos do esqueleto, para dizer qual "trabalha" num passo (desenhado na cor primária). */
@@ -33,15 +39,35 @@ enum class Support {
 
     /** Costas no banco reto: quadril e ombro no tampo do banco, dentro do comprimento dele. */
     BACK_ON_BENCH,
+
+    /**
+     * Sentado na cadeira de máquina: quadril no assento, costas no encosto e o joelho no eixo do aparelho
+     * ("joelhos alinhados com o ponto em que o aparelho gira").
+     */
+    SEATED_ON_MACHINE,
 }
 
-/** Acessórios (lista fechada da ADR-0005 3.2). Na G0 só halter e banco reto (13.3). */
+/** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */
 sealed interface Prop {
     /** Halter na mão de [side]: preso ao ponto da mão, desenhado na vista de lado como o disco visto de ponta. */
     data class Dumbbell(val side: Side) : Prop
 
     /** Banco reto: o tampo em y = [top], de x = [left] a x = [right]. */
     data class FlatBench(val left: Double, val right: Double, val top: Double) : Prop
+
+    /**
+     * Cadeira de máquina, vista de lado (cadeira extensora, flexora): assento com o tampo em y = [seatTop], de
+     * x = [seatBack] a x = [seatFront]; encosto do pé dele até [backTop]; o eixo onde o braço do aparelho gira
+     * ([pivot], na altura do joelho) e o rolo, preso à perna de [padSide] perto do tornozelo, ligado ao eixo.
+     */
+    data class MachineChair(
+        val seatBack: Double,
+        val seatFront: Double,
+        val seatTop: Double,
+        val backTop: Point,
+        val pivot: Point,
+        val padSide: Side = Side.NEAR,
+    ) : Prop
 }
 
 /**
@@ -75,6 +101,8 @@ data class Pose(
     val far: Limbs = near,
     val supports: Set<Support> = emptySet(),
     val props: List<Prop> = emptyList(),
+    /** Vista desta pose; todos os passos de um exercício têm a mesma ([GuideEntry.view]). */
+    val view: View = View.SIDE,
 ) {
     fun limbs(side: Side): Limbs = if (side == Side.NEAR) near else far
 }

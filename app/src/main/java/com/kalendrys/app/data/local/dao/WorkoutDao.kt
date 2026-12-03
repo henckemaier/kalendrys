@@ -94,6 +94,13 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_set WHERE sessionId = :sessionId")
     suspend fun deleteSetsOf(sessionId: Long)
 
+    /**
+     * Corrige as repetições e o peso de uma série feita (v1.13.0, ADR-0005 14.8): só essas duas colunas; a
+     * hora da série fica. Devolve quantas linhas mudaram (0 ou 1).
+     */
+    @Query("UPDATE workout_set SET reps = :reps, load = :load WHERE sessionId = :sessionId AND exerciseId = :exerciseId AND setNumber = :setNumber")
+    suspend fun updateSetValues(sessionId: Long, exerciseId: Long, setNumber: Int, reps: Int, load: String?): Int
+
     /** Desmarca uma série; devolve quantas linhas saíram (0 ou 1). */
     @Query("DELETE FROM workout_set WHERE sessionId = :sessionId AND exerciseId = :exerciseId AND setNumber = :setNumber")
     suspend fun deleteSet(sessionId: Long, exerciseId: Long, setNumber: Int): Int

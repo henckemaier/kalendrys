@@ -127,10 +127,22 @@ class GuideContentTest {
     fun `terra romeno - escuro, fonte 2_0`() = check("levantamento_terra_romeno_halteres", ThemeMode.DARK, 2f)
 
     @Test
+    fun `elevacao lateral - claro, fonte 1_0`() = check("elevacao_lateral", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `elevacao lateral - escuro, fonte 2_0`() = check("elevacao_lateral", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `cadeira extensora - claro, fonte 1_0`() = check("cadeira_extensora", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `cadeira extensora - escuro, fonte 2_0`() = check("cadeira_extensora", ThemeMode.DARK, 2f)
+
+    @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
-        // Um por teste (uma composição por teste): os do catálogo são os dois acima.
+        // Um por teste (uma composição por teste): os do catálogo são os quatro acima.
         assertEquals(
-            setOf("supino_reto_halteres", "levantamento_terra_romeno_halteres"),
+            setOf("supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora"),
             GuideCatalog.entries.map { it.key }.toSet(),
         )
     }
