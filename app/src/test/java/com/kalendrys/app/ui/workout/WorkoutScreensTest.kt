@@ -345,6 +345,25 @@ class WorkoutScreensTest {
     }
 
     @Test
+    fun `leitor ligado - depois de trocar de pagina, para a frente e para tras, o foco vai para o cabecalho (R7b)`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        val (_, supino, prancha) = showSession()
+        fun focused(id: Long) = compose.onNodeWithTag("workout_block_$id", useUnmergedTree = true)
+            .fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+
+        compose.onNodeWithTag("workout_next").performClick()
+        waitFor { position() == "Exercício 2 de 2" && focused(prancha) }
+        assertEquals(
+            listOf("Exercício 2 de 2, Prancha"),
+            compose.onNodeWithTag("workout_block_$prancha", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ContentDescription],
+        )
+
+        compose.onNodeWithTag("workout_previous").performClick()
+        waitFor { position() == "Exercício 1 de 2" && focused(supino) }
+    }
+
+    @Test
     fun `sair pelo X deixa o treino em andamento`() {
         val (sessionId, supino, _) = showSession()
         setBox(supino, 1).performClick()

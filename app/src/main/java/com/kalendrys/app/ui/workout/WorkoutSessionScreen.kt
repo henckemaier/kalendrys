@@ -3,6 +3,9 @@ package com.kalendrys.app.ui.workout
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.graphics.Color
@@ -189,6 +192,11 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
         }
     }
     val compactHeight = isCompactHeight(windowHeightDp())
+    // R7b (reteste da T2): depois de QUALQUER troca de página (para a frente ou para trás), com o leitor de
+    // tela ligado, o foco vai para o cabeçalho da página. Na abertura, não.
+    val openedOn = rememberSaveable { pagerState.settledPage }
+    var pageChanged by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage != openedOn) pageChanged = true }
 
     AppScaffold(
         topBar = {
@@ -226,6 +234,7 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 total = state.exercises.size,
                 landscape = compactHeight,
                 isShown = pagerState.settledPage == page,
+                focusHeaderOnShow = pageChanged,
                 onOpenGuide = { guideFor = exercise.item.id },
                 onRepsStep = { n, d -> viewModel.stepReps(exercise.item.id, n, d) },
                 onLoadStep = { n, d -> viewModel.stepLoad(exercise.item.id, n, d) },
@@ -431,6 +440,7 @@ private fun ExercisePage(
     total: Int,
     landscape: Boolean,
     isShown: Boolean,
+    focusHeaderOnShow: Boolean,
     onOpenGuide: () -> Unit,
     onRepsStep: (Int, Int) -> Unit,
     onLoadStep: (Int, Int) -> Unit,
@@ -473,15 +483,22 @@ private fun ExercisePage(
             modifier = modifier,
         )
     }
-    // R7 (14.13): o foco que entra na página depois da troca lê o exercício, não um "Página" sem nome.
+    // R7 (14.13) e R7b: o cabeçalho da página se lê "Exercício n de N, nome"; mostrada a página depois de uma
+    // troca, com o leitor de tela ligado, o foco vai para ele (nos dois sentidos).
     val pageDescription = stringResource(R.string.workout_page_announcement, position + 1, total, item.name)
+    val header = remember { FocusRequester() }
+    val context = LocalContext.current
+    LaunchedEffect(isShown, focusHeaderOnShow) {
+        val screenReader = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        if (isShown && focusHeaderOnShow && screenReader) {
+            withFrameNanos {}
+            header.requestFocus()
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .semantics {
-                isTraversalGroup = true
-                contentDescription = pageDescription
-            }
+            .semantics { isTraversalGroup = true }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.l, vertical = Spacing.m)
             .testTag("workout_page_${item.id}"),
@@ -491,7 +508,12 @@ private fun ExercisePage(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
-                .semantics { heading() }
+                .semantics {
+                    heading()
+                    contentDescription = pageDescription
+                }
+                .focusRequester(header)
+                .focusable()
                 .testTag("workout_block_${item.id}"),
         )
         Text(
