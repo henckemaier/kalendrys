@@ -169,7 +169,8 @@ class WorkoutScreensTest {
         assertTrue(skip.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= 48.dp)
 
         val clockNode = compose.onNodeWithTag("workout_rest_clock").fetchSemanticsNode().config
-        assertEquals(listOf("Faltam 1 min de descanso"), clockNode[SemanticsProperties.ContentDescription])
+        // 14.13 (V2): o cartão mostra só "DESCANSO"; o nome do exercício vai na leitura do tempo.
+        assertEquals(listOf("Descanso · Supino, Faltam 1 min de descanso"), clockNode[SemanticsProperties.ContentDescription])
         assertNull("o tempo não é anunciado a cada segundo", clockNode.getOrNull(SemanticsProperties.LiveRegion))
 
         val announcement = compose.onNodeWithTag("workout_rest_announcement")
@@ -219,6 +220,33 @@ class WorkoutScreensTest {
         setBox(supino, 1).performClick()
         waitFor { text().isNotEmpty() }
         assertEquals("Descanso de 25 s começou", text())
+    }
+
+    @Test
+    fun `o anuncio diz a duracao pelos dados gravados, mesmo com o relogio andando antes do efeito (R4 da 14_13)`() {
+        val (sessionId, supino, _) = showSession(supinoRest = 25)
+        val announcement = compose.onNodeWithTag("workout_rest_announcement")
+        fun text() = announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+
+        // Marca e, antes de a tela ver a marcação, o relógio anda 2 s: o que falta seria 23 s.
+        compose.mainClock.autoAdvance = false
+        setBox(supino, 1).performClick()
+        waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.size == 1 }
+        clock.advanceBy(Duration.ofSeconds(2))
+        compose.mainClock.autoAdvance = true
+
+        waitFor { text().isNotEmpty() }
+        assertEquals("Descanso de 25 s começou", text())
+    }
+
+    @Test
+    fun `o anuncio do descanso existe para o leitor mas fica fora da vista (R1e da 14_13)`() {
+        val (_, supino, _) = showSession()
+        setBox(supino, 1).performClick()
+        val announcement = compose.onNodeWithTag("workout_rest_announcement", useUnmergedTree = true)
+        waitFor { announcement.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString() == "Descanso de 1 min começou" }
+        val bounds = announcement.fetchSemanticsNode().boundsInRoot
+        assertTrue("o anúncio ocupa no máximo 1dp na tela: $bounds", bounds.width <= 4f && bounds.height <= 4f)
     }
 
     @Test
@@ -293,7 +321,7 @@ class WorkoutScreensTest {
         waitFor { runBlocking { testDb.db.workoutDao().setsOf(sessionId) }.size == 3 }
 
         waitFor { position() == "Exercício 2 de 2" }
-        waitFor { compose.onAllNodes(hasText("Supino concluído")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { compose.onAllNodes(hasText("Concluído: Supino")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(
             LiveRegionMode.Polite,
             compose.onNodeWithTag("workout_completed").fetchSemanticsNode().config[SemanticsProperties.LiveRegion],
@@ -311,7 +339,7 @@ class WorkoutScreensTest {
             waitFor { setBox(supino, n).state() == "feita" }
         }
 
-        waitFor { compose.onAllNodes(hasText("Supino concluído")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { compose.onAllNodes(hasText("Concluído: Supino")).fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals("Exercício 1 de 2", position())
     }
@@ -336,7 +364,7 @@ class WorkoutScreensTest {
         // A tabela mostra "21" com "kg" embaixo (A2 da T2); o leitor lê o peso inteiro.
         waitFor {
             compose.onNodeWithTag("workout_set_${supino}_1_load", useUnmergedTree = true).fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() == "21kg"
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() == "Peso da série 1: 21kg"
         }
 
         setBox(supino, 1).performClick()

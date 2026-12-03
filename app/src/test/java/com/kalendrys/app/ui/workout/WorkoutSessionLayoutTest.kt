@@ -153,19 +153,44 @@ class WorkoutSessionLayoutTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-port")
-    fun `320dp fonte 2_0 - descanso em faixa com o nome na leitura do tempo, serie da vez a vista e marcavel`() {
+    fun `320dp fonte 2_0 - nada cortado - tempo inteiro, setas, topo em duas linhas, serie da vez a vista e marcavel (R1 da 14_13)`() {
         val ids = showResting(fontScale = 2f)
 
+        // R1a: o tempo tem a largura dele (uma linha, sem corte) e "+30 s" e "Pular" descem para baixo dele.
         val clock = bounds("workout_rest_clock")
         val extend = buttonBounds("Mais 30 segundos de descanso")
         val skip = buttonBounds("Pular o descanso")
-        assertTrue("faixa: os botões na linha do tempo", extend.top < clock.bottom && skip.top < clock.bottom)
-        assertTrue(compose.onAllNodes(hasTestTag("workout_rest_title"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals("o tempo numa linha", 1, lineCount("workout_rest_clock"))
+        assertTrue("o tempo não é cortado", !ellipsized("workout_rest_clock"))
+        assertTrue("os botões descem para baixo do tempo", extend.top >= clock.bottom && skip.top >= clock.bottom)
         val description = compose.onNodeWithTag("workout_rest_clock").fetchSemanticsNode()
             .config[SemanticsProperties.ContentDescription].joinToString()
-        assertTrue("o nome segue na leitura do tempo: $description", description.startsWith("Descanso · Supino reto com barra e pegada média"))
+        assertTrue("o nome do exercício na leitura do tempo: $description", description.startsWith("Descanso · Supino reto com barra e pegada média"))
+
+        // R1b: Anterior e Próximo viram só a seta, com 48dp e o nome para o leitor.
+        for ((tag, name) in listOf("workout_previous" to "Anterior", "workout_next" to "Próximo")) {
+            val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+            assertEquals(listOf(name), node.config[SemanticsProperties.ContentDescription])
+            assertTrue("$tag sem rótulo visível", compose.onAllNodes(hasText(name), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+            assertTrue("$tag com 48dp", node.boundsInRoot.height >= with(compose.density) { 48.dp.toPx() } - 1f)
+        }
+
+        // R1c: o topo em duas linhas - a posição embaixo do sair, inteira numa linha.
+        val exit = bounds("workout_exit")
+        val position = bounds("workout_position")
+        assertTrue("a posição embaixo da linha do sair", position.top >= exit.bottom)
+        assertEquals("posição inteira numa linha", 1, lineCount("workout_position"))
+        assertTrue("o nome do treino numa linha", lineCount("workout_routine_name") == 1)
 
         assertCurrentSetVisibleAndMarkable(ids)
+    }
+
+    private fun ellipsized(tag: String): Boolean {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.single()
+        return (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
     }
 
     @Test
@@ -176,7 +201,7 @@ class WorkoutSessionLayoutTest {
         val clock = bounds("workout_rest_clock")
         val extend = buttonBounds("Mais 30 segundos de descanso")
         assertTrue("os botões ficam ao lado do tempo", extend.top < clock.bottom && extend.left >= clock.right)
-        assertEquals("o nome do exercício numa linha só", 1, lineCount("workout_rest_title"))
+        assertEquals("o rótulo DESCANSO numa linha só", 1, lineCount("workout_rest_title"))
 
         assertCurrentSetVisibleAndMarkable(ids)
     }

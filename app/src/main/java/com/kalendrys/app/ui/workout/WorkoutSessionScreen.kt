@@ -3,6 +3,13 @@ package com.kalendrys.app.ui.workout
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +72,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -183,8 +189,6 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
         }
     }
     val compactHeight = isCompactHeight(windowHeightDp())
-    val configuration = LocalConfiguration.current
-    val narrowForFont = configuration.screenWidthDp / LocalDensity.current.fontScale < NARROW_FOR_FONT_DP
 
     AppScaffold(
         topBar = {
@@ -203,7 +207,6 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
                 pagerState = pagerState,
                 completed = completed,
                 oneBand = compactHeight,
-                restAsStrip = compactHeight || narrowForFont,
                 onPrevious = { goTo(pagerState.currentPage - 1) },
                 onNext = { goTo(pagerState.currentPage + 1) },
             )
@@ -219,6 +222,8 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
             val exercise = state.exercises[page]
             ExercisePage(
                 exercise = exercise,
+                position = page,
+                total = state.exercises.size,
                 landscape = compactHeight,
                 isShown = pagerState.settledPage == page,
                 onOpenGuide = { guideFor = exercise.item.id },
@@ -249,8 +254,10 @@ private fun OpenSession(state: WorkoutSessionViewModel.UiState, viewModel: Worko
 }
 
 /**
- * O topo (14.2): sair, o nome do treino e "Exercício n de N" (sem [position], só o nome), "Concluir" e o menu
- * com "Descartar treino". Os textos do meio quebram linha em vez de cortar (320dp com fonte 2.0).
+ * O topo (14.2 e 14.13): sair, o nome do treino, "Exercício n de N", "Concluir" e o menu com "Descartar treino".
+ * Cabendo, numa linha com o nome e a posição no meio; não cabendo "Exercício n de N" inteiro numa linha (320dp
+ * com fonte 2.0), em DUAS: em cima sair, "Concluir" e o menu; embaixo, na largura toda, o nome (uma linha, com
+ * reticências) e a posição inteira (R1c). "Concluir" vira botão cheio quando não falta série (R2).
  */
 @Composable
 private fun SessionTopBar(
@@ -261,76 +268,123 @@ private fun SessionTopBar(
     onDiscard: (() -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Spacing.xs),
-            ) {
-                IconButton(onClick = onExit, modifier = Modifier.testTag("workout_exit")) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.workout_exit))
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+    val positionText = position?.let { stringResource(R.string.workout_position, it + 1, state.exercises.size) }
+    val finishText = stringResource(R.string.workout_finish_short)
+    val measurer = rememberTextMeasurer()
+    val positionStyle = MaterialTheme.typography.titleSmall
+    val finishStyle = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    Surface(color = MaterialTheme.colorScheme.background) {
+        BoxWithConstraints(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            // O meio de uma linha só: a largura menos sair e menu (48 cada), as margens e o "Concluir".
+            val finishWidth = with(density) { measurer.measure(finishText, finishStyle).size.width.toDp() } + FINISH_PADDING * 2
+            val middle = maxWidth - 48.dp * 2 - Spacing.xs * 2 - finishWidth
+            val positionWidth = positionText?.let { with(density) { measurer.measure(it, positionStyle).size.width.toDp() } } ?: 0.dp
+            val twoLines = positionText != null && positionWidth > middle
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .weight(1f)
-                        .semantics(mergeDescendants = true) { heading() },
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = Spacing.xs),
                 ) {
-                    Text(
-                        text = state.session?.routineName ?: stringResource(R.string.workout_tab_title),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                    IconButton(onClick = onExit, modifier = Modifier.testTag("workout_exit")) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.workout_exit))
+                    }
+                    if (twoLines) {
+                        Box(modifier = Modifier.weight(1f))
+                    } else {
+                        TopTitle(state, position, positionText, Alignment.CenterHorizontally, Modifier.weight(1f))
+                    }
+                    if (state.isOpen) FinishButton(state, finishText, onFinish)
+                    if (onDiscard != null) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.workout_more))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.workout_discard)) },
+                                    onClick = {
+                                        menu = false
+                                        onDiscard()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (twoLines) {
+                    TopTitle(
+                        state, position, positionText, Alignment.Start,
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.l)
+                            .padding(bottom = Spacing.xs),
                     )
-                    if (position != null) {
-                        // 14.4: ao mudar de página o leitor anuncia "Exercício 2 de 8" e o nome (região viva).
-                        val announcement = stringResource(
-                            R.string.workout_page_announcement, position + 1, state.exercises.size,
-                            state.exercises.getOrNull(position)?.item?.name.orEmpty(),
-                        )
-                        Text(
-                            text = stringResource(R.string.workout_position, position + 1, state.exercises.size),
-                            style = MaterialTheme.typography.titleSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .semantics {
-                                    contentDescription = announcement
-                                    liveRegion = LiveRegionMode.Polite
-                                }
-                                .testTag("workout_position"),
-                        )
-                    }
                 }
-                if (state.isOpen) {
-                    TextButton(
-                        onClick = onFinish,
-                        enabled = state.canFinish,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("workout_finish"),
-                    ) { Text(stringResource(R.string.workout_finish_short), fontWeight = FontWeight.SemiBold) }
-                }
-                if (onDiscard != null) {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.workout_more))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_discard)) },
-                                onClick = {
-                                    menu = false
-                                    onDiscard()
-                                },
-                            )
-                        }
-                    }
-                }
+                if (position != null) ProgressSegments(state, position)
             }
-            if (position != null) ProgressSegments(state, position)
+        }
+    }
+}
+
+/** O nome do treino (uma linha, com reticências) e "Exercício n de N" inteiro, que o leitor lê com o nome do exercício. */
+@Composable
+private fun TopTitle(
+    state: WorkoutSessionViewModel.UiState,
+    position: Int?,
+    positionText: String?,
+    alignment: Alignment.Horizontal,
+    modifier: Modifier,
+) {
+    Column(
+        horizontalAlignment = alignment,
+        modifier = modifier.semantics(mergeDescendants = true) { heading() },
+    ) {
+        Text(
+            text = state.session?.routineName ?: stringResource(R.string.workout_tab_title),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("workout_routine_name"),
+        )
+        if (position != null && positionText != null) {
+            // 14.4: ao mudar de página o leitor anuncia "Exercício 2 de 8" e o nome (região viva).
+            val announcement = stringResource(
+                R.string.workout_page_announcement, position + 1, state.exercises.size,
+                state.exercises.getOrNull(position)?.item?.name.orEmpty(),
+            )
+            Text(
+                text = positionText,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier
+                    .semantics {
+                        contentDescription = announcement
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                    .testTag("workout_position"),
+            )
+        }
+    }
+}
+
+/** "Concluir": de texto enquanto falta série; cheio quando não falta nenhuma (14.13, R2). */
+@Composable
+private fun FinishButton(state: WorkoutSessionViewModel.UiState, text: String, onFinish: () -> Unit) {
+    val modifier = Modifier
+        .heightIn(min = 48.dp)
+        .testTag("workout_finish")
+    val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = FINISH_PADDING)
+    if (state.allDone) {
+        Button(onClick = onFinish, enabled = state.canFinish, contentPadding = padding, modifier = modifier) {
+            Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    } else {
+        TextButton(onClick = onFinish, enabled = state.canFinish, contentPadding = padding, modifier = modifier) {
+            Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -373,6 +427,8 @@ private fun ProgressSegments(state: WorkoutSessionViewModel.UiState, position: I
 @Composable
 private fun ExercisePage(
     exercise: WorkoutSessionViewModel.ExerciseState,
+    position: Int,
+    total: Int,
     landscape: Boolean,
     isShown: Boolean,
     onOpenGuide: () -> Unit,
@@ -417,9 +473,15 @@ private fun ExercisePage(
             modifier = modifier,
         )
     }
+    // R7 (14.13): o foco que entra na página depois da troca lê o exercício, não um "Página" sem nome.
+    val pageDescription = stringResource(R.string.workout_page_announcement, position + 1, total, item.name)
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .semantics {
+                isTraversalGroup = true
+                contentDescription = pageDescription
+            }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.l, vertical = Spacing.m)
             .testTag("workout_page_${item.id}"),
@@ -451,8 +513,9 @@ private fun ExercisePage(
 }
 
 /**
- * O cartão do guia (14.2). Na T2, sem o desenho (entra na T3): o começo do "Como fazer" do exercício e o botão
- * que abre o guia completo; sem guia, o convite para escrever um.
+ * O cartão do guia (14.2 e 14.13, R5/V4). Na T2, sem o desenho (entra na T3, com os pontos de passo): o começo
+ * do "Como fazer" do exercício, sem título repetido, e o botão "Como fazer" com o ícone de informação, que abre
+ * o guia completo; sem guia, o convite para escrever um.
  */
 @Composable
 private fun HowToCard(guide: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -465,27 +528,23 @@ private fun HowToCard(guide: String, onOpen: () -> Unit, modifier: Modifier = Mo
             .fillMaxWidth()
             .testTag("workout_how_to_card"),
     ) {
-        Column(modifier = Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.workout_how_to),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(
-                    onClick = onOpen,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("workout_how_to_open"),
-                ) { Text(stringResource(R.string.workout_how_to)) }
-            }
+        Column(modifier = Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(
                 text = guide.ifBlank { stringResource(R.string.workout_how_to_empty) },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = HOW_TO_PREVIEW_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
+            OutlinedButton(
+                onClick = onOpen,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .heightIn(min = 48.dp)
+                    .testTag("workout_how_to_open"),
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.workout_how_to), modifier = Modifier.padding(start = Spacing.s))
+            }
         }
     }
 }
@@ -502,7 +561,6 @@ private fun SessionBottomBar(
     pagerState: PagerState,
     completed: String?,
     oneBand: Boolean,
-    restAsStrip: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
@@ -524,12 +582,14 @@ private fun SessionBottomBar(
         restKey = session?.restExerciseId?.let { id -> "$id-${state.exercises.firstOrNull { it.item.id == id }?.done?.size}" },
         running = running,
         restEndsAt = restEndsAt,
+        restStartedAt = state.restStartedAt,
     )
     val remaining = restEndsAt?.let { RestTimer.remainingMillis(it, now) } ?: 0L
     val total = maxOf((state.restExerciseSeconds ?: 0) * 1000L, remaining)
     val fraction = if (total > 0) remaining.toFloat() / total else 0f
 
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, modifier = Modifier.testTag("workout_bottom_bar")) {
+    // V5 (14.13): a faixa de baixo tem o fundo da página.
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("workout_bottom_bar")) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
             modifier = Modifier
@@ -538,20 +598,24 @@ private fun SessionBottomBar(
                 .padding(horizontal = Spacing.l, vertical = Spacing.s),
         ) {
             if (completed != null) CompletedPill(completed, Modifier.align(Alignment.CenterHorizontally))
-            // Sempre presente (vazio sem aviso): o leitor anuncia quando o texto muda.
-            Text(
-                text = announcement,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .testTag("workout_rest_announcement")
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            // Só para o leitor de tela (14.13, R1e/V3): sempre presente (vazio sem aviso), anunciado quando o texto
+            // muda, mas fora da vista: uma área de 1dp, recortada, com o texto transparente.
+            Box(modifier = Modifier.size(1.dp).clipToBounds()) {
+                Text(
+                    text = announcement,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .testTag("workout_rest_announcement")
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             val hasPrevious = pagerState.currentPage > 0
             val hasNext = pagerState.currentPage < state.exercises.size - 1
             val rest = @Composable { modifier: Modifier ->
                 if (running && restEndsAt != null) {
-                    if (restAsStrip) {
+                    // Janela baixa: faixa. Senão o cartão, que garante a largura do tempo (R1a).
+                    if (oneBand) {
                         RestStrip(state.restExerciseName, remaining, viewModel::extendRest, viewModel::skipRest, modifier)
                     } else {
                         RestCard(state.restExerciseName, remaining, fraction, viewModel::extendRest, viewModel::skipRest, modifier)
@@ -561,15 +625,12 @@ private fun SessionBottomBar(
             if (oneBand) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.weight(1f)) { rest(Modifier.fillMaxWidth()) }
-                    PreviousButton(hasPrevious, onPrevious, Modifier)
-                    NextButton(hasNext, onNext, Modifier)
+                    PreviousButton(hasPrevious, iconOnly = false, onPrevious, Modifier)
+                    NextButton(hasNext, iconOnly = false, onNext, Modifier)
                 }
             } else {
                 rest(Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    PreviousButton(hasPrevious, onPrevious, Modifier.weight(1f))
-                    NextButton(hasNext, onNext, Modifier.weight(1f))
-                }
+                NavigationRow(hasPrevious, hasNext, onPrevious, onNext)
             }
         }
     }
@@ -597,32 +658,58 @@ private fun CompletedPill(name: String, modifier: Modifier) {
     }
 }
 
+/**
+ * "Anterior" e "Próximo" lado a lado. Se algum rótulo não cabe inteiro numa linha na sua metade (320dp com
+ * fonte 2.0), os dois viram só a seta, com 48dp e o nome para o leitor de tela (14.13, R1b).
+ */
 @Composable
-private fun PreviousButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun NavigationRow(hasPrevious: Boolean, hasNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    val labels = listOf(stringResource(R.string.workout_previous), stringResource(R.string.workout_next))
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val half = (maxWidth - Spacing.s) / 2
+        // Conteúdo do botão: margens (24 + 24), seta (24) e o espaço entre seta e texto (8).
+        val room = half - NAV_CHROME
+        val iconOnly = labels.any { with(density) { measurer.measure(it, style).size.width.toDp() } > room }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            PreviousButton(hasPrevious, iconOnly, onPrevious, Modifier.weight(1f))
+            NextButton(hasNext, iconOnly, onNext, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PreviousButton(enabled: Boolean, iconOnly: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val label = stringResource(R.string.workout_previous)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(24.dp),
         modifier = modifier
             .heightIn(min = 48.dp)
+            .semantics { if (iconOnly) contentDescription = label }
             .testTag("workout_previous"),
     ) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
-        Text(stringResource(R.string.workout_previous), maxLines = 1)
+        if (!iconOnly) Text(label, maxLines = 1)
     }
 }
 
 @Composable
-private fun NextButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun NextButton(enabled: Boolean, iconOnly: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val label = stringResource(R.string.workout_next)
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(24.dp),
         modifier = modifier
             .heightIn(min = 48.dp)
+            .semantics { if (iconOnly) contentDescription = label }
             .testTag("workout_next"),
     ) {
-        Text(stringResource(R.string.workout_next), maxLines = 1)
+        if (!iconOnly) Text(label, maxLines = 1)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
 }
@@ -667,7 +754,7 @@ private fun KeepScreenOn() {
  * fim (foi a pessoa). Entre os dois, o texto fica parado: nada é anunciado a cada segundo.
  */
 @Composable
-private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEndsAt: Long?): String {
+private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEndsAt: Long?, restStartedAt: Long?): String {
     var text by rememberSaveable { mutableStateOf("") }
     // O descanso cujo início já foi anunciado e cujo fim ainda não. Sai quando ele acaba (fim anunciado)
     // ou é cancelado (sem descanso gravado): marcar, desmarcar e marcar de novo a mesma série dá a mesma
@@ -676,6 +763,7 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEnd
     val resources = LocalResources.current
     val clock = LocalAppClock.current
     val endsAt by rememberUpdatedState(restEndsAt)
+    val startedAt by rememberUpdatedState(restStartedAt)
     val ended = stringResource(R.string.workout_rest_ended)
     LaunchedEffect(restKey, running) {
         when {
@@ -689,7 +777,11 @@ private fun rememberRestAnnouncement(restKey: String?, running: Boolean, restEnd
                 val now = clock.nowMillis()
                 if (end == null || !RestTimer.isRunning(end, now)) return@LaunchedEffect
                 announcedKey = restKey
-                val seconds = (RestTimer.remainingMillis(end, now) + 999) / 1000
+                // R4 (14.13): a duração pelos dados - o fim gravado menos a hora da série que abriu o descanso. Sem
+                // ela (não devia faltar), o que falta no relógio lido agora.
+                val start = startedAt
+                val millis = if (start != null && start <= end) end - start else RestTimer.remainingMillis(end, now)
+                val seconds = (millis + 999) / 1000
                 text = resources.getString(R.string.workout_rest_started, resources.restDurationLabel(seconds))
             }
             !running && restKey == announcedKey -> {
@@ -715,7 +807,8 @@ private fun RestCard(
     onSkip: () -> Unit,
     modifier: Modifier,
 ) {
-    val remainingDescription = stringResource(R.string.workout_rest_remaining, restDurationLabel((remainingMillis + 999) / 1000))
+    val remaining = stringResource(R.string.workout_rest_remaining, restDurationLabel((remainingMillis + 999) / 1000))
+    val remainingDescription = exerciseName?.let { "${stringResource(R.string.workout_rest_title, it)}, $remaining" } ?: remaining
     val colors = MaterialTheme.colorScheme
     Surface(
         color = colors.inverseSurface,
@@ -729,10 +822,11 @@ private fun RestCard(
                 contents = listOf(
                     {
                         Text(
-                            text = exerciseName?.let { stringResource(R.string.workout_rest_title, it) } ?: stringResource(R.string.workout_rest_label),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = stringResource(R.string.workout_rest_label).uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.inversePrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("workout_rest_title"),
                         )
                     },
@@ -742,9 +836,10 @@ private fun RestCard(
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            // A descrição substitui o texto na leitura (nome e o que falta); o texto segue medível.
                             modifier = Modifier
                                 .testTag("workout_rest_clock")
-                                .clearAndSetSemantics { contentDescription = remainingDescription },
+                                .semantics { contentDescription = remainingDescription },
                         )
                     },
                     { ExtendRestButton(onExtend) },
@@ -792,7 +887,7 @@ private fun RestCard(
                     }
                 }
             }
-            RestBar(fraction, Modifier.padding(top = Spacing.s))
+            RestBar(fraction, colors.inversePrimary, Modifier.padding(top = Spacing.s))
         }
     }
 }
@@ -841,8 +936,7 @@ private fun RestStrip(
 
 /** A barra do tempo do descanso (decorativa: o tempo é lido no relógio). */
 @Composable
-private fun RestBar(fraction: Float, modifier: Modifier) {
-    val content = LocalContentColor.current
+private fun RestBar(fraction: Float, content: Color, modifier: Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -898,5 +992,8 @@ private const val COMPLETED_MS = 2_600L
 /** Linhas do "Como fazer" no cartão (o guia inteiro abre no botão). */
 private const val HOW_TO_PREVIEW_LINES = 3
 
-/** Abaixo desta largura em dp "de texto" (largura / escala da fonte), o descanso vira faixa (14.4). */
-private const val NARROW_FOR_FONT_DP = 220
+/** Margem lateral do conteúdo de "Concluir". */
+private val FINISH_PADDING = 12.dp
+
+/** O que um botão de navegação ocupa além do rótulo: margens (24 + 24), seta (24) e o espaço (8). */
+private val NAV_CHROME = 80.dp

@@ -16,5 +16,5 @@
     <string name="workout_rest_label">Descanso</string>
     <string name="workout_previous">Anterior</string>
     <string name="workout_next">Próximo</string>
-    <string name="workout_exercise_completed">%1$s concluído</string>
+    <string name="workout_exercise_completed">Concluído: %1$s</string>
 </resources>
