@@ -12,12 +12,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.kalendrys.app.R
 import com.kalendrys.app.domain.guide.GuideEntry
+import com.kalendrys.app.domain.guide.GuideViewport
 import com.kalendrys.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 
@@ -121,6 +123,8 @@ data class GuideTexts(
 fun GuideContent(entry: GuideEntry, texts: GuideTexts, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         val total = entry.steps.size
+        // O mesmo quadro em todos os passos (ADR-0005 14.1): o boneco não pula de um para o outro.
+        val viewport = remember(entry) { GuideViewport.of(entry) }
         entry.steps.forEachIndexed { index, step ->
             val title = stringResource(R.string.guide_step_title, index + 1, total)
             val sentence = texts.steps.getOrNull(index)?.let { stringResource(it) }.orEmpty()
@@ -131,7 +135,7 @@ fun GuideContent(entry: GuideEntry, texts: GuideTexts, modifier: Modifier = Modi
                     .semantics(mergeDescendants = true) {},
             ) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                GuideFigure(pose = step.pose, highlight = step.highlight)
+                GuideFigure(pose = step.pose, highlight = step.highlight, viewport = viewport)
                 Text(sentence, style = MaterialTheme.typography.bodyLarge)
             }
         }
