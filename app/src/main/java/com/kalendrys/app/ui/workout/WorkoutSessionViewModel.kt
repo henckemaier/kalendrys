@@ -93,9 +93,17 @@ class WorkoutSessionViewModel(
         val session: WorkoutSession? = null,
         val exercises: List<ExerciseState> = emptyList(),
         val doneSets: Int = 0,
+        /**
+         * Quando foi marcada a série que abriu o descanso gravado (a última feita do exercício do descanso):
+         * a duração anunciada é o fim gravado menos isto (14.13, R4), um dado gravado, não o relógio.
+         */
+        val restStartedAt: Long? = null,
     ) {
         val isOpen: Boolean get() = session != null && session.finishedAt == null
         val canFinish: Boolean get() = isOpen && doneSets > 0
+
+        /** Nenhuma série falta em nenhum exercício: "Concluir" ganha destaque (14.13, R2). */
+        val allDone: Boolean get() = exercises.isNotEmpty() && exercises.all { it.isComplete }
 
         /** A página ao abrir: a do primeiro exercício com série a fazer (14.3), ou a primeira. */
         val startPage: Int get() = exercises.indexOfFirst { !it.isComplete }.coerceAtLeast(0)
@@ -135,6 +143,7 @@ class WorkoutSessionViewModel(
                     session = s,
                     exercises = items.map { item -> exerciseState(item, sets, last, draft) },
                     doneSets = sets.size,
+                    restStartedAt = s.restExerciseId?.let { id -> sets.filter { it.exerciseId == id }.maxOfOrNull { it.doneAt } },
                 )
             }
         }
