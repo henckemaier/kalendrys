@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kalendrys.app.domain.guide.GuideCatalog
+import com.kalendrys.app.domain.guide.View
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -59,6 +60,30 @@ class GuideTextsTest {
             assertEquals("${entry.key}: erros", section(sheet, "Erros comuns"), texts.errors.map(context::getString))
         }
     }
+
+    @Test
+    fun `a chave, a vista e os acessorios sao os da ficha`() {
+        val props = mapOf("halter" to "Dumbbell", "banco reto" to "FlatBench", "cadeira de máquina" to "MachineChair")
+        for (entry in GuideCatalog.entries) {
+            val sheet = sheet(entry.key)
+            assertEquals("${entry.key}: chave", entry.key, field(sheet, "Chave").trim('`'))
+            val view = when (field(sheet, "Vista")) {
+                "de lado" -> View.SIDE
+                "de frente" -> View.FRONT
+                else -> null
+            }
+            assertEquals("${entry.key}: vista", view, entry.view)
+            val expected = field(sheet, "Acessórios").split(",").map { name ->
+                props[name.trim()] ?: error("${entry.key}: acessório '${name.trim()}' sem tipo no motor")
+            }.toSet()
+            val used = entry.steps.flatMap { step -> step.pose.props.map { it::class.simpleName!! } }.toSet()
+            assertEquals("${entry.key}: acessórios", expected, used)
+        }
+    }
+
+    /** O valor de "- **[name]:** valor" na ficha. */
+    private fun field(sheet: String, name: String): String =
+        Regex("""^- \*\*$name:\*\* (.+)$""", RegexOption.MULTILINE).find(sheet)!!.groupValues[1].trim()
 
     @Test
     fun `nao ha texto de exercicio fora do catalogo`() {

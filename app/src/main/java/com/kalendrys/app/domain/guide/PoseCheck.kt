@@ -62,7 +62,8 @@ object PoseLimits {
  * - cada articulação dentro da faixa da vista ([PoseLimits.of]);
  * - nenhum ponto abaixo do chão nem fora do quadro (cabeça e halter com o raio);
  * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo; sentado na máquina tem o
- *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho;
+ *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho; sentado no banco tem o quadril
+ *   no tampo, dentro do comprimento dele;
  * - EQUILÍBRIO (14.1): em pose cujo ÚNICO apoio são os pés, o centro de massa cai entre o calcanhar e a
  *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada;
  * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado, e o rolo
@@ -146,6 +147,15 @@ object PoseCheck {
                     if (abs(point.y - surface) > TOLERANCE) add("$name fora do tampo do banco (y=${point.y})")
                     if (point.x < bench.left || point.x > bench.right) add("$name fora do comprimento do banco (x=${point.x})")
                 }
+            }
+        }
+        if (Support.SEATED_ON_BENCH in pose.supports) {
+            if (bench == null) {
+                add("sentado no banco sem banco")
+            } else {
+                val surface = bench.top + Skeleton.BACK_OFFSET
+                if (abs(p.hip.y - surface) > TOLERANCE) add("sentado: quadril fora do tampo do banco (y=${p.hip.y})")
+                if (p.hip.x < bench.left || p.hip.x > bench.right) add("sentado: quadril fora do comprimento do banco (x=${p.hip.x})")
             }
         }
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()

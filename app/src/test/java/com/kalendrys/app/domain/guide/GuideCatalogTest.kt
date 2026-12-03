@@ -31,7 +31,7 @@ class GuideCatalogTest {
     fun `os quatro do portao 2, com o nome exato do app e a vista`() {
         assertEquals(
             listOf("supino_reto_halteres", "levantamento_terra_romeno_halteres", "elevacao_lateral", "cadeira_extensora"),
-            GuideCatalog.entries.map { it.key },
+            GuideCatalog.entries.take(4).map { it.key },
         )
         GuideCatalog.entries.forEach { e -> e.steps.forEach { assertEquals("${e.key}: vista do passo", e.view, it.pose.view) } }
         val bench = GuideCatalog.find("supino_reto_halteres")!!
@@ -48,6 +48,160 @@ class GuideCatalogTest {
         assertEquals("Cadeira extensora", machine.name)
         assertEquals(View.SIDE, machine.view)
         assertNull(GuideCatalog.find("nao_existe"))
+    }
+
+    // ---- B3, lote 1 (ADR-0005 14.17) ----
+
+    private val lot1 = listOf(
+        "rosca_direta", "rosca_martelo", "rosca_alternada",
+        "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
+    )
+
+    private fun entry(key: String) = GuideCatalog.find(key)!!
+
+    @Test
+    fun `lote 1 - os seis depois dos quatro, com nome, vista, lados e tres passos`() {
+        assertEquals(lot1, GuideCatalog.entries.drop(4).map { it.key })
+        val names = mapOf(
+            "rosca_direta" to "Rosca direta",
+            "rosca_martelo" to "Rosca martelo",
+            "rosca_alternada" to "Rosca alternada",
+            "supino_halteres_pegada_neutra" to "Supino com halteres pegada neutra",
+            "triceps_testa_halteres" to "Tríceps testa com halteres",
+            "triceps_frances_halter" to "Tríceps francês com halter",
+        )
+        for (key in lot1) {
+            val e = entry(key)
+            assertEquals(names[key], e.name)
+            assertEquals("$key: vista", View.SIDE, e.view)
+            assertEquals("$key: passos", 3, e.steps.size)
+            assertEquals("$key: um lado só só na alternada", key != "rosca_alternada", e.bilateral)
+            // Ida e volta: o último passo é o primeiro.
+            assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
+        }
+    }
+
+    /**
+     * Critério 4 da 14.17: só o que a ficha diz que se move muda entre os passos; o resto (quadril, tronco,
+     * pescoço, cada ângulo de cada lado, apoios e acessórios) é igual em todos.
+     */
+    @Test
+    fun `lote 1 - so as articulacoes que a ficha move mudam entre os passos`() {
+        val moving = mapOf(
+            "rosca_direta" to setOf("NEAR elbow", "FAR elbow"),
+            "rosca_martelo" to setOf("NEAR elbow", "FAR elbow"),
+            "rosca_alternada" to setOf("NEAR elbow"),
+            "supino_halteres_pegada_neutra" to setOf("NEAR shoulder", "FAR shoulder", "NEAR elbow", "FAR elbow"),
+            "triceps_testa_halteres" to setOf("NEAR elbow", "FAR elbow"),
+            "triceps_frances_halter" to setOf("NEAR elbow", "FAR elbow"),
+        )
+        for (key in lot1) {
+            val poses = entry(key).steps.map { it.pose }
+            fun values(pose: Pose): Map<String, Any> = buildMap {
+                put("hip", pose.hip)
+                put("trunk", pose.trunk)
+                put("neck", pose.neck)
+                put("supports", pose.supports)
+                put("props", pose.props)
+                for (side in Side.entries) {
+                    val l = pose.limbs(side)
+                    put("$side shoulder", l.shoulder)
+                    put("$side elbow", l.elbow)
+                    put("$side hip", l.hip)
+                    put("$side knee", l.knee)
+                    put("$side ankle", l.ankle)
+                }
+            }
+            val all = poses.map(::values)
+            val changed = all.first().keys.filter { k -> all.map { it[k] }.toSet().size > 1 }.toSet()
+            assertEquals("$key: o que muda", moving.getValue(key), changed)
+        }
+    }
+
+    @Test
+    fun `roscas - cotovelo no mesmo lugar, junto ao tronco, e em cima o halter perto do ombro`() {
+        for (key in listOf("rosca_direta", "rosca_martelo", "rosca_alternada")) {
+            val points = entry(key).steps.map { PoseGeometry.points(it.pose) }
+            // O cotovelo não sai do lugar, e fica embaixo do ombro (junto ao tronco).
+            assertEquals("$key: cotovelo parado", 1, points.map { it.near.elbow }.toSet().size)
+            assertEquals("$key: cotovelo junto ao tronco", points[0].shoulder.x, points[0].near.elbow.x, 1e-9)
+            assertEquals("$key: braços estendidos no início", 0.0, entry(key).steps[0].pose.near.elbow, 0.0)
+            val top = points[1]
+            assertTrue("$key: halter longe do ombro", top.near.hand.distanceTo(top.shoulder) < 0.15)
+            assertTrue("$key: halter na frente do corpo", top.near.hand.x > top.shoulder.x)
+            // Tronco reto e vertical.
+            entry(key).steps.forEach { assertEquals(0.0, it.pose.trunk, 0.0) }
+        }
+    }
+
+    @Test
+    fun `rosca alternada - lados separados, o de tras estendido e igual em todos os passos`() {
+        val e = entry("rosca_alternada")
+        assertEquals(false, e.bilateral)
+        val far = e.steps.map { it.pose.far }.toSet()
+        assertEquals("lado parado igual em todos os passos", 1, far.size)
+        assertEquals("o de trás estendido", 0.0, far.single().elbow, 0.0)
+        val up = e.steps[1].pose
+        assertTrue("um braço de cada vez", up.near != up.far)
+        assertEquals(e.steps[0].pose.near, e.steps[0].pose.far)
+    }
+
+    @Test
+    fun `supino pegada neutra - embaixo antebraco vertical, cotovelo acima do tampo e perto do corpo`() {
+        val e = entry("supino_halteres_pegada_neutra")
+        val down = PoseGeometry.points(e.steps[1].pose)
+        assertEquals("antebraço vertical", down.near.elbow.x, down.near.hand.x, 1e-6)
+        assertTrue(down.near.hand.y > down.near.elbow.y)
+        val top = e.steps[1].pose.props.filterIsInstance<Prop.FlatBench>().single().top
+        assertTrue("cotovelo dentro do banco (y = ${down.near.elbow.y})", down.near.elbow.y > top)
+        // Perto do corpo: o braço quase na linha do tronco (deitado, o tronco é horizontal).
+        assertTrue("cotovelo longe do tronco", kotlin.math.abs(down.near.elbow.y - down.shoulder.y) < 0.03)
+        assertEquals(0.0, e.steps[0].pose.near.elbow, 0.0)
+        e.steps.forEach { assertTrue(Support.BACK_ON_BENCH in it.pose.supports && Support.FEET_ON_FLOOR in it.pose.supports) }
+    }
+
+    @Test
+    fun `triceps testa - braco parado apontando para cima e embaixo o halter ao lado da cabeca`() {
+        val e = entry("triceps_testa_halteres")
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        assertEquals("cotovelo parado", 1, points.map { it.near.elbow }.toSet().size)
+        val p = points[1]
+        // O cotovelo aponta para cima: bem acima do ombro, quase na vertical dele.
+        assertTrue("cotovelo para cima", p.near.elbow.y - p.shoulder.y > 0.15)
+        assertTrue("cotovelo quase na vertical do ombro", kotlin.math.abs(p.near.elbow.x - p.shoulder.x) < 0.03)
+        // Halter ao lado da cabeça: perto dela, do lado da cabeça (à esquerda do ombro) e abaixo do cotovelo.
+        assertTrue("halter longe da cabeça", p.near.hand.distanceTo(p.headCenter) < 0.15)
+        assertTrue("halter do lado da cabeça", p.near.hand.x < p.shoulder.x)
+        assertTrue("halter abaixo do cotovelo", p.near.hand.y < p.near.elbow.y)
+        // Em cima, acima do peito com os braços estendidos.
+        assertEquals(0.0, e.steps[0].pose.near.elbow, 0.0)
+        assertTrue(points[0].near.hand.y > points[0].near.elbow.y)
+    }
+
+    @Test
+    fun `triceps frances - sentado no banco, cotovelos para cima perto da cabeca e o halter atras dela`() {
+        val e = entry("triceps_frances_halter")
+        e.steps.forEach {
+            assertEquals(setOf(Support.SEATED_ON_BENCH, Support.FEET_ON_FLOOR), it.pose.supports)
+            // Um halter só, seguro com as duas mãos: os dois braços iguais.
+            assertEquals(1, it.pose.props.filterIsInstance<Prop.Dumbbell>().size)
+            assertEquals(0.0, it.pose.trunk, 0.0)
+            assertEquals(0.0, it.pose.neck, 0.0)
+        }
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        assertEquals("cotovelo parado", 1, points.map { it.near.elbow }.toSet().size)
+        val up = points[0]
+        assertTrue("halter acima da cabeça", up.near.hand.y > up.headCenter.y + Skeleton.HEAD_HALF_HEIGHT)
+        val down = points[1]
+        // Cotovelo perto da cabeça e acima dela.
+        assertTrue("cotovelo longe da cabeça", kotlin.math.abs(down.near.elbow.x - down.headCenter.x) < 0.05)
+        assertTrue("cotovelo abaixo da cabeça", down.near.elbow.y > down.headCenter.y)
+        // Halter atrás da cabeça, sem cobri-la, na altura dela.
+        assertTrue("halter não está atrás da cabeça", down.near.hand.x + Skeleton.DUMBBELL_EXTENT < down.headCenter.x - Skeleton.HEAD_HALF_WIDTH)
+        assertTrue("halter fora da altura da cabeça", kotlin.math.abs(down.near.hand.y - down.headCenter.y) < Skeleton.HEAD_HALF_HEIGHT)
+        // Os joelhos além da ponta do banco: a perna desce na frente dele até o chão.
+        val bench = e.steps[0].pose.props.filterIsInstance<Prop.FlatBench>().single()
+        assertTrue("joelho em cima do banco", down.near.knee.x - Skeleton.widths(View.SIDE, Segment.SHIN).start / 2 > bench.right)
     }
 
     @Test
