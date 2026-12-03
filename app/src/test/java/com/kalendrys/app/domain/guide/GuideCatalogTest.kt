@@ -402,6 +402,92 @@ class GuideCatalogTest {
         assertTrue("quadril não foi para trás", bottom.hip.x < points[0].hip.x)
     }
 
+    // ---- B3, lote 4 (ADR-0005 14.17) ----
+
+    private val lot4 = listOf("elevacao_joelhos_pendurado_espaldar", "panturrilha_unilateral_halter", "roda_abdominal")
+
+    @Test
+    fun `lote 4 - os tres depois do lote 3, com nome, vista, lados e tres passos`() {
+        assertEquals(lot4, GuideCatalog.entries.drop(16).take(3).map { it.key })
+        val names = mapOf(
+            "elevacao_joelhos_pendurado_espaldar" to "Elevação de joelhos pendurado na espaldar",
+            "panturrilha_unilateral_halter" to "Panturrilha unilateral com halter",
+            "roda_abdominal" to "Roda abdominal",
+        )
+        for (key in lot4) {
+            val e = entry(key)
+            assertEquals(names[key], e.name)
+            assertEquals("$key: vista", View.SIDE, e.view)
+            assertEquals("$key: passos", 3, e.steps.size)
+            assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
+        }
+        assertEquals(true, entry("elevacao_joelhos_pendurado_espaldar").bilateral)
+        assertEquals(false, entry("panturrilha_unilateral_halter").bilateral)
+        assertEquals(true, entry("roda_abdominal").bilateral)
+    }
+
+    /**
+     * Critério 4: só o que a ficha move muda. Na panturrilha a ponta do pé fica presa no chão e só o tornozelo se
+     * move: o corpo sobe (o quadril muda de lugar) e o braço de trás acompanha para a mão ficar na barra. Na roda,
+     * ombros e quadril se movem com os joelhos presos: o joelho dobra o que a coxa inclina.
+     */
+    @Test
+    fun `lote 4 - so o que a ficha move muda entre os passos`() {
+        assertEquals(setOf("NEAR hip", "FAR hip", "NEAR knee", "FAR knee"), changed("elevacao_joelhos_pendurado_espaldar"))
+        assertEquals(setOf("hip", "NEAR ankle", "FAR shoulder", "FAR elbow"), changed("panturrilha_unilateral_halter"))
+        assertEquals(
+            setOf("hip", "trunk", "NEAR shoulder", "FAR shoulder", "NEAR hip", "FAR hip", "NEAR knee", "FAR knee"),
+            changed("roda_abdominal"),
+        )
+    }
+
+    @Test
+    fun `elevacao de joelhos - pes no ar, bracos estendidos e em cima coxa na altura do quadril`() {
+        val e = entry("elevacao_joelhos_pendurado_espaldar")
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        for (p in points) {
+            val sole = PoseGeometry.sole(p.near.ankle, p.near.toe, p.near.toe)
+            assertTrue("pé no chão (sola y=${sole.y})", sole.y > 0.02 && p.near.heel.y > 0.02)
+        }
+        e.steps.forEach { assertEquals(0.0, it.pose.near.elbow, 0.0) }
+        val up = points[1]
+        assertEquals("coxa na altura do quadril", up.hip.y, up.near.knee.y, 1e-6)
+        assertEquals("perna na vertical", up.near.knee.x, up.near.ankle.x, 1e-6)
+        assertTrue("joelho para a frente", up.near.knee.x > up.hip.x)
+    }
+
+    @Test
+    fun `panturrilha - ponta do pe presa no chao, em cima o calcanhar alto, joelho parado e o corpo sobe`() {
+        val e = entry("panturrilha_unilateral_halter")
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        val soles = points.map { PoseGeometry.sole(it.near.ankle, it.near.toe, it.near.toe) }
+        soles.forEach { assertEquals("sola da ponta no chão", 0.0, it.y, 1e-9) }
+        assertEquals("ponta presa no mesmo lugar", soles[0].x, soles[1].x, 1e-9)
+        val heel = PoseGeometry.sole(points[1].near.ankle, points[1].near.toe, points[1].near.heel)
+        assertTrue("calcanhar baixo em cima (${heel.y})", heel.y > 0.05)
+        val flat = PoseGeometry.sole(points[0].near.ankle, points[0].near.toe, points[0].near.heel)
+        assertEquals("embaixo o pé deitado", 0.0, flat.y, 1e-9)
+        assertTrue("o corpo não subiu", points[1].hip.y > points[0].hip.y + 0.03)
+        e.steps.forEach {
+            assertEquals(5.0, it.pose.near.knee, 0.0)
+            assertEquals(0.0, it.pose.trunk, 0.0)
+        }
+    }
+
+    @Test
+    fun `roda abdominal - joelhos presos, a roda no chao, embaixo dos ombros no inicio e a frente no fim`() {
+        val e = entry("roda_abdominal")
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        assertEquals("joelhos parados", 1, points.map { Math.round(it.near.knee.x * 1e6) to Math.round(it.near.knee.y * 1e6) }.toSet().size)
+        points.forEach { assertEquals("roda no chão", Skeleton.WHEEL_RADIUS, it.near.hand.y, 1e-9) }
+        assertEquals("roda abaixo dos ombros", points[0].shoulder.x, points[0].near.hand.x, 1e-6)
+        assertTrue("roda não foi à frente", points[1].near.hand.x > points[0].near.hand.x + 0.2)
+        e.steps.forEach {
+            assertEquals(0.0, it.pose.near.elbow, 0.0)
+            assertTrue("barriga afundada (quadril ${it.pose.near.hip})", it.pose.near.hip >= 0.0)
+        }
+    }
+
     @Test
     fun `terra romeno - mesma dobra de joelho em todos os passos, quadril para tras e halteres rente as pernas`() {
         val rdl = GuideCatalog.find("levantamento_terra_romeno_halteres")!!

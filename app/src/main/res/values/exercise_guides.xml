@@ -188,4 +188,37 @@
     <string name="guide_agachamento_goblet_kettlebell_error_1">Tirar os calcanhares do chão.</string>
     <string name="guide_agachamento_goblet_kettlebell_error_2">Deixar os joelhos caírem para dentro.</string>
     <string name="guide_agachamento_goblet_kettlebell_error_3">Arredondar as costas.</string>
+
+    <!-- Elevação de joelhos pendurado na espaldar (elevacao_joelhos_pendurado_espaldar) -->
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_1">Pendure-se na espaldar com as costas encostadas nela e as pernas estendidas.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_2">Dobre os joelhos e suba até as coxas ficarem na altura do quadril.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_3">Desça as pernas devagar, sem balançar.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_1">Segure firme a barra antes de tirar os pés do apoio.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_3">Comece com poucas repetições.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_1">Balançar o corpo para subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_2">Deixar as pernas caírem de uma vez.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_3">Afastar as costas da espaldar.</string>
+
+    <!-- Panturrilha unilateral com halter (panturrilha_unilateral_halter) -->
+    <string name="guide_panturrilha_unilateral_halter_step_1">Fique em um pé só, com o halter na mão do mesmo lado e a outra mão na espaldar.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_2">Suba o calcanhar o mais alto que conseguir.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_3">Desça o calcanhar devagar e, ao terminar, repita do outro lado.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_1">Segure a espaldar só para o equilíbrio.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_2">Pare um instante no alto.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_3">Faça devagar.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_1">Dobrar o joelho para ajudar a subir.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_2">Quicar, subindo e descendo rápido.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_3">Tombar o tornozelo para fora.</string>
+
+    <!-- Roda abdominal (roda_abdominal) -->
+    <string name="guide_roda_abdominal_step_1">Ajoelhe no chão e segure a roda logo abaixo dos ombros.</string>
+    <string name="guide_roda_abdominal_step_2">Role a roda para a frente devagar, só até onde as costas ficam retas.</string>
+    <string name="guide_roda_abdominal_step_3">Puxe a roda de volta até perto dos joelhos.</string>
+    <string name="guide_roda_abdominal_tip_1">Comece com distâncias curtas.</string>
+    <string name="guide_roda_abdominal_tip_2">Firme a barriga o tempo todo.</string>
+    <string name="guide_roda_abdominal_tip_3">Use algo macio sob os joelhos.</string>
+    <string name="guide_roda_abdominal_error_1">Deixar a barriga afundar.</string>
+    <string name="guide_roda_abdominal_error_2">Ir mais longe do que consegue voltar.</string>
+    <string name="guide_roda_abdominal_error_3">Dobrar os braços.</string>
 </resources>

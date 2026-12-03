@@ -239,6 +239,43 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `pendurado - as duas maos na barra de pendurar e as costas no espaldar, sem atravessar`() {
+        val hang = GuideCatalog.find("elevacao_joelhos_pendurado_espaldar")!!.steps[0].pose
+        val bars = hang.props.filterIsInstance<Prop.WallBars>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(hang, bilateral = true))
+        assertProblem(hang.copy(near = hang.near.copy(elbow = 20.0)), "NEAR mão fora da barra de pendurar")
+        assertProblem(hang.copy(props = emptyList()), "pendurado sem espaldar")
+        assertProblem(hang.copy(props = emptyList()), "costas no espaldar sem espaldar")
+        // As costas longe das barras, e as barras entrando nas costas.
+        assertProblem(hang.copy(props = listOf(bars.copy(face = bars.face - 0.05))), "ombro fora do espaldar")
+        assertProblem(hang.copy(props = listOf(bars.copy(face = bars.face + 0.05))), "atravessa o espaldar")
+    }
+
+    @Test
+    fun `ponta de um pe so e mao no espaldar - a sola da ponta no chao, calcanhar nunca abaixo dele`() {
+        val calf = GuideCatalog.find("panturrilha_unilateral_halter")!!
+        val down = calf.steps[0].pose
+        val up = calf.steps[1].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(down))
+        assertEquals(emptyList<String>(), PoseCheck.problems(up))
+        assertProblem(up.copy(near = up.near.copy(ankle = 20.0)), "NEAR ponta do pé fora do chão")
+        assertProblem(down.copy(hip = down.hip - Point(0.0, 0.03)), "NEAR calcanhar abaixo do chão")
+        assertProblem(down.copy(far = down.far.copy(elbow = down.far.elbow + 40.0)), "FAR mão fora das barras do espaldar")
+        assertProblem(down.copy(props = listOf(Prop.Dumbbell(Side.NEAR))), "mão no espaldar sem espaldar")
+    }
+
+    @Test
+    fun `joelhos no chao e roda no chao`() {
+        val wheel = GuideCatalog.find("roda_abdominal")!!.steps[0].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(wheel, bilateral = true))
+        val raised = wheel.copy(hip = wheel.hip + Point(0.0, 0.05))
+        assertProblem(raised, "NEAR joelho fora do chão")
+        assertProblem(raised, "roda fora do chão")
+        val toe = wheel.near.copy(ankle = wheel.near.ankle + 20.0)
+        assertProblem(wheel.copy(near = toe, far = toe), "ponta do pé fora do chão")
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()

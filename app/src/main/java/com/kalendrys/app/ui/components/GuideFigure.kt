@@ -134,6 +134,7 @@ private class Figure(
         taper(Segment.FOREARM, s.elbow, s.hand, bodyColor(Segment.FOREARM, side))
         if (pose.props.any { it is Prop.Dumbbell && it.side == side }) dumbbell(s.hand, side)
         if (pose.props.any { it is Prop.Kettlebell && it.side == side }) kettlebell(side)
+        if (pose.props.any { it is Prop.AbWheel && it.side == side }) abWheel(s.hand, side)
         // A mão por cima da pegada.
         scope.drawCircle(bodyColor(Segment.FOREARM, side), radius = px(Skeleton.HAND_RADIUS), center = at(s.hand))
     }
@@ -231,8 +232,32 @@ private class Figure(
             is Prop.FlatBench -> bench(prop)
             is Prop.MachineChair -> chair(prop)
             is Prop.InclineBench -> inclineBench(prop)
-            is Prop.Dumbbell, is Prop.Kettlebell -> Unit
+            is Prop.WallBars -> wallBars(prop)
+            is Prop.Dumbbell, is Prop.Kettlebell, is Prop.AbWheel -> Unit
         }
+    }
+
+    /**
+     * O espaldar (B3, lote 4), todo na camada do aparelho: a coluna do chão ao alto, as barras vistas de ponta e,
+     * se houver, o braço que sai do alto da coluna com a barra de pendurar na ponta (nada nasce de articulação).
+     */
+    private fun wallBars(bars: Prop.WallBars) {
+        val c = colors.equipment
+        val x = PoseGeometry.rungX(bars)
+        line(Point(x - 0.05, FOOT_PAD / 2), Point(x + 0.05, FOOT_PAD / 2), FOOT_PAD, c)
+        line(Point(x, 0.0), Point(x, bars.top), LEG * 1.4, c)
+        val bar = PoseGeometry.hangBar(bars)
+        if (bars.hangReach > 0.0) line(Point(x, bars.top), bar, LEG, c)
+        val rung = lerp(colors.equipment, colors.floor, 0.5f)
+        for (r in PoseGeometry.rungs(bars) + bar) scope.drawCircle(rung, px(Skeleton.RUNG_RADIUS), at(r))
+    }
+
+    /** A roda abdominal (B3, lote 4), na cor primária como o halter: o pneu, o aro e o eixo; a mão vem por cima. */
+    private fun abWheel(hand: Point, side: Side) {
+        val color = if (behind(side)) colors.far(colors.primary) else colors.primary
+        scope.drawCircle(color, px(Skeleton.WHEEL_RADIUS), at(hand))
+        scope.drawCircle(lerp(color, colors.background, 0.45f), px(Skeleton.WHEEL_RADIUS * 0.55), at(hand))
+        scope.drawCircle(color, px(Skeleton.WHEEL_RADIUS * 0.2), at(hand))
     }
 
     /**

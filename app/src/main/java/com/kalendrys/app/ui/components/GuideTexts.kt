@@ -293,6 +293,58 @@ data class GuideTexts(
                     R.string.guide_agachamento_goblet_kettlebell_error_3,
                 ),
             ),
+            // B3, lote 4 (ADR-0005 14.17).
+            "elevacao_joelhos_pendurado_espaldar" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_step_1,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_step_2,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_tip_1,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_tip_2,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_error_1,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_error_2,
+                    R.string.guide_elevacao_joelhos_pendurado_espaldar_error_3,
+                ),
+            ),
+            "panturrilha_unilateral_halter" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_panturrilha_unilateral_halter_step_1,
+                    R.string.guide_panturrilha_unilateral_halter_step_2,
+                    R.string.guide_panturrilha_unilateral_halter_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_panturrilha_unilateral_halter_tip_1,
+                    R.string.guide_panturrilha_unilateral_halter_tip_2,
+                    R.string.guide_panturrilha_unilateral_halter_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_panturrilha_unilateral_halter_error_1,
+                    R.string.guide_panturrilha_unilateral_halter_error_2,
+                    R.string.guide_panturrilha_unilateral_halter_error_3,
+                ),
+            ),
+            "roda_abdominal" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_roda_abdominal_step_1,
+                    R.string.guide_roda_abdominal_step_2,
+                    R.string.guide_roda_abdominal_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_roda_abdominal_tip_1,
+                    R.string.guide_roda_abdominal_tip_2,
+                    R.string.guide_roda_abdominal_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_roda_abdominal_error_1,
+                    R.string.guide_roda_abdominal_error_2,
+                    R.string.guide_roda_abdominal_error_3,
+                ),
+            ),
         )
     }
 }

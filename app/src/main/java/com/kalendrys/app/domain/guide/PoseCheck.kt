@@ -143,6 +143,16 @@ object PoseCheck {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento do banco inclinado fora do quadro")
                 if (!inFrame(prop.backTop, 0.0)) add("encosto do banco inclinado fora do quadro")
             }
+            is Prop.WallBars -> {
+                if (prop.face < 0 || prop.face > Skeleton.FRAME_WIDTH) add("espaldar fora do quadro")
+                if (prop.top <= 0 || prop.top + Skeleton.RUNG_RADIUS > Skeleton.FRAME_HEIGHT + EPS) add("alto do espaldar fora do quadro")
+                if (!inFrame(PoseGeometry.hangBar(prop), Skeleton.RUNG_RADIUS)) add("barra de pendurar fora do quadro")
+            }
+            is Prop.AbWheel -> {
+                val c = p.side(prop.side).hand
+                if (!inFrame(c, Skeleton.WHEEL_RADIUS)) add("roda fora do quadro")
+                if (abs(c.y - Skeleton.WHEEL_RADIUS) > TOLERANCE) add("roda fora do chão (centro y=${c.y})")
+            }
             is Prop.Kettlebell -> {
                 val c = PoseGeometry.kettlebellCenter(p, prop.side)
                 if (!inFrame(c, Skeleton.KETTLEBELL_RADIUS)) add("kettlebell fora do quadro")
@@ -234,6 +244,54 @@ object PoseCheck {
                 if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto do banco inclinado (distância=$back)")
             }
         }
+        val bars = pose.props.filterIsInstance<Prop.WallBars>().firstOrNull()
+        if (Support.HANGING_BY_HANDS in pose.supports) {
+            if (bars == null) {
+                add("pendurado sem espaldar")
+            } else {
+                val bar = PoseGeometry.hangBar(bars)
+                for (side in Side.entries) {
+                    val hand = p.side(side).hand
+                    if (hand.distanceTo(bar) > TOLERANCE) add("$side mão fora da barra de pendurar ($hand x $bar)")
+                }
+            }
+        }
+        if (Support.BACK_ON_WALL_BARS in pose.supports) {
+            if (bars == null) {
+                add("costas no espaldar sem espaldar")
+            } else {
+                val toBody = if (bars.wallOnLeft) 1.0 else -1.0
+                val trunk = Skeleton.widths(p.view, Segment.TRUNK)
+                for ((name, point, half) in listOf(Triple("quadril", p.hip, trunk.start / 2), Triple("ombro", p.shoulder, trunk.end / 2))) {
+                    val distance = (point.x - bars.face) * toBody
+                    if (abs(distance - half) > TOLERANCE) add("$name fora do espaldar (distância=$distance)")
+                }
+            }
+        }
+        if (Support.FAR_HAND_ON_WALL_BARS in pose.supports) {
+            if (bars == null) {
+                add("mão no espaldar sem espaldar")
+            } else {
+                val hand = p.far.hand
+                val nearest = PoseGeometry.rungs(bars).minOf { it.distanceTo(hand) }
+                if (nearest > TOLERANCE) add("FAR mão fora das barras do espaldar (distância=$nearest)")
+            }
+        }
+        if (Support.NEAR_TOES_ON_FLOOR in pose.supports) {
+            val s = p.near
+            val toe = PoseGeometry.sole(s.ankle, s.toe, s.toe)
+            val heel = PoseGeometry.sole(s.ankle, s.toe, s.heel)
+            if (abs(toe.y) > TOLERANCE) add("NEAR ponta do pé fora do chão (sola y=${toe.y})")
+            if (heel.y < -TOLERANCE) add("NEAR calcanhar abaixo do chão (sola y=${heel.y})")
+        }
+        if (Support.KNEES_ON_FLOOR in pose.supports) {
+            val knee = Skeleton.widths(View.SIDE, Segment.SHIN).start / 2
+            for (side in Side.entries) {
+                val s = p.side(side)
+                if (abs(s.knee.y - knee) > TOLERANCE) add("$side joelho fora do chão (y=${s.knee.y})")
+                if (s.toe.y < -EPS || s.toe.y > TOLERANCE) add("$side ponta do pé fora do chão (y=${s.toe.y})")
+            }
+        }
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         if (Support.SEATED_ON_MACHINE in pose.supports) {
             if (chair == null) {
@@ -272,6 +330,12 @@ object PoseCheck {
                 shape.entersRect(bench.left, bench.right, bench.top - Skeleton.BENCH_THICKNESS, bench.top)
             ) {
                 add("$name atravessa o banco")
+            }
+            if (bars != null) {
+                val x = PoseGeometry.rungX(bars)
+                if (shape.entersSegment(Point(x, 0.0), Point(x, bars.top)) || shape.entersRect(x - Skeleton.RUNG_RADIUS, x + Skeleton.RUNG_RADIUS, 0.0, bars.top)) {
+                    add("$name atravessa o espaldar")
+                }
             }
             if (incline != null) {
                 if (shape.entersRect(incline.seatBack, incline.seatFront, incline.seatTop - Skeleton.BENCH_THICKNESS, incline.seatTop)) {
@@ -329,7 +393,7 @@ object PoseCheck {
                     val (gap, front) = chest.gapTo(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
                     add(Contact("kettlebell", gap, front, of = "do peito", into = "no peito"))
                 }
-                is Prop.FlatBench, is Prop.InclineBench -> Unit
+                is Prop.FlatBench, is Prop.InclineBench, is Prop.WallBars, is Prop.AbWheel -> Unit
             }
         }
     }

@@ -216,6 +216,26 @@ class GuideContentTest {
     @Test
     fun `agachamento goblet - escuro, fonte 2_0`() = check("agachamento_goblet_kettlebell", ThemeMode.DARK, 2f)
 
+    // B3, lote 4.
+
+    @Test
+    fun `elevacao de joelhos - claro, fonte 1_0`() = check("elevacao_joelhos_pendurado_espaldar", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `elevacao de joelhos - escuro, fonte 2_0`() = check("elevacao_joelhos_pendurado_espaldar", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `panturrilha unilateral - claro, fonte 1_0`() = check("panturrilha_unilateral_halter", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `panturrilha unilateral - escuro, fonte 2_0`() = check("panturrilha_unilateral_halter", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `roda abdominal - claro, fonte 1_0`() = check("roda_abdominal", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `roda abdominal - escuro, fonte 2_0`() = check("roda_abdominal", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
         // Um por teste (uma composição por teste): os quatro do portão 2 e os dos lotes.
@@ -226,6 +246,7 @@ class GuideContentTest {
                 "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
                 "remada_unilateral_banco", "agachamento_bulgaro_halteres", "elevacao_quadril_halter_banco",
                 "supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell",
+                "elevacao_joelhos_pendurado_espaldar", "panturrilha_unilateral_halter", "roda_abdominal",
             ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )

@@ -146,6 +146,37 @@ object PoseGeometry {
         return p.side(side).hand - up * (Skeleton.KETTLEBELL_HANDLE + Skeleton.KETTLEBELL_RADIUS)
     }
 
+    /** O centro de cada barra do espaldar, vista de ponta: na coluna, de [Prop.WallBars.top] até perto do chão. */
+    fun rungs(bars: Prop.WallBars): List<Point> {
+        val x = rungX(bars)
+        return generateSequence(bars.top) { it - Skeleton.RUNG_SPACING }
+            .takeWhile { it > Skeleton.RUNG_SPACING / 2 }
+            .map { Point(x, it) }
+            .toList()
+    }
+
+    /** A linha das barras (a coluna): o raio de uma barra atrás da face, do lado da parede. */
+    fun rungX(bars: Prop.WallBars): Double = bars.face + (if (bars.wallOnLeft) -1 else 1) * Skeleton.RUNG_RADIUS
+
+    /**
+     * A barra de pendurar: a de cima do espaldar ou, com [Prop.WallBars.hangReach], a que sai do alto da coluna,
+     * essa distância para o lado do corpo.
+     */
+    fun hangBar(bars: Prop.WallBars): Point {
+        if (bars.hangReach <= 0.0) return Point(rungX(bars), bars.top)
+        return Point(bars.face + (if (bars.wallOnLeft) 1 else -1) * bars.hangReach, bars.top)
+    }
+
+    /**
+     * O ponto da sola sob [at] (a ponta ou o calcanhar) de um pé que vai de [ankle] a [toe]: na vista de lado, a sola
+     * fica [Skeleton.ANKLE_HEIGHT] abaixo da linha do pé, para o lado de baixo dele (o pé deitado no chão tem a sola
+     * no chão). É o que encosta no chão quando a ponta apoia e o calcanhar sobe.
+     */
+    fun sole(ankle: Point, toe: Point, at: Point): Point {
+        val f = (toe - ankle) * (1.0 / toe.distanceTo(ankle))
+        return at + Point(f.y, -f.x) * Skeleton.ANKLE_HEIGHT
+    }
+
     /** As duas anilhas do halter na mão [hand]: a de trás e a da frente, na diagonal ([Skeleton.DUMBBELL_DIAGONAL]). */
     fun dumbbellPlates(hand: Point): Pair<Point, Point> {
         val d = Skeleton.DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH
