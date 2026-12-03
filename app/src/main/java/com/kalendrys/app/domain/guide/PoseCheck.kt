@@ -100,6 +100,8 @@ object PoseCheck {
         /** Contra o que, nas mensagens: "da perna" / "na perna", "do peito" / "no peito". */
         val of: String = "da perna",
         val into: String = "na perna",
+        /** De que lado da forma ele tem de estar: na frente (o comum) ou atrás (o rolo da flexora, 14.19 O2). */
+        val wantFront: Boolean = true,
     )
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
@@ -137,7 +139,12 @@ object PoseCheck {
             }
             is Prop.MachineChair -> {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento fora do quadro")
-                if (!inFrame(prop.backTop, 0.0) || !inFrame(prop.pivot, 0.0)) add("encosto ou eixo fora do quadro")
+                if (listOfNotNull(prop.backTop, prop.pivot).any { !inFrame(it, 0.0) }) add("encosto ou eixo fora do quadro")
+                if (prop.footPlate != null && (prop.footPlate < 0 || prop.footPlate > Skeleton.FRAME_WIDTH)) add("plataforma fora do quadro")
+            }
+            is Prop.Cable -> {
+                if (!inFrame(prop.pulley, PULLEY_RADIUS)) add("polia fora do quadro")
+                if (PoseGeometry.cableColumn(prop) > Skeleton.FRAME_WIDTH) add("coluna do cabo fora do quadro")
             }
             is Prop.InclineBench -> {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento do banco inclinado fora do quadro")
@@ -244,7 +251,23 @@ object PoseCheck {
                 if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto do banco inclinado (distância=$back)")
             }
         }
+        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         val bars = pose.props.filterIsInstance<Prop.WallBars>().firstOrNull()
+        if (Support.FEET_ON_PLATE in pose.supports) {
+            val plate = chair?.footPlate
+            if (plate == null) {
+                add("pés na plataforma sem plataforma")
+            } else {
+                for (side in Side.entries) {
+                    val s = p.side(side)
+                    for ((name, at) in listOf("ponta" to s.toe, "calcanhar" to s.heel)) {
+                        val sole = PoseGeometry.sole(s.ankle, s.toe, at)
+                        if (abs(sole.x - plate) > TOLERANCE) add("$side sola ($name) fora da plataforma (x=${sole.x})")
+                        if (sole.y < -EPS) add("$side sola ($name) abaixo do chão")
+                    }
+                }
+            }
+        }
         if (Support.HANGING_BY_HANDS in pose.supports) {
             if (bars == null) {
                 add("pendurado sem espaldar")
@@ -292,7 +315,6 @@ object PoseCheck {
                 if (s.toe.y < -EPS || s.toe.y > TOLERANCE) add("$side ponta do pé fora do chão (y=${s.toe.y})")
             }
         }
-        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         if (Support.SEATED_ON_MACHINE in pose.supports) {
             if (chair == null) {
                 add("sentado na máquina sem máquina")
@@ -300,10 +322,15 @@ object PoseCheck {
                 val surface = chair.seatTop + Skeleton.BACK_OFFSET
                 if (abs(p.hip.y - surface) > TOLERANCE) add("quadril fora do assento (y=${p.hip.y})")
                 if (p.hip.x < chair.seatBack || p.hip.x > chair.seatFront) add("quadril fora do comprimento do assento (x=${p.hip.x})")
-                val back = distanceToSegment(p.shoulder, Point(chair.seatBack, chair.seatTop), chair.backTop)
-                if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto (distância=$back)")
-                val knee = p.side(chair.padSide).knee
-                if (knee.distanceTo(chair.pivot) > TOLERANCE * 1.5) add("joelho fora do eixo do aparelho ($knee x ${chair.pivot})")
+                // O encosto e o eixo, quando a máquina os tem (a puxada e a remada baixa não têm).
+                if (chair.backTop != null) {
+                    val back = distanceToSegment(p.shoulder, Point(chair.seatBack, chair.seatTop), chair.backTop)
+                    if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto (distância=$back)")
+                }
+                if (chair.pivot != null) {
+                    val knee = p.side(chair.padSide).knee
+                    if (knee.distanceTo(chair.pivot) > TOLERANCE * 1.5) add("joelho fora do eixo do aparelho ($knee x ${chair.pivot})")
+                }
             }
         }
 
@@ -347,10 +374,19 @@ object PoseCheck {
                 if (shape.entersRect(chair.seatBack, chair.seatFront, chair.seatTop - Skeleton.BENCH_THICKNESS, chair.seatTop)) {
                     add("$name atravessa o assento")
                 }
-                if (shape.entersSegment(Point(chair.seatBack, chair.seatTop), chair.backTop)) add("$name atravessa o encosto")
+                if (chair.backTop != null && shape.entersSegment(Point(chair.seatBack, chair.seatTop), chair.backTop)) {
+                    add("$name atravessa o encosto")
+                }
             }
         }
-        if (chair != null) {
+        // O cabo esticado não passa pela cabeça, pelo pescoço nem pelo tronco ("barra sempre à frente do rosto").
+        for (cable in pose.props.filterIsInstance<Prop.Cable>()) {
+            val hand = p.side(cable.side).hand
+            for ((name, shape) in bodyShapes(p).filter { it.first in listOf("tronco", "pescoço", "cabeça") }) {
+                if (shape.entersSegment(cable.pulley, hand)) add("cabo atravessa $name")
+            }
+        }
+        if (chair?.pivot != null) {
             val pad = PoseGeometry.machinePad(p, chair)
             for ((name, shape) in legShapes(p)) {
                 if (shape.gapTo(pad, PoseGeometry.PAD_RADIUS).first < -TOLERANCE) add("$name atravessa o rolo")
@@ -359,7 +395,9 @@ object PoseCheck {
 
         // Contato sem sobreposição (14.11).
         for (c in contacts(pose)) {
-            if (!c.inFront) add("${c.name} atrás ${c.of}, e não à frente")
+            if (c.inFront != c.wantFront) {
+                add(if (c.wantFront) "${c.name} atrás ${c.of}, e não à frente" else "${c.name} na frente ${c.of}, e não atrás")
+            }
             if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra ${c.into} (folga ${c.gap})")
             if (c.gap > CONTACT_GAP) add("${c.name} longe ${c.of}, e não rente (folga ${c.gap})")
         }
@@ -376,9 +414,16 @@ object PoseCheck {
         return buildList {
             for (prop in pose.props) when (prop) {
                 is Prop.MachineChair -> {
-                    val shin = shapes.getValue("${prop.padSide} perna")
-                    val (gap, front) = shin.gapTo(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
-                    add(Contact("rolo", gap, front))
+                    if (prop.pivot != null) {
+                        val shin = shapes.getValue("${prop.padSide} perna")
+                        val (gap, front) = shin.gapTo(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
+                        add(Contact("rolo", gap, front, wantFront = prop.pad == RollerSide.FRONT))
+                    }
+                    if (prop.thighPad) {
+                        val thigh = shapes.getValue("${prop.padSide} coxa")
+                        val (gap, front) = thigh.gapTo(PoseGeometry.thighPad(p, prop), Skeleton.THIGH_PAD_RADIUS)
+                        add(Contact("rolo da coxa", gap, front, of = "da coxa", into = "na coxa"))
+                    }
                 }
                 is Prop.Dumbbell -> if (prop.alongLegs) {
                     val legs = listOf(shapes.getValue("${prop.side} coxa"), shapes.getValue("${prop.side} perna"))
@@ -393,7 +438,7 @@ object PoseCheck {
                     val (gap, front) = chest.gapTo(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
                     add(Contact("kettlebell", gap, front, of = "do peito", into = "no peito"))
                 }
-                is Prop.FlatBench, is Prop.InclineBench, is Prop.WallBars, is Prop.AbWheel -> Unit
+                is Prop.FlatBench, is Prop.InclineBench, is Prop.WallBars, is Prop.AbWheel, is Prop.Cable -> Unit
             }
         }
     }
@@ -417,6 +462,9 @@ object PoseCheck {
         val front = PoseGeometry.front((p.hip - p.shoulder) * (1.0 / kotlin.math.sqrt(len2)))
         return Edge(gap, f, (corner.x - q.x) * front.x + (corner.y - q.y) * front.y > 0)
     }
+
+    /** O raio da polia do cabo, para o enquadramento. */
+    const val PULLEY_RADIUS = 0.03
 
     /** Os apoios que são pés: com só eles declarados, a pose precisa de equilíbrio. */
     private val FOOT_SUPPORTS = setOf(Support.FEET_ON_FLOOR, Support.NEAR_FOOT_ON_FLOOR, Support.FAR_FOOT_ON_BENCH)

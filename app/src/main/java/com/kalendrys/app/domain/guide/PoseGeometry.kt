@@ -134,8 +134,24 @@ object PoseGeometry {
         val s = p.side(chair.padSide)
         val along = (s.ankle - s.knee) * (1.0 / s.ankle.distanceTo(s.knee))
         val half = Skeleton.halfWidth(View.SIDE, Segment.SHIN, 1 - PAD_FROM_ANKLE / Skeleton.SHIN)
-        return s.ankle - along * PAD_FROM_ANKLE + front(along) * (half + PAD_RADIUS)
+        // Na frente da perna (extensora) ou atrás dela (flexora, B3 lote 5).
+        val side = if (chair.pad == RollerSide.FRONT) 1.0 else -1.0
+        return s.ankle - along * PAD_FROM_ANKLE + front(along) * ((half + PAD_RADIUS) * side)
     }
+
+    /**
+     * O centro do rolo das coxas ([Prop.MachineChair.thighPad], B3 lote 5): por cima da coxa de
+     * [Prop.MachineChair.padSide], a [Skeleton.THIGH_PAD_AT] dela a partir do quadril, tangente a ela.
+     */
+    fun thighPad(p: BodyPoints, chair: Prop.MachineChair): Point {
+        val s = p.side(chair.padSide)
+        val along = (s.knee - s.hip) * (1.0 / s.knee.distanceTo(s.hip))
+        val half = Skeleton.halfWidth(View.SIDE, Segment.THIGH, Skeleton.THIGH_PAD_AT)
+        return s.hip + along * (Skeleton.THIGH * Skeleton.THIGH_PAD_AT) + front(along) * (half + Skeleton.THIGH_PAD_RADIUS)
+    }
+
+    /** A coluna que segura a polia do cabo (B3 lote 5): esse tanto à frente da polia, do chão até a altura dela. */
+    fun cableColumn(cable: Prop.Cable): Double = cable.pulley.x + CABLE_COLUMN
 
     /**
      * O centro do corpo do kettlebell seguro pela mão de [side] (B3, lote 3): abaixo da mão, ao longo do tronco,
@@ -192,6 +208,9 @@ object PoseGeometry {
     /** Raio do rolo e distância dele ao tornozelo, subindo pela perna. */
     const val PAD_RADIUS = 0.035
     const val PAD_FROM_ANKLE = 0.045
+
+    /** A distância da coluna do cabo à polia. */
+    const val CABLE_COLUMN = 0.12
 
     /** A direção de um segmento de ângulo [alpha] (graus, a partir da vertical para baixo), vista de lado. */
     fun down(alpha: Double): Point = Point(sin(rad(alpha)), -cos(rad(alpha)))

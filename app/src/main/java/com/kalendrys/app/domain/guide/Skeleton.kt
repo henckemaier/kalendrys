@@ -68,6 +68,10 @@ object Skeleton {
     const val RUNG_RADIUS = 0.015
     const val RUNG_SPACING = 0.09
 
+    /** Rolo das coxas da cadeira de máquina: o raio, e a que fração da coxa (a partir do quadril) ele encosta. */
+    const val THIGH_PAD_RADIUS = 0.035
+    const val THIGH_PAD_AT = 0.8
+
     /** Roda abdominal: o raio dela. */
     const val WHEEL_RADIUS = 0.05
 

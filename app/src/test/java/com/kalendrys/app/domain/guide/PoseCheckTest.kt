@@ -276,13 +276,39 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `cabo - nao passa pela cabeca`() {
+        val pulled = GuideCatalog.find("puxada_frontal")!!.steps[1].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(pulled, bilateral = true))
+        val p = PoseGeometry.points(pulled)
+        val behind = pulled.props.map { if (it is Prop.Cable) it.copy(pulley = Point(p.headCenter.x - 0.25, p.headCenter.y)) else it }
+        assertProblem(pulled.copy(props = behind), "cabo atravessa cabeça")
+    }
+
+    @Test
+    fun `pes na plataforma - as solas na face dela`() {
+        val row = GuideCatalog.find("remada_baixa_sentada")!!.steps[0].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(row, bilateral = true))
+        val chair = row.props.filterIsInstance<Prop.MachineChair>().single()
+        val cable = row.props.filterIsInstance<Prop.Cable>().single()
+        assertProblem(row.copy(props = listOf(chair.copy(footPlate = chair.footPlate!! + 0.05), cable)), "sola (ponta) fora da plataforma")
+        assertProblem(row.copy(props = listOf(chair.copy(footPlate = null), cable)), "pés na plataforma sem plataforma")
+    }
+
+    @Test
+    fun `sentado na maquina sem encosto nem eixo - so o quadril no assento`() {
+        val pull = GuideCatalog.find("puxada_frontal")!!.steps[0].pose
+        assertProblem(pull.copy(hip = pull.hip + Point(0.0, 0.05)), "quadril fora do assento")
+        assertTrue(PoseCheck.problems(pull, bilateral = true).none { "encosto" in it || "eixo" in it })
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()
         assertEquals(emptyList<String>(), PoseCheck.problems(seated, bilateral = true))
         assertProblem(seated.copy(hip = seated.hip + Point(0.0, 0.05)), "fora do assento")
         assertProblem(seated.copy(trunk = 10.0), "fora do encosto")
-        assertProblem(seated.copy(props = listOf(chair.copy(pivot = chair.pivot + Point(0.08, 0.0)))), "fora do eixo")
+        assertProblem(seated.copy(props = listOf(chair.copy(pivot = chair.pivot!! + Point(0.08, 0.0)))), "fora do eixo")
         assertProblem(seated.copy(props = emptyList()), "sem máquina")
         // O tronco para trás atravessa o encosto.
         assertProblem(seated.copy(trunk = -30.0), "atravessa o encosto")
@@ -292,10 +318,11 @@ class PoseCheckTest {
     fun `contato sem sobreposicao - rolo e halter rente ficam a frente da perna, tangentes, sem entrar (14_11)`() {
         // No catálogo: o rolo da extensora nos 3 passos e o halter do terra nos passos 2 e 3.
         val declared = GuideCatalog.entries.flatMap { e -> e.steps.flatMap { PoseCheck.contacts(it.pose) } }
-        // Mais o kettlebell junto ao peito nos 3 passos do goblet (B3, lote 3).
-        assertEquals("3 passos com o rolo, 2 halteres em 2 passos e o kettlebell em 3", 3 + 2 * 2 + 3, declared.size)
+        // Mais o kettlebell junto ao peito nos 3 passos do goblet (B3, lote 3), e no lote 5 o rolo da flexora (atrás
+        // da perna, 14.19 O2) e o rolo das coxas da flexora e da puxada, em 3 passos cada.
+        assertEquals("rolos, halteres rentes, kettlebell e rolos das coxas", 3 + 2 * 2 + 3 + 3 + 3 + 3, declared.size)
         for (c in declared) {
-            assertTrue("$c atrás da perna", c.inFront)
+            assertTrue("$c do lado errado", c.inFront == c.wantFront)
             assertTrue("$c fora do contato", c.gap >= -PoseCheck.CONTACT_OVERLAP && c.gap <= PoseCheck.CONTACT_GAP)
         }
         // O rolo é tangente exato: a meia-largura da perna naquele ponto mais o raio dele.

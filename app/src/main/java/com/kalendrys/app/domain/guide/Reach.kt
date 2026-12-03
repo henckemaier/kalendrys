@@ -23,10 +23,16 @@ internal object Reach {
         val d = start.distanceTo(target)
         require(d <= first + second + 1e-9 && d >= kotlin.math.abs(first - second) - 1e-9) { "alvo fora do alcance: $d" }
         val toTarget = alpha(start, target)
+        // No alcance máximo, os dois segmentos em linha: a junta do meio reta, sem resto de arredondamento.
+        if (d >= first + second - 1e-9) return toTarget to toTarget
         val cosine = ((first * first + d * d - second * second) / (2 * first * d)).coerceIn(-1.0, 1.0)
         val inner = Math.toDegrees(acos(cosine))
         val a1 = if (bendForward) toTarget + inner else toTarget - inner
         val middle = start + PoseGeometry.down(a1) * first
-        return a1 to alpha(middle, target)
+        // O segundo ângulo o mais perto do primeiro (a diferença entre eles é a junta do meio, entre −180° e 180°).
+        var a2 = alpha(middle, target)
+        while (a2 - a1 > 180.0) a2 -= 360.0
+        while (a2 - a1 <= -180.0) a2 += 360.0
+        return a1 to a2
     }
 }

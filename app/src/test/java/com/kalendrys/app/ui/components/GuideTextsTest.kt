@@ -71,6 +71,7 @@ class GuideTextsTest {
             "kettlebell" to "Kettlebell",
             "barra fixa ou espaldar" to "WallBars",
             "roda abdominal" to "AbWheel",
+            "cabo com barra ou puxador" to "Cable",
         )
         for (entry in GuideCatalog.entries) {
             val sheet = sheet(entry.key)

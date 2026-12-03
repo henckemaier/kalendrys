@@ -20,9 +20,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.kalendrys.app.domain.guide.BodyPoints
+import com.kalendrys.app.domain.guide.CableGrip
 import com.kalendrys.app.domain.guide.GuideViewport
 import com.kalendrys.app.domain.guide.Point
 import com.kalendrys.app.domain.guide.Pose
+import com.kalendrys.app.domain.guide.PoseCheck
 import com.kalendrys.app.domain.guide.PoseGeometry
 import com.kalendrys.app.domain.guide.Prop
 import com.kalendrys.app.domain.guide.Segment
@@ -107,6 +109,7 @@ private class Figure(
                 legs(Side.NEAR)
                 machinePad()
                 machineHandle()
+                cableGrip()
                 arm(Side.NEAR)
             }
             View.FRONT -> {
@@ -233,6 +236,7 @@ private class Figure(
             is Prop.MachineChair -> chair(prop)
             is Prop.InclineBench -> inclineBench(prop)
             is Prop.WallBars -> wallBars(prop)
+            is Prop.Cable -> cable(prop)
             is Prop.Dumbbell, is Prop.Kettlebell, is Prop.AbWheel -> Unit
         }
     }
@@ -303,33 +307,86 @@ private class Figure(
         val frame = chair.seatTop - Skeleton.BENCH_THICKNESS
         line(Point(chair.seatBack - 0.04, FOOT_PAD / 2), Point(chair.seatFront + 0.04, FOOT_PAD / 2), FOOT_PAD, c)
         line(Point(mid, chair.seatTop), Point(mid, 0.0), LEG * 1.4, c)
-        // O suporte do eixo: da armação, sob a frente do assento, sobe na diagonal até o eixo.
-        line(Point(chair.seatFront - PIVOT_ARM_BACK, frame), chair.pivot, LEG, c)
-        line(Point(mid, frame), Point(chair.seatFront - PIVOT_ARM_BACK, frame), LEG, c)
-        // O braço do aparelho, do eixo ao rolo (o rolo vem na frente da perna, em [machinePad]).
-        line(chair.pivot, PoseGeometry.machinePad(p, chair), LEVER, c)
-        scope.drawCircle(c, px(LEVER), at(chair.pivot))
+        val pivot = chair.pivot
+        if (pivot != null) {
+            // O suporte do eixo: da armação, sob a frente do assento, sobe na diagonal até o eixo.
+            line(Point(chair.seatFront - PIVOT_ARM_BACK, frame), pivot, LEG, c)
+            line(Point(mid, frame), Point(chair.seatFront - PIVOT_ARM_BACK, frame), LEG, c)
+            // O braço do aparelho, do eixo ao rolo (o rolo vem junto da perna, em [machinePad]).
+            line(pivot, PoseGeometry.machinePad(p, chair), LEVER, c)
+            scope.drawCircle(c, px(LEVER), at(pivot))
+        }
+        // O rolo das coxas: um poste da armação, sob a coxa, até o rolo (o rolo vem por cima, em [machinePad]).
+        if (chair.thighPad) {
+            val pad = PoseGeometry.thighPad(p, chair)
+            line(Point(pad.x, frame), pad, LEG, c)
+        }
+        // A plataforma dos pés: a base vai até ela, e a face dela é onde as solas encostam.
+        chair.footPlate?.let { plate ->
+            line(Point(chair.seatFront, FOOT_PAD / 2), Point(plate + PLATE / 2, FOOT_PAD / 2), FOOT_PAD, c)
+            line(Point(plate + PLATE / 2, 0.0), Point(plate + PLATE / 2, PLATE_HEIGHT), PLATE, c)
+        }
         rect(chair.seatBack, frame, chair.seatFront, chair.seatTop, c)
         // O encosto: a face da frente é a linha das costas; a espessura fica para trás dela.
-        val bottom = Point(chair.seatBack, chair.seatTop)
-        val dir = (chair.backTop - bottom) * (1.0 / chair.backTop.distanceTo(bottom))
-        val behind = Point(-dir.y, dir.x) * (BACKREST / 2)
-        line(bottom + behind, chair.backTop + behind, BACKREST, c)
+        chair.backTop?.let { top ->
+            val bottom = Point(chair.seatBack, chair.seatTop)
+            val dir = (top - bottom) * (1.0 / top.distanceTo(bottom))
+            val behind = Point(-dir.y, dir.x) * (BACKREST / 2)
+            line(bottom + behind, top + behind, BACKREST, c)
+        }
         // A haste da alça: de dentro do assento até a ponta de trás da alça (a alça vem na frente).
-        val grip = handleGrip(chair)
-        line(Point(grip.first.x, chair.seatTop - Skeleton.BENCH_THICKNESS / 2), grip.first, HANDLE, c)
+        if (chair.handles) {
+            val grip = handleGrip(chair)
+            line(Point(grip.first.x, chair.seatTop - Skeleton.BENCH_THICKNESS / 2), grip.first, HANDLE, c)
+        }
+    }
+
+    /**
+     * O cabo (B3, lote 5), na camada do aparelho: a coluna do chão até a altura da polia, o braço até ela, a polia e
+     * o cabo esticado até as mãos. A barra ou o puxador vêm na frente ([cableGrip]), com a mão por cima.
+     */
+    private fun cable(cable: Prop.Cable) {
+        val c = colors.equipment
+        val column = PoseGeometry.cableColumn(cable)
+        line(Point(column - 0.05, FOOT_PAD / 2), Point(column + 0.05, FOOT_PAD / 2), FOOT_PAD, c)
+        line(Point(column, 0.0), Point(column, cable.pulley.y), LEG * 1.4, c)
+        line(Point(column, cable.pulley.y), cable.pulley, LEG, c)
+        line(cable.pulley, p.side(cable.side).hand, CABLE, lerp(colors.equipment, colors.floor, 0.5f))
+        scope.drawCircle(c, px(PoseCheck.PULLEY_RADIUS), at(cable.pulley))
+    }
+
+    /**
+     * A barra ou o puxador na ponta do cabo, na frente, com a mão por cima ([arm] vem depois), na cor de contorno.
+     * De lado, a barra é vista de ponta (um toco além da mão); o puxador, um triângulo sob a mão.
+     */
+    private fun cableGrip() {
+        val cable = pose.props.filterIsInstance<Prop.Cable>().firstOrNull() ?: return
+        val hand = p.side(cable.side).hand
+        when (cable.grip) {
+            CableGrip.BAR -> scope.drawCircle(colors.floor, px(Skeleton.HAND_RADIUS + 0.008), at(hand))
+            CableGrip.HANDLE -> {
+                val toPulley = (cable.pulley - hand) * (1.0 / cable.pulley.distanceTo(hand))
+                val across = Point(-toPulley.y, toPulley.x) * 0.035
+                polygon(listOf(hand + toPulley * 0.045, hand + across, hand - across), colors.floor)
+            }
+        }
     }
 
     /** A alça ao lado do assento: da ponta de trás, sob a mão, até um pedaço além dela, para frente. */
     private fun handleGrip(chair: Prop.MachineChair): Pair<Point, Point> {
+        // (Só para a máquina com alças, [Prop.MachineChair.handles].)
         val hand = p.side(chair.padSide).hand
         return Point(hand.x - HANDLE_BACK, hand.y) to Point(hand.x + HANDLE_FRONT, hand.y)
     }
 
-    /** O rolo, tangente à frente da perna da frente perto do tornozelo: a única peça na frente da perna (14.11). */
+    /**
+     * O rolo, tangente à perna da frente perto do tornozelo (na frente dela na extensora, atrás na flexora), e o
+     * rolo das coxas, tangente a elas por cima: as únicas peças da máquina na frente da perna (14.11).
+     */
     private fun machinePad() {
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull() ?: return
-        scope.drawCircle(colors.equipment, px(PoseGeometry.PAD_RADIUS), at(PoseGeometry.machinePad(p, chair)))
+        if (chair.pivot != null) scope.drawCircle(colors.equipment, px(PoseGeometry.PAD_RADIUS), at(PoseGeometry.machinePad(p, chair)))
+        if (chair.thighPad) scope.drawCircle(colors.equipment, px(Skeleton.THIGH_PAD_RADIUS), at(PoseGeometry.thighPad(p, chair)))
     }
 
     /**
@@ -337,7 +394,7 @@ private class Figure(
      * cor de contorno: mais forte que a do aparelho, para não sumir contra o assento atrás dela.
      */
     private fun machineHandle() {
-        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull() ?: return
+        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()?.takeIf { it.handles } ?: return
         val (back, front) = handleGrip(chair)
         line(back, front, HANDLE, colors.floor)
         scope.drawCircle(colors.floor, px(HANDLE * 0.9), at(front))
@@ -399,6 +456,11 @@ private const val HANDLE_FRONT = 0.065
 /** Onde o suporte do eixo sai da armação: isso atrás da frente do assento. */
 private const val PIVOT_ARM_BACK = 0.04
 private const val DUMBBELL_HANDLE = 0.02
+
+/** O cabo da máquina, e a plataforma dos pés (espessura e altura). */
+private const val CABLE = 0.008
+private const val PLATE = 0.025
+private const val PLATE_HEIGHT = 0.32
 
 /** A espessura do aro da alça do kettlebell. */
 private const val KETTLEBELL_HANDLE_WIDTH = 0.012

@@ -345,6 +345,58 @@ data class GuideTexts(
                     R.string.guide_roda_abdominal_error_3,
                 ),
             ),
+            // B3, lote 5 (ADR-0005 14.17).
+            "flexora_sentada" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_flexora_sentada_step_1,
+                    R.string.guide_flexora_sentada_step_2,
+                    R.string.guide_flexora_sentada_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_flexora_sentada_tip_1,
+                    R.string.guide_flexora_sentada_tip_2,
+                    R.string.guide_flexora_sentada_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_flexora_sentada_error_1,
+                    R.string.guide_flexora_sentada_error_2,
+                    R.string.guide_flexora_sentada_error_3,
+                ),
+            ),
+            "puxada_frontal" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_puxada_frontal_step_1,
+                    R.string.guide_puxada_frontal_step_2,
+                    R.string.guide_puxada_frontal_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_puxada_frontal_tip_1,
+                    R.string.guide_puxada_frontal_tip_2,
+                    R.string.guide_puxada_frontal_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_puxada_frontal_error_1,
+                    R.string.guide_puxada_frontal_error_2,
+                    R.string.guide_puxada_frontal_error_3,
+                ),
+            ),
+            "remada_baixa_sentada" to GuideTexts(
+                steps = listOf(
+                    R.string.guide_remada_baixa_sentada_step_1,
+                    R.string.guide_remada_baixa_sentada_step_2,
+                    R.string.guide_remada_baixa_sentada_step_3,
+                ),
+                tips = listOf(
+                    R.string.guide_remada_baixa_sentada_tip_1,
+                    R.string.guide_remada_baixa_sentada_tip_2,
+                    R.string.guide_remada_baixa_sentada_tip_3,
+                ),
+                errors = listOf(
+                    R.string.guide_remada_baixa_sentada_error_1,
+                    R.string.guide_remada_baixa_sentada_error_2,
+                    R.string.guide_remada_baixa_sentada_error_3,
+                ),
+            ),
         )
     }
 }

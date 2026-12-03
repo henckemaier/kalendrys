@@ -1,6 +1,7 @@
 package com.kalendrys.app.domain.guide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -488,6 +489,94 @@ class GuideCatalogTest {
         }
     }
 
+    // ---- B3, lote 5 (ADR-0005 14.17) ----
+
+    private val lot5 = listOf("flexora_sentada", "puxada_frontal", "remada_baixa_sentada")
+
+    @Test
+    fun `lote 5 - os tres depois do lote 4, com nome, vista, os dois lados e tres passos`() {
+        assertEquals(lot5, GuideCatalog.entries.drop(19).take(3).map { it.key })
+        val names = mapOf(
+            "flexora_sentada" to "Flexora sentada",
+            "puxada_frontal" to "Puxada frontal",
+            "remada_baixa_sentada" to "Remada baixa sentada",
+        )
+        for (key in lot5) {
+            val e = entry(key)
+            assertEquals(names[key], e.name)
+            assertEquals("$key: vista", View.SIDE, e.view)
+            assertEquals("$key: passos", 3, e.steps.size)
+            assertEquals("$key: os dois lados", true, e.bilateral)
+            assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
+        }
+    }
+
+    @Test
+    fun `lote 5 - so o que a ficha move muda entre os passos`() {
+        assertEquals(setOf("NEAR knee", "FAR knee"), changed("flexora_sentada"))
+        val arms = setOf("NEAR shoulder", "FAR shoulder", "NEAR elbow", "FAR elbow")
+        assertEquals(arms, changed("puxada_frontal"))
+        assertEquals(arms, changed("remada_baixa_sentada"))
+    }
+
+    @Test
+    fun `flexora - rolo atras da perna (14_19 O2), joelho no eixo e o rolo vai para baixo do assento`() {
+        val e = entry("flexora_sentada")
+        val chair = e.steps[0].pose.props.filterIsInstance<Prop.MachineChair>().single()
+        assertEquals(RollerSide.BACK, chair.pad)
+        assertTrue("rolo das coxas", chair.thighPad)
+        for (step in e.steps) {
+            val p = PoseGeometry.points(step.pose)
+            assertTrue("joelho fora do eixo", p.near.knee.distanceTo(chair.pivot!!) < 1e-6)
+            val roller = PoseCheck.contacts(step.pose).single { it.name == "rolo" }
+            assertFalse("rolo na frente da perna", roller.inFront)
+            assertFalse(roller.wantFront)
+            assertEquals("rolo tangente", 0.0, roller.gap, 1e-3)
+        }
+        assertTrue("pernas estendidas no início", e.steps[0].pose.near.knee <= 10.0)
+        val bent = PoseGeometry.points(e.steps[1].pose)
+        assertTrue("tornozelo não foi para baixo do assento", bent.near.ankle.x < chair.seatFront && bent.near.ankle.y < chair.seatTop)
+        // A extensora continua com o rolo na frente.
+        val extension = entry("cadeira_extensora").steps[0].pose
+        assertEquals(RollerSide.FRONT, extension.props.filterIsInstance<Prop.MachineChair>().single().pad)
+        assertTrue(PoseCheck.contacts(extension).single().inFront)
+    }
+
+    @Test
+    fun `puxada - bracos para cima no inicio, a barra no queixo a frente do rosto, cotovelos para baixo`() {
+        val e = entry("puxada_frontal")
+        val cable = e.steps[0].pose.props.filterIsInstance<Prop.Cable>().single()
+        assertEquals(CableGrip.BAR, cable.grip)
+        val up = PoseGeometry.points(e.steps[0].pose)
+        assertTrue("barra abaixo da cabeça", up.near.hand.y > up.headCenter.y + Skeleton.HEAD_HALF_HEIGHT)
+        assertEquals("o cabo desce reto da polia", cable.pulley.x, up.near.hand.x, 1e-9)
+        assertEquals(0.0, e.steps[0].pose.near.elbow, 1e-6)
+        val down = PoseGeometry.points(e.steps[1].pose)
+        assertTrue("barra fora da altura do queixo", down.near.hand.y < down.headCenter.y && down.near.hand.y > down.shoulder.y)
+        assertTrue("barra não está à frente do rosto", down.near.hand.x > down.headCenter.x + Skeleton.HEAD_HALF_WIDTH)
+        assertTrue("cotovelo não aponta para baixo", down.near.elbow.y < down.near.hand.y)
+        e.steps.forEach { assertEquals(-15.0, it.pose.trunk, 0.0) }
+    }
+
+    @Test
+    fun `remada baixa - pes na plataforma, joelhos levemente dobrados, puxador na barriga e cotovelos para tras`() {
+        val e = entry("remada_baixa_sentada")
+        val cable = e.steps[0].pose.props.filterIsInstance<Prop.Cable>().single()
+        assertEquals(CableGrip.HANDLE, cable.grip)
+        val knee = e.steps[0].pose.near.knee
+        assertTrue("joelhos levemente dobrados: $knee", knee in 15.0..30.0)
+        val out = PoseGeometry.points(e.steps[0].pose)
+        // Estendido: a mão na linha do ombro à polia.
+        val a = out.near.hand - out.shoulder
+        val b = cable.pulley - out.shoulder
+        assertEquals("braço na linha do cabo", 0.0, a.x * b.y - a.y * b.x, 1e-9)
+        val pulled = PoseGeometry.points(e.steps[1].pose)
+        assertTrue("cotovelo não foi para trás", pulled.near.elbow.x < pulled.shoulder.x)
+        val belly = pulled.near.hand.y - pulled.hip.y
+        assertTrue("puxador fora da barriga ($belly)", belly in 0.0..0.15)
+        e.steps.forEach { assertEquals(0.0, it.pose.trunk, 0.0) }
+    }
+
     @Test
     fun `terra romeno - mesma dobra de joelho em todos os passos, quadril para tras e halteres rente as pernas`() {
         val rdl = GuideCatalog.find("levantamento_terra_romeno_halteres")!!
@@ -571,7 +660,7 @@ class GuideCatalogTest {
         for (step in machine.steps) {
             val chair = step.pose.props.filterIsInstance<Prop.MachineChair>().single()
             val p = PoseGeometry.points(step.pose)
-            assertTrue("joelho fora do eixo", p.near.knee.distanceTo(chair.pivot) < 1e-6)
+            assertTrue("joelho fora do eixo", p.near.knee.distanceTo(chair.pivot!!) < 1e-6)
             val pad = PoseGeometry.machinePad(p, chair)
             assertTrue("rolo longe do tornozelo", pad.distanceTo(p.near.ankle) < 0.1)
             // 14.11: tangente à frente da perna, do eixo dela a meia-largura ali mais o raio do rolo.
