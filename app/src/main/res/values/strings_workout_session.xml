@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modo treino por páginas (v1.13.0, ADR-0005 14.2 e 14.4, T2): topo, página, guia, descanso e navegação. -->
+<resources>
+    <string name="workout_exit">Sair do treino</string>
+    <string name="workout_more">Mais opções</string>
+    <string name="workout_finish_short">Concluir</string>
+    <string name="workout_position">Exercício %1$d de %2$d</string>
+    <string name="workout_page_announcement">Exercício %1$d de %2$d, %3$s</string>
+    <plurals name="workout_page_goal">
+        <item quantity="one">%1$d série de %2$d</item>
+        <item quantity="many">%1$d séries de %2$d</item>
+        <item quantity="other">%1$d séries de %2$d</item>
+    </plurals>
+    <string name="workout_how_to">Como fazer</string>
+    <string name="workout_how_to_empty">Sem “Como fazer” para este exercício. Escreva um no editor da rotina.</string>
+    <string name="workout_rest_label">Descanso</string>
+    <string name="workout_previous">Anterior</string>
+    <string name="workout_next">Próximo</string>
+    <string name="workout_exercise_completed">%1$s concluído</string>
+</resources>
