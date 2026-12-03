@@ -47,6 +47,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -493,6 +499,19 @@ private fun StepButton(icon: ImageVector, label: String, value: String, enabled:
                     }
                 }
             }
+            // Teclado (14.13, pedido do Esquadro no reteste): o botão recebe foco de teclado (Tab) e Enter ou
+            // Espaço dá UM passo, ao soltar a tecla. O foco aparece pelo ripple do ícone (mesma fonte de
+            // interação). Desligado no limite, não recebe foco nem responde. O toque e o segurar não mudam.
+            .onKeyEvent { event ->
+                val activates = event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Spacebar
+                if (enabled && activates && event.type == KeyEventType.KeyUp) {
+                    step()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable(enabled = enabled, interactionSource = interaction)
             .semantics {
                 contentDescription = label
                 // O valor atual como estado do botão: o leitor o lê quando muda no botão focado (depois de cada
