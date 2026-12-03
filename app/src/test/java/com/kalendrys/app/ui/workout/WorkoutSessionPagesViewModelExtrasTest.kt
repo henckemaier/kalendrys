@@ -112,21 +112,13 @@ class WorkoutSessionPagesViewModelExtrasTest {
     private fun handle(sessionId: Long) = SavedStateHandle(mapOf(WORKOUT_SESSION_ID_ARG to sessionId))
 
     /**
-     * Um estado NOVO com o mesmo conteúdo do [saved], como o sistema devolve depois de matar o app: só o que
-     * foi guardado volta, e tudo tem de ser de um tipo que o sistema sabe guardar.
+     * Os ajustes gravados no banco (v1.13.0, ADR-0005 14.35: o ajuste de série por fazer saiu do estado da tela e
+     * foi para a tabela workout_set_draft), lidos direto da tabela, sem passar pela trava do repositório.
      */
-    private fun restored(saved: SavedStateHandle): SavedStateHandle {
-        val content = saved.keys().associateWith { saved.get<Any?>(it) }
-        for ((key, value) in content) {
-            val storable = value == null || value is Long || value is Int || value is String || (value is ArrayList<*> && value.all { it is String })
-            assertTrue("[$key] guardado num tipo que o sistema não guarda: ${value?.javaClass}", storable)
-        }
-        return SavedStateHandle(content)
-    }
+    private fun draftsInDb(sessionId: Long): Map<Pair<Long, Int>, SetValues> =
+        runBlocking { db.workoutDao().draftsOf(sessionId) }.associate { (it.exerciseId to it.setNumber) to SetValues(it.reps, it.load) }
 
-    /** Tudo o que há de rascunho no estado guardado (as listas de texto), sem depender do nome da chave. */
-    private fun savedLines(saved: SavedStateHandle): List<String> =
-        saved.keys().mapNotNull { saved.get<Any?>(it) as? ArrayList<*> }.flatten().map { it.toString() }
+    private val noDrafts = emptyMap<Pair<Long, Int>, SetValues>()
 
     private fun WorkoutSessionViewModel.UiState.rows(exerciseId: Long) =
         exercises.single { it.item.id == exerciseId }.rows
@@ -223,7 +215,7 @@ class WorkoutSessionPagesViewModelExtrasTest {
         settle()
 
         assertEquals(0, sets(sessionId).size)
-        assertEquals("nenhum rascunho criado", emptyList<String>(), savedLines(saved))
+        assertEquals("nenhum ajuste gravado", noDrafts, draftsInDb(sessionId))
         assertEquals(List(3) { SetValues(10, "20 kg") }, vm.uiState.value.rows(supino).map { it.values })
     }
 
@@ -243,19 +235,20 @@ class WorkoutSessionPagesViewModelExtrasTest {
         vm.stepLoad(text, 1, -1)
         vm.stepLoad(top, 1, +1)
         vm.editLoad(text, 1, " corporal ")
-        assertEquals(emptyList<String>(), savedLines(saved))
+        settle()
+        assertEquals(noDrafts, draftsInDb(sessionId))
 
         // Repetições até o limite de baixo: o rascunho para em 1 e os toques a mais não mudam nada.
         repeat(15) { vm.stepReps(zero, 1, -1) }
         val state = vm.uiState.await { it.rows(zero)[0].values.reps == 1 }
         assertEquals(SetValues(1, "0 kg"), state.rows(zero)[0].values)
-        assertEquals(1, savedLines(saved).size)
+        eventually { draftsInDb(sessionId) == mapOf((zero to 1) to SetValues(1, "0 kg")) }
     }
 
-    // --- Estado guardado ----------------------------------------------------------------------------
+    // --- Ajuste gravado ----------------------------------------------------------------------------
 
     @Test
-    fun `depois de o sistema matar o app, os ajustes de varias series e exercicios voltam, e marcar grava o ajustado`() = runTest {
+    fun `depois de fechar a tela ou de o sistema matar o app, os ajustes de varias series e exercicios voltam do banco, e marcar grava o ajustado`() = runTest {
         val routineId = routine()
         val supino = exercise(routineId, "Supino", sets = 2, position = 0)
         val barra = exercise(routineId, "Barra", sets = 1, load = "corporal", position = 1)
@@ -267,8 +260,14 @@ class WorkoutSessionPagesViewModelExtrasTest {
         first.stepLoad(supino, 2, +3)
         first.editLoad(barra, 1, "banda | azul | 2")
         first.stepReps(barra, 1, +5)
+        // A tela nova lê o banco ao abrir: espera as gravações da primeira terminarem (limite L1 da 14.36).
+        eventually {
+            draftsInDb(sessionId) == mapOf(
+                (supino to 1) to SetValues(8, "20 kg"), (supino to 2) to SetValues(10, "23 kg"), (barra to 1) to SetValues(15, "banda | azul | 2"),
+            )
+        }
 
-        val second = sessionVm(restored(saved))
+        val second = sessionVm(handle(sessionId))
         val state = second.uiState.await { it.exercises.size == 2 }
         assertEquals(listOf(SetValues(8, "20 kg"), SetValues(10, "23 kg")), state.rows(supino).map { it.values })
         assertEquals(SetValues(15, "banda | azul | 2"), state.rows(barra)[0].values)
@@ -279,10 +278,11 @@ class WorkoutSessionPagesViewModelExtrasTest {
         second.toggleSet(barra, 1)
         eventually { sets(sessionId).size == 2 }
         assertEquals(15 to "banda | azul | 2", sets(sessionId).first { it.exerciseId == barra }.let { it.reps to it.load })
+        eventually { draftsInDb(sessionId) == mapOf((supino to 2) to SetValues(10, "23 kg")) }
     }
 
     @Test
-    fun `marcar tira o ajuste do estado guardado - recriar depois nao traz o ajuste de volta sobre a serie desmarcada`() = runTest {
+    fun `marcar apaga o ajuste da serie no banco e deixa o das outras - a tela nova mostra a feita com o gravado`() = runTest {
         val routineId = routine()
         val supino = exercise(routineId, "Supino", sets = 2)
         val sessionId = workouts.start(routineId)!!.session.id
@@ -291,42 +291,16 @@ class WorkoutSessionPagesViewModelExtrasTest {
         first.uiState.await { it.exercises.isNotEmpty() }
         first.stepReps(supino, 1, +2)
         first.stepReps(supino, 2, +4)
-        assertEquals(2, savedLines(saved).size)
+        eventually { draftsInDb(sessionId).size == 2 }
         first.toggleSet(supino, 1)
         first.uiState.await { it.rows(supino)[0].done }
-        eventually { savedLines(saved).size == 1 }
+        eventually { draftsInDb(sessionId) == mapOf((supino to 2) to SetValues(14, "20 kg")) }
 
-        val second = sessionVm(restored(saved))
+        val second = sessionVm(handle(sessionId))
         val state = second.uiState.await { it.exercises.isNotEmpty() && it.rows(supino)[0].done }
 
         assertEquals("a feita mostra o gravado", SetValues(12, "20 kg"), state.rows(supino)[0].values)
         assertEquals("a por fazer guarda o ajuste dela", SetValues(14, "20 kg"), state.rows(supino)[1].values)
-    }
-
-    @Test
-    fun `rascunho - pesos estranhos vao e voltam, valores fora da faixa voltam dentro dela, linhas estragadas saem`() {
-        val drafts = mapOf(
-            (1L to 1) to SetValues(12, "a|b|c"),
-            (1L to 2) to SetValues(5, "|"),
-            (2L to 1) to SetValues(7, null),
-            (2L to 2) to SetValues(8, "linha\nnova"),
-            (3L to 1) to SetValues(9, "12,5 kg"),
-            (Long.MAX_VALUE to Int.MAX_VALUE) to SetValues(999, "x".repeat(500)),
-        )
-        assertEquals(drafts, WorkoutSessionViewModel.decodeDrafts(WorkoutSessionViewModel.encodeDrafts(drafts)))
-
-        val raw = mapOf((1L to 1) to SetValues(0, "  20 kg  "), (1L to 2) to SetValues(5_000, "   "), (1L to 3) to SetValues(-4, ""))
-        assertEquals(
-            mapOf((1L to 1) to SetValues(1, "20 kg"), (1L to 2) to SetValues(999, null), (1L to 3) to SetValues(1, null)),
-            WorkoutSessionViewModel.decodeDrafts(WorkoutSessionViewModel.encodeDrafts(raw)),
-        )
-
-        val lines = listOf("", "|||", "1|2", "1|2|x|kg", " 1|2|3|kg", "1.5|2|3|kg", "a|b|c|d", "7|1|3", "7|2|4|", "7|3|5|a|b")
-        assertEquals(
-            mapOf((7L to 1) to SetValues(3, null), (7L to 2) to SetValues(4, null), (7L to 3) to SetValues(5, "a|b")),
-            WorkoutSessionViewModel.decodeDrafts(lines),
-        )
-        assertEquals(emptyMap<Pair<Long, Int>, SetValues>(), WorkoutSessionViewModel.decodeDrafts(null))
     }
 
     // --- Aviso de exercício concluído ---------------------------------------------------------------
@@ -508,9 +482,9 @@ class WorkoutSessionPagesViewModelExtrasTest {
         repeat(5) { vm.stepReps(supino, 1, +1) }
         repeat(2) { vm.stepLoad(supino, 1, -1) }
 
-        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
+        pump { runBlocking { sets(sessionId) }.singleOrNull()?.let { it.reps == 15 && it.load == "18 kg" } == true }
+        pump { draftsInDb(sessionId).isEmpty() }
         val set = sets(sessionId).single()
-        assertEquals(15 to "18 kg", set.reps to set.load)
         assertEquals("a hora da série é a do Feito", now, set.doneAt)
         assertEquals(now + 60_000, db.workoutDao().sessionById(sessionId)!!.restEndsAt)
         pump { vm.uiState.value.rows(supino)[0].let { it.done && it.values == SetValues(15, "18 kg") } }
@@ -545,9 +519,8 @@ class WorkoutSessionPagesViewModelExtrasTest {
         vm.editLoad(supino, 1, "  30 kg ")
         vm.stepLoad(supino, 1, +1)
 
-        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
-        val set = sets(sessionId).single()
-        assertEquals(7 to "31 kg", set.reps to set.load)
+        pump { runBlocking { sets(sessionId) }.singleOrNull()?.let { it.reps == 7 && it.load == "31 kg" } == true }
+        pump { draftsInDb(sessionId).isEmpty() }
     }
 
     @Test
@@ -573,7 +546,7 @@ class WorkoutSessionPagesViewModelExtrasTest {
 
         assertFalse(adjusted.rows(supino)[0].done)
         assertEquals("nada gravado: o ajuste ficou na tela", 0, sets(sessionId).size)
-        assertEquals(1, savedLines(saved).size)
+        eventually { draftsInDb(sessionId) == mapOf((supino to 1) to SetValues(12, "20 kg")) }
 
         vm.toggleSet(supino, 1)
         eventually { sets(sessionId).singleOrNull()?.reps == 12 }

@@ -118,10 +118,6 @@ class V113NotasTest {
         return SavedStateHandle(content)
     }
 
-    /** Tudo o que há de rascunho no estado guardado (as listas de texto), sem depender do nome da chave. */
-    private fun savedLines(saved: SavedStateHandle): List<String> =
-        saved.keys().mapNotNull { saved.get<Any?>(it) as? ArrayList<*> }.flatten().map { it.toString() }
-
     private fun WorkoutSessionViewModel.UiState.rows(exerciseId: Long) =
         exercises.single { it.item.id == exerciseId }.rows
 
@@ -145,11 +141,11 @@ class V113NotasTest {
         testScheduler.runCurrent()
         vm.stepReps(supino, 1, +1)
 
-        // O rascunho da série só sai depois de a correção terminar (na mesma trava): "série gravada e rascunho
-        // vazio" quer dizer "o +1 já foi tratado". Sem a correção do N1 a asserção abaixo pega o 10.
-        pump { savedLines(saved).isEmpty() && runBlocking { sets(sessionId) }.size == 1 }
+        // O ajuste saiu do estado da tela e foi para o banco (14.35), então "rascunho vazio" já não diz que o +1
+        // foi tratado: espera o próprio valor gravado. Sem a correção do N1 ele nunca chega a 11 e o teste falha.
+        pump { runBlocking { sets(sessionId) }.singleOrNull()?.reps == 11 }
         val set = sets(sessionId).single()
-        println("NOTA N1 gravado=${set.reps} linha=${vm.uiState.value.rows(supino)[0].values} guardado=${savedLines(saved)}")
+        println("NOTA N1 gravado=${set.reps} linha=${vm.uiState.value.rows(supino)[0].values}")
         assertEquals("N1: o +1 tocado logo depois do Feito tem de ficar gravado", 11, set.reps)
     }
 
