@@ -1928,3 +1928,37 @@ sem correção.**
 3. **Banco 14 de compilação anterior não abre** (14.35): no emulador o banco do app foi apagado
    uma vez, com autorização. A atualização real da v1.12.0, no fechamento, passa a exercitar a
    migração com a tabela nova.
+
+### 14.37 Rodada final da Coruja: quatro notas (2026-12-03)
+
+A rodada final da Coruja sobre 01e7fcd foi aprovada, sem defeito novo. Ficaram quatro notas de
+severidade baixa; a decisão de cada uma:
+
+- **L1, o título do "Editar pesos" não é falado: corrigir.** Ao abrir, o leitor de tela vai ao
+  primeiro campo e diz só o valor. O diálogo passa a declarar o próprio título como título de
+  painel, como já fazem os diálogos de tela cheia (14.11); o mesmo vale para o diálogo de uma
+  série, que tem a mesma forma. Uma tentativa, conferida com o leitor de verdade: se o leitor
+  continuar sem dizer o título, vira limite conhecido, porque o rótulo de cada campo ("Série N")
+  e o botão que abriu o diálogo já dizem onde a pessoa está.
+- **L2, o Tab pula o botão "Editar pesos" quando ele está abaixo da área visível: limite
+  conhecido.** Só acontece com teclado físico, não foi confirmado com o dedo nem com o leitor de
+  tela, e rolando até o botão ele recebe o foco. Corrigir pede mexer na ordem de foco da página
+  dentro do paginador, risco que não cabe no fechamento.
+- **O1, remada unilateral, passos 1 e 3, o halter desenhado sobre a ponta do banco: limite
+  conhecido.** O desenho está certo: o braço que trabalha pende ao lado do banco, mais perto de
+  quem olha, e na vista de lado isso cai em cima do assento. É a mesma classe do halter sobre a
+  coxa no levantamento terra (14.26): a regra de travessia não cobre halter contra o que está em
+  outro plano de profundidade. Tirar o halter de cima do banco pediria deslocar o corpo para
+  fora do apoio, que é o erro maior. Entra na folha de conferência do usuário como ponto a
+  olhar.
+- **O2, elevação de joelhos, passo 1, os pés a ~8dp do chão: corrigir.** "Claramente fora do
+  chão" era critério de aceite (14.27) e é o que diz que a pessoa está pendurada. A causa é o pé
+  apontado para baixo (`HANG_ANKLE = -30` em `GuideCatalogLot4`): a ponta desce quase até o
+  chão. O pé passa a neutro, perpendicular à canela. Só dado do catálogo; a altura do quadro e
+  o tamanho do cartão (14.28) não mudam. Aceite: no guia, a folga entre a ponta do pé e o chão
+  é pelo menos a altura do próprio pé; no cartão de 360dp continua visível. Se não chegar a
+  isso sem mexer no quadro, volta com a medida.
+
+Registrado sem pedido: depois do fim do descanso, ao fechar o guia, o foco do leitor foi uma vez
+para "Peso da série 1" em vez de "Como fazer"; não se repetiu. Entra na lista de limites do
+fechamento como ocorrência única.
