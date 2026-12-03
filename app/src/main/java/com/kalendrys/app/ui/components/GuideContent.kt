@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -144,7 +147,16 @@ fun GuideContent(
                 .semantics(mergeDescendants = true) {}
             if (sideBySide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l), modifier = stepModifier) {
-                    GuideFigure(pose = step.pose, highlight = step.highlight, viewport = viewport, modifier = Modifier.weight(1f))
+                    // Paisagem: a figura limitada pela altura da tela (o passo inteiro à vista), centrada na metade.
+                    val maxHeight = (LocalConfiguration.current.screenHeightDp * SIDE_FIGURE_HEIGHT_FRACTION).dp
+                    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.weight(1f)) {
+                        GuideFigure(
+                            pose = step.pose,
+                            highlight = step.highlight,
+                            viewport = viewport,
+                            modifier = Modifier.widthIn(max = maxHeight * viewport.aspect.toFloat()),
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         Text(sentence, style = MaterialTheme.typography.bodyLarge)
@@ -202,6 +214,9 @@ private fun GuideList(title: String, items: List<Int>) {
         }
     }
 }
+
+/** Em paisagem, a figura de cada passo fica limitada a esta fração da altura da tela. */
+private const val SIDE_FIGURE_HEIGHT_FRACTION = 0.6f
 
 /** O marcador dos itens: um ponto, alinhado com o meio da primeira linha do texto. */
 private val BULLET_SIZE = 6.dp

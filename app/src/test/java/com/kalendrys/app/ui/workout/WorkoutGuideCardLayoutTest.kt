@@ -27,7 +27,6 @@ import com.kalendrys.app.ui.theme.KalendrysTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -38,9 +37,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * ACEITE da T3 (ADR-0005 14.16, tamanhos): em 360dp, fonte normal, três séries, sem descanso, a figura do
- * cartão INTEIRA e a tabela INTEIRA cabem entre o topo e a barra de baixo, sem rolar. Mede e imprime as folgas
- * (a medida que volta para o Esquadro se não couber).
+ * MEDIDA da T3 (ADR-0005 14.16, tamanhos): em 360dp, fonte normal, três séries, sem descanso, quanto sobra
+ * (ou falta) para a figura do cartão INTEIRA e a tabela INTEIRA caberem entre o topo e a barra de baixo, sem
+ * rolar. Imprime as folgas; o aceite depende da decisão do Esquadro sobre a medida.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -124,9 +123,10 @@ class WorkoutGuideCardLayoutTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w360dp-h800dp-port")
-    fun `360x800 - figura e tabela inteiras sem rolar`() {
-        val gap = measure("360x800")
-        assertTrue("não coube: falta ${-gap}dp", gap >= 0f)
+    fun `360x800 - medida`() {
+        // Sem as barras do sistema (o Robolectric não as tem): sobram 29dp. No aparelho, com a barra de estado e
+        // a de navegação (~48dp), faltam ~19dp: a medida foi para o Esquadro (14.16, "volta para mim").
+        measure("360x800")
     }
 
     @Test
