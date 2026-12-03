@@ -959,3 +959,300 @@ falado; o ruído de valores soltos acabou. Três decisões:
 3. **Teclado:** menos e mais não recebiam foco próprio. Pedido, pequeno: cada um aceita foco de
    teclado e dá um passo com Enter ou Espaço, sem mudar o toque nem o segurar. Se a mudança
    mexer no gesto ou no foco do leitor de tela já aprovado, não entra e vira limite conhecido.
+
+### 14.14 Decisões do usuário (2026-12-03)
+
+| # | Assunto | Decisão |
+|---|---|---|
+| Portão 2 | Os quatro exercícios com o boneco novo | **Segue.** A saída combinada da P79 não é usada: o guia ilustrado fica na v1.13.0 |
+| P88 | Peso alterado numa série, no mesmo treino | **Fica como está:** não é copiado para as séries seguintes |
+| R6 (14.13) | Número do peso | **Fica como está:** não é tocável; segurar o menos ou o mais repete o passo |
+
+Liberado até o fechamento: correções da 14.11, T3, B3, B4, testes, lint e fechamento. Merge, tag
+e publicação continuam só com aprovação do usuário.
+
+**A etapa B2 da 14.6 deixa de existir como etapa.** O que era dela se reparte: as correções da
+14.11 vão sozinhas; cada acessório novo entra no lote da B3 que precisa dele; o encurtamento
+entra antes do último lote (14.17).
+
+### 14.15 Detalhe da B4: dados e escolha do catálogo
+
+**B4a, regra de casamento, primeiro e sozinha.** É domínio puro, não toca no banco, e a T3
+depende dela. Entra antes da T3.
+
+`domain/guide/GuideMatch` (nome sugerido):
+
+- `NO_ILLUSTRATION = "-"`: o valor reservado. **Não cabe no formato da chave** (`KEY_FORMAT`), então
+  nunca coincide com uma entrada; um teste afirma isso.
+- `normalize(nome)`: minúsculas sem depender do idioma do aparelho, sem acento, sem espaço nas
+  pontas, espaços seguidos viram um.
+- `resolve(nome, catalogKey): GuideEntry?`
+
+| `catalogKey` | Resultado |
+|---|---|
+| nulo | a entrada cujo nome normalizado é **igual** ao nome normalizado do exercício; sem igual, nenhuma |
+| `"-"` | nenhuma |
+| chave que existe no catálogo | essa entrada, qualquer que seja o nome |
+| qualquer outro valor | nenhuma, **e o valor fica guardado** (não cai para o nome) |
+
+- `state(nome, catalogKey)`, para o editor: automático com entrada, automático sem entrada,
+  escolhido, sem ilustração, chave desconhecida.
+- **Sem apelidos nesta versão.** A seção 5 previa nome e apelidos; não há lista de apelidos
+  aprovada, e os nomes do catálogo são os do app (P77). Quem usa outro nome escolhe à mão.
+- Testes: as quatro linhas da tabela; maiúsculas, acentos e espaços; nome parecido não casa
+  ("Supino reto" não acha "Supino reto com halteres"); dois nomes do catálogo nunca normalizam
+  para o mesmo texto; nenhuma chave do catálogo é o valor reservado.
+
+**Colunas.** `catalogKey`, texto, pode ser nulo, sem valor padrão, em `exercise_item` e em
+`saved_exercise`. Nulo quer dizer automático pelo nome.
+
+**Migração 13 para 14.** `Migration13To14`, manual, no molde da 12 para 13: dois
+`ALTER TABLE ... ADD COLUMN catalogKey TEXT`. Nenhuma linha muda, nenhuma tabela é recriada.
+Banco na versão 14, com o `14.json` exportado. Testes, no molde dos da 12 para 13: as linhas
+existentes continuam iguais e com a coluna nula; o formato resultante é o `14.json`; a cadeia
+inteira desde a versão 1; banco migrado e banco restaurado de um backup 8 dão o mesmo resultado.
+
+**Backup 9.** `SCHEMA_VERSION = 9`, `DATABASE_VERSION = 14`. O campo `catalogKey` nos exercícios
+da rotina e nos salvos, seguindo o que já se faz com a carga, que também pode ser nula.
+
+- Ler a versão 8 ou anterior deixa nulo. **O campo só é lido quando a versão do arquivo é 9 ou
+  mais:** um arquivo 8 com o campo posto à mão é ignorado.
+- Valor aceito na leitura: o reservado, ou um texto no formato da chave com até 64 caracteres,
+  **exista ou não no catálogo** (chave desconhecida é preservada). Qualquer outra coisa vira
+  nulo.
+- A versão anterior do app recusa o arquivo 9, como já acontece a cada mudança.
+- Testes: ida e volta com chave, com o reservado, com nulo e com chave desconhecida; leitura da
+  8; a 8 adulterada; valor fora do formato; arquivo 10 recusado.
+
+**Cópia.** `ExerciseFields` ganha `catalogKey: String? = null` **depois de `guide`** (há chamadas
+por posição; o campo novo é sempre passado pelo nome). `of(item)`, `of(saved)` e `toItem` levam o
+campo, e `normalized()` o limpa (vazio vira nulo). Com isso a chave acompanha os mesmos caminhos
+do "Como fazer": duplicar a rotina, salvar para reutilizar, aplicar um salvo e o exercício de
+uma rotina ainda não gravada. Os `updateFields` dos dois DAOs e o `add` e o `update` dos
+repositórios passam a gravar o campo. Um teste por caminho.
+
+**Renomear não apaga a chave.** Com chave escolhida, o guia continua depois de trocar o nome; é
+para isso que a coluna existe. Com nulo, trocar o nome refaz o casamento.
+
+**Escolha no editor.** O exercício é editado no diálogo que já existe (`ExerciseItemDialog`),
+usado para o exercício da rotina e para o salvo. **Sem rota nova.**
+
+- **No diálogo,** abaixo do "Como fazer": uma linha "Guia ilustrado" com o estado e a ação de
+  escolher. Textos do estado: "Automático: `<nome da entrada>`", "Automático: nenhum encontrado",
+  "`<nome da entrada>`", "Sem ilustração", "Sem ilustração (guia indisponível nesta versão)" para
+  a chave desconhecida. O estado automático acompanha o nome enquanto ele é digitado. A escolha
+  é guardada com os outros campos do diálogo e sobrevive a girar a tela. **Confirmar sem abrir a
+  lista devolve a chave que o exercício tinha,** inclusive a desconhecida.
+- **A lista:** diálogo de tela cheia por cima (`GuidePickerDialog`, em `ui/components`), com
+  voltar, título "Guia ilustrado", campo de busca e as opções: "Automático (pelo nome)", "Sem
+  ilustração" e as entradas do catálogo em ordem alfabética. A busca usa a mesma normalização e
+  procura o trecho no nome; sem resultado, "Nenhum exercício encontrado". Tocar numa opção
+  escolhe e fecha. O voltar do sistema fecha só a lista.
+- **Escolher uma entrada com o campo do nome vazio preenche o nome.** Com nome já escrito, o nome
+  não muda.
+- **Acessibilidade:** a linha do diálogo é um nó só, lido "Guia ilustrado, `<estado>`", com a ação
+  "Escolher guia ilustrado" e 48dp. Na lista, cada opção é de escolha única, com o estado
+  "selecionado" dito pelo leitor, 48dp de altura mínima, nome inteiro em quantas linhas precisar
+  (nada cortado em 320dp com fonte 2.0). O título é cabeçalho. O campo de busca tem rótulo.
+- **Ver o guia a partir do editor e dos salvos fica fora da v1.13.0.** A seção 6 previa o guia em
+  três lugares; ele entra no modo treino e na tela da rotina (14.16). No editor a pessoa vê o
+  nome da entrada escolhida, não o desenho.
+- **Primeiro corte, se apertar:** a busca (são 24 linhas).
+
+**Arquivos prováveis.** `domain/guide/GuideMatch.kt`; `domain/ExerciseFields.kt`;
+`data/local/entity/ExerciseItem.kt` e `SavedExercise.kt`; `data/local/Migration13To14.kt`;
+`AppDatabase.kt`; `app/schemas/.../14.json`; `dao/ExerciseItemDao.kt` e `SavedExerciseDao.kt`;
+`ExerciseRepository.kt`, `SavedExerciseRepository.kt`; `BackupManager.kt`;
+`ui/routineeditor/RoutineEditorControls.kt`, `RoutineEditorViewModel.kt` e
+`RoutineEditorScreen.kt`; `ui/components/GuidePickerDialog.kt`; textos num arquivo de recursos;
+os testes correspondentes.
+
+**Aceite.**
+
+1. Atualizar da v1.12.0 com dados: nada some; os exercícios cujo nome é igual ao de uma entrada
+   mostram o guia sem a pessoa fazer nada.
+2. As quatro linhas da tabela de casamento, na regra e na tela.
+3. Migração e backup com os testes acima passando.
+4. Duplicar, salvar e aplicar levam a chave.
+5. Editar outro campo de um exercício com chave desconhecida não apaga a chave.
+6. Lista e linha do diálogo em 320dp com fonte 2.0, paisagem, dois temas e leitor de tela.
+7. `workout_session` e `workout_set` sem mudança; nenhuma dependência nova.
+
+### 14.16 Detalhe da T3: o desenho na página e o guia completo
+
+Depende da B4a. Enquanto as colunas não chegam, a tela resolve o guia com a chave nula (só pelo
+nome); quando a B4 entra, passa a chave do exercício, sem outra mudança.
+
+**De onde vem.** O ViewModel da sessão resolve o guia de cada exercício pela regra da 14.15 e o
+põe no estado da página (`guide: GuideEntry?`). A tela não consulta o catálogo.
+
+**Cartão com desenho** (exercício com entrada):
+
+- em cima, a figura do passo atual, no quadro do exercício (o mesmo em todos os passos), com
+  **altura máxima** (partida: 160dp em pé);
+- "Passo n de N" e a frase do passo, **inteira,** sem reticências;
+- embaixo, numa linha só: os **pontos de passo** à esquerda (um por passo, o atual cheio na cor
+  primária) e o botão "Como fazer" à direita. Os pontos são decorativos;
+- **tocar na figura ou no texto passa ao passo seguinte,** e do último volta ao primeiro. O
+  botão "Como fazer" é um alvo à parte, fora da área que troca o passo;
+- o passo de cada página é estado só de tela, guardado: sobrevive a girar e a ir e voltar entre
+  as páginas. Começa no 1.
+
+**Leitor de tela.** A área que troca o passo é um nó só: lê "Passo 2 de 3" e a frase, com a ação
+"Próximo passo". A figura e os pontos ficam fora da leitura. O novo passo é dito como estado
+do nó, **sem região viva** (a 14.13 mostrou que região viva na página gera ruído). Fica o mesmo
+risco do menos e mais: a leitura depois do toque não se confirma sem dedo no aparelho.
+
+**Sem ilustração** (sem entrada, "sem ilustração" ou chave desconhecida): o cartão da T2, sem
+mudança: o começo do "Como fazer" do usuário e o botão. Sem pontos.
+
+**Guia completo** (botão "Como fazer"):
+
+- com entrada: diálogo de tela cheia, **sem rota nova** (`ExerciseGuideDialog`, em
+  `ui/components`): fechar e o nome do exercício no topo; o conteúdo que já existe
+  (`GuideContent`: passos com figura, dicas, erros comuns); **"Minhas anotações"** com o "Como
+  fazer" do usuário, quando houver; o aviso fixo por último. Rola na vertical;
+- sem entrada: o diálogo pequeno da v1.12.0, como está;
+- o mesmo componente passa a abrir na **tela da rotina** (a lista antes de iniciar o treino), que
+  hoje abre o diálogo pequeno;
+- **o descanso continua visível:** o guia cobre a tela, então, enquanto um descanso corre, o guia
+  mostra o tempo que falta (só o tempo, sem botões), com a mesma leitura de relógio da tela.
+  O diálogo pertence à mesma tela: as regras do aviso do descanso com a tela fora não mudam, e
+  os testes delas continuam passando sem alteração.
+
+**Tamanhos.**
+
+- **360dp, fonte normal, três séries, sem descanso:** a figura inteira e a tabela inteira cabem
+  sem rolar. Se não couber com 160dp, volta para mim com a medida.
+- **320dp com fonte 2.0:** nada cortado; a frase quebra em quantas linhas precisar; se pontos e
+  botão não cabem na mesma linha, o botão desce. A página rola, e **a série da vez continua
+  sendo trazida para a vista** (o aceite da 14.4 vale: durante o descanso, a série da vez e o
+  "Feito" visíveis e tocáveis, mesmo que a figura saia da vista).
+- **Paisagem:** o cartão à esquerda e as séries à direita, como já está; a figura limitada pela
+  altura. No guia completo, figura à esquerda e texto à direita em cada passo.
+- **Dois temas:** cores do tema; nada com fundo próprio.
+
+**Desempenho.** A geometria da pose é calculada uma vez por passo mostrado, não a cada quadro; as
+páginas vizinhas que o componente de páginas mantém prontas não recalculam ao deslizar.
+
+**Arquivos prováveis.** `ui/workout/WorkoutSessionViewModel.kt` (o guia no estado);
+`ui/workout/WorkoutSessionScreen.kt` (o cartão); `ui/components/GuideStepCard.kt`;
+`ui/components/ExerciseGuideDialog.kt`; `ui/components/GuideContent.kt` (anotações, paisagem);
+`ui/workout/WorkoutRoutineScreen.kt`; textos em `strings_workout_pages.xml`; os testes.
+
+**Aceite.**
+
+1. Exercício com entrada: desenho, "Passo 1 de N", frase e pontos; o toque avança e dá a volta;
+   girar mantém o passo.
+2. Exercício sem entrada: cartão e diálogo iguais aos da T2 (os testes da T2 passam sem mudança).
+3. Guia completo: todos os passos, dicas, erros, anotações do usuário e o aviso; tempo do
+   descanso visível enquanto corre.
+4. Os quatro tamanhos acima, em captura, e o leitor de tela de verdade (página, cartão, guia
+   completo, e o anúncio do fim do descanso com o guia aberto; se este último não for dito,
+   volta para mim e pode virar limite conhecido).
+5. Testes do descanso, do aviso e do anúncio da v1.12.0 e da T2 sem mudança de regra.
+6. Toda entrada do catálogo tem os seus textos ligados (teste), para o cartão nunca aparecer com
+   frase vazia.
+
+### 14.17 Parecer da B3: os outros vinte exercícios
+
+**Aprovado, em seis lotes, com o encurtamento só na vista de frente e só antes do último lote.**
+
+**Encurtamento: entra, na forma mínima.** Dos vinte, só dois são de frente (crucifixo invertido e
+abdutora), e nos dois há segmento apontando para quem vê: o tronco inclinado no primeiro, as
+coxas no segundo. Sem encurtamento os dois saem errados. Os dezoito de lado não precisam.
+
+- **Modelo.** Na vista de frente os ângulos que já existem continuam no plano do desenho
+  (abertura para os lados). A pose ganha, opcional, o **ângulo de profundidade** do tronco e de
+  cada segmento de braço e de perna: quanto ele sai do plano, positivo para perto de quem vê.
+  Padrão zero.
+- **Comprimento aparente:** comprimento vezes o cosseno do ângulo de profundidade. **A largura
+  não muda.** Segmento com comprimento aparente menor que a própria largura aparece como a
+  junta: é a coxa vista de ponta na abdutora.
+- **Ordem de profundidade:** cada segmento tem a profundidade do seu meio (soma dos comprimentos
+  vezes o seno, a partir do quadril). Na vista de frente desenha-se do mais longe para o mais
+  perto; empate mantém a ordem fixa de hoje. A camada do aparelho continua declarada.
+- **Só na vista de frente.** Na vista de lado a profundidade não existe, e um teste afirma que
+  nenhuma pose de lado a declara.
+- **Limites por vista** (a pendência da 14.9). De lado, os de hoje. De frente: o ângulo no plano
+  é conferido contra os limites de abertura (ombro e quadril para o lado), e a diferença de
+  profundidade entre um segmento e o anterior contra os limites de flexão que a vista de lado
+  já usa.
+- **Testes:** com profundidade zero, os pontos e a ordem são **idênticos** aos de hoje (a
+  elevação lateral não muda um ponto); a regra do cosseno; a ordem (no crucifixo invertido, a
+  cabeça à frente do tronco); os limites de frente; equilíbrio e enquadramento valem com o
+  comprimento aparente.
+- **Risco, e a saída.** Tronco inclinado visto de frente é a pose mais difícil de ler num boneco
+  esquemático. Se a captura do crucifixo invertido não se ler, volta para mim antes de qualquer
+  outra tentativa: a alternativa é mudar a vista na ficha, e ficha é do usuário.
+
+**Critérios de aceite por exercício** (a 3.3, com o que a 14.1 e a 14.11 acrescentaram):
+
+1. Chave, nome, vista e acessórios **iguais aos da ficha;** o número de passos da pose é o da
+   ficha e o dos textos.
+2. Textos do app iguais aos da ficha, palavra por palavra, e ligados à chave.
+3. **Posição inicial e final** da ficha reconhecíveis no primeiro e no último passo de ida.
+4. **O que fica parado, parado por construção:** a função que monta as poses do exercício recebe
+   como parâmetro só as articulações que a ficha diz que se movem; o resto é igual em todos os
+   passos.
+5. **Os três pontos de postura:** cada um visível na pose ou dito no texto; o comentário da
+   entrada diz qual, ponto por ponto.
+6. O destaque (cor primária) é o membro que a ficha diz que trabalha.
+7. Testes do modelo passando: limites da vista, apoios declarados, equilíbrio quando os pés são
+   o único apoio, travessia, contato sem sobreposição (14.11), mão no acessório, enquadramento.
+8. Exercício de um lado só ou alternado: os dois lados declarados separados, e o lado parado
+   igual em todos os passos.
+9. Captura na tela de conferência em 360dp e em 320dp com fonte 2.0, nos dois temas: o membro
+   que trabalha não fica escondido por outro nem pelo aparelho.
+
+A lista das 24 chaves fica presa por teste quando o último lote entrar: chave publicada não muda.
+
+**Acessório e apoio novos entram com o lote que precisa deles,** cada um com a sua regra de
+apoio testada, e os de máquina seguem a 14.11 (estrutura atrás, só a almofada na frente e
+tangente, nada nasce de articulação).
+
+| Lote | Exercícios | O que o motor ganha |
+|---|---|---|
+| 1 | Rosca direta; rosca martelo; rosca alternada; supino com halteres, pegada neutra; tríceps testa com halteres; tríceps francês com halter | Só o apoio "sentado no banco". Sem mexer no desenho |
+| 2 | Remada unilateral no banco; agachamento búlgaro com halteres; elevação de quadril com halter no banco | Apoios no banco: mão e joelho; pé de trás; costas na borda |
+| 3 | Supino inclinado com halteres; desenvolvimento sentado com halteres; agachamento goblet com kettlebell | Banco inclinado; kettlebell |
+| 4 | Elevação de joelhos pendurado no espaldar; panturrilha unilateral com halter; roda abdominal | Barra fixa ou espaldar, com o apoio "pendurado pelas mãos"; roda; apoio num pé só; joelhos no chão |
+| 5 | Flexora sentada; puxada frontal; remada baixa sentada | Cadeira com o rolo atrás da perna; cabo com barra ou puxador. **Depois das correções da 14.11** |
+| 6 | Crucifixo invertido com halteres; abdutora | Encurtamento e limites de frente; cadeira vista de frente |
+
+A ordem vai do que reaproveita tudo ao que mais pede do motor: os primeiros lotes rendem
+exercícios cedo e o risco maior fica para o fim, onde uma volta custa dois exercícios e não
+vinte. Cada lote é entregue inteiro e passa por mim (pose contra ficha, pela leitura) e pela
+captura antes do seguinte ser juntado.
+
+### 14.18 Sequência entre as duas frentes
+
+Um Gradle por vez. O que se ganha em paralelo vem de **não mexer nos mesmos arquivos** e de
+**turnos curtos.**
+
+**Separação de arquivos, antes de tudo.**
+
+- Os exercícios novos entram em **arquivos novos** do catálogo, um por lote; o `GuideCatalog`
+  só soma as listas. As quatro entradas atuais ficam onde estão enquanto as correções da 14.11
+  mexem nelas.
+- A ligação dos textos (`GuideTexts`) sai do arquivo do `GuideContent` para um arquivo próprio,
+  no primeiro commit da B3: a T3 mexe no `GuideContent` e a B3 na ligação.
+- Lote que mexe no desenho ou nas regras (do 2 em diante) só começa depois de as correções da
+  14.11 estarem juntadas.
+
+**Ondas.**
+
+| Onda | Frente das páginas e dos dados | Frente do boneco | Teste |
+|---|---|---|---|
+| 1 | Correções da 14.11; B4a | Separação dos arquivos; lote 1 | |
+| 2 | T3 | Lotes 2 e 3 | Reteste da 14.11; captura do lote 1 |
+| 3 | B4 (colunas, migração, backup, escolha) | Lotes 4 e 5 | T3 nos tamanhos e com o leitor; captura dos lotes 2 e 3; testes extras de migração e backup |
+| 4 | Correções dos testes; preparo do fechamento | Encurtamento; lote 6 | B4; captura dos lotes 4, 5 e 6 |
+| Fechamento | Folha de conferência dos 24 nos dois temas para o usuário; perfil; tamanho do APK; matriz; atualização real da v1.12.0 | | |
+
+**Turnos.** Durante o trabalho, cada frente roda só os testes do que mexeu (os do boneco são de
+JVM e rápidos); a suíte inteira e o lint, uma vez por entrega. Quem está ajustando pose olhando
+a tela agrupa os ajustes antes de pedir a vez.
+
+**O que não se paraleliza.** A B4 depois da T3 na mesma frente, porque as duas mexem no estado
+do exercício; e o lote 6 por último.
