@@ -37,6 +37,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -244,6 +246,8 @@ class WorkoutSessionPagesViewModelTest {
         first.stepReps(supino, 2, +3)
         first.editLoad(supino, 2, "banda | vermelha")
         first.uiState.await { it.rows(supino)[1].values == SetValues(13, "banda | vermelha") }
+        // 14.35: o ajuste vai ao banco pela fila do treino; o ViewModel novo lê de lá.
+        eventually { draftsInDb(sessionId)[supino to 2] == SetValues(13, "banda | vermelha") }
 
         val second = sessionVm(saved)
         val rows = second.uiState.await { it.exercises.isNotEmpty() }.rows(supino)
@@ -277,11 +281,88 @@ class WorkoutSessionPagesViewModelTest {
         assertNull("nenhum com série a fazer: fica", events[1].nextPage)
     }
 
+    // --- O ajuste gravado (ADR-0005 14.35, decisão 2) ---
+
+    private suspend fun draftsInDb(sessionId: Long) =
+        db.workoutDao().draftsOf(sessionId).associate { (it.exerciseId to it.setNumber) to SetValues(it.reps, it.load) }
+
     @Test
-    fun `rascunho - codifica e decodifica, ignora linha estragada`() {
-        val drafts = mapOf((7L to 2) to SetValues(12, "20 kg"), (8L to 1) to SetValues(5, null))
-        assertEquals(drafts, WorkoutSessionViewModel.decodeDrafts(WorkoutSessionViewModel.encodeDrafts(drafts)))
-        assertEquals(emptyMap<Pair<Long, Int>, SetValues>(), WorkoutSessionViewModel.decodeDrafts(listOf("x|1|2|a", "1|2")))
+    fun `sair pelo X e voltar, ou processo novo - o ajuste vem do banco, sem estado salvo`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 3)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val first = sessionVm(handle(sessionId))
+        first.uiState.await { it.exercises.isNotEmpty() }
+        first.editLoad(supino, 2, "22,5 kg")
+        first.stepReps(supino, 3, +2)
+        eventually { draftsInDb(sessionId).size == 2 }
+
+        // Um ViewModel novo com um SavedStateHandle só com a sessão: o que sobra é o banco.
+        val second = sessionVm(handle(sessionId))
+        val rows = second.uiState.await { it.exercises.isNotEmpty() }.rows(supino)
+        assertEquals(SetValues(10, "20 kg"), rows[0].values)
+        assertEquals(SetValues(10, "22,5 kg"), rows[1].values)
+        assertEquals(SetValues(12, "20 kg"), rows[2].values)
+        assertEquals("a rotina não muda", "20 kg", db.exerciseItemDao().byRoutine(routineId).single().load)
+        assertEquals(10, db.exerciseItemDao().byRoutine(routineId).single().reps)
+    }
+
+    @Test
+    fun `marcar grava o ajuste e apaga o ajuste da serie, os outros ficam`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(handle(sessionId))
+        vm.uiState.await { it.exercises.isNotEmpty() }
+        vm.editLoad(supino, 1, "21 kg")
+        vm.editLoad(supino, 2, "corporal")
+        eventually { draftsInDb(sessionId).size == 2 }
+        vm.toggleSet(supino, 1)
+        eventually { db.workoutDao().setsOf(sessionId).size == 1 }
+        assertEquals("21 kg", db.workoutDao().setsOf(sessionId).single().load)
+        assertEquals(mapOf((supino to 2) to SetValues(10, "corporal")), draftsInDb(sessionId))
+    }
+
+    @Test
+    fun `ajuste que chega depois da marcacao nao grava rascunho de serie feita`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        workouts.markSet(sessionId, supino, 1)
+        assertFalse(workouts.saveDraft(sessionId, supino, 1, SetValues(9, "9 kg")))
+        assertTrue(workouts.saveDraft(sessionId, supino, 2, SetValues(9, "9 kg")))
+        assertEquals(mapOf((supino to 2) to SetValues(9, "9 kg")), draftsInDb(sessionId))
+    }
+
+    @Test
+    fun `descartar apaga os ajustes do treino`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        workouts.saveDraft(sessionId, supino, 1, SetValues(8, "30 kg"))
+        assertTrue(workouts.discard(sessionId))
+        assertTrue(draftsInDb(sessionId).isEmpty())
+    }
+
+    @Test
+    fun `concluir e desfazer mantem o ajuste, treino novo apaga os que sobraram`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 3)
+        val sessionId = workouts.start(routineId)!!.session.id
+        workouts.markSet(sessionId, supino, 1)
+        workouts.saveDraft(sessionId, supino, 2, SetValues(11, "25 kg"))
+        val finish = workouts.finish(sessionId)!!
+        assertEquals("concluir não apaga", 1, draftsInDb(sessionId).size)
+        assertTrue(workouts.undoFinish(finish))
+        val vm = sessionVm(handle(sessionId))
+        val rows = vm.uiState.await { it.exercises.isNotEmpty() }.rows(supino)
+        assertEquals("o Desfazer volta com o ajuste", SetValues(11, "25 kg"), rows[1].values)
+
+        workouts.finish(sessionId)!!
+        val next = workouts.start(routineId)!!
+        assertTrue(next.created)
+        assertTrue("treino novo apaga os que sobraram", db.workoutDao().draftsOf(sessionId).isEmpty())
+        assertEquals("a rotina não muda", "20 kg", db.exerciseItemDao().byRoutine(routineId).single().load)
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.Routine
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import com.kalendrys.app.domain.RestTimer
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.domain.RoutineSchedule
@@ -107,7 +108,11 @@ class WorkoutRepository(
         val routine = database.routineDao().byId(routineId) ?: return@locked null
         if (routine.archivedAt != null || RoutineKind.fromKey(routine.kind) != RoutineKind.EXERCISE) return@locked null
         val session = WorkoutSession(routineId = routine.id, routineName = routine.title, startedAt = clock.nowMillis())
-        val id = database.withTransaction { dao.insertSession(session) }
+        val id = database.withTransaction {
+            // Treino novo: os ajustes que sobraram de outro (concluído) saem (14.35).
+            dao.clearDrafts()
+            dao.insertSession(session)
+        }
         Start(session.copy(id = id), created = true)
     }
 
@@ -154,6 +159,8 @@ class WorkoutRepository(
             ) != -1L
             if (inserted) {
                 if (rest != null) dao.setRest(sessionId, exerciseId, RestTimer.endsAt(now, rest)) else dao.clearRest(sessionId)
+                // A série está feita: o ajuste dela sai junto (14.35).
+                dao.deleteDraft(sessionId, exerciseId, setNumber)
             }
             inserted
         }
@@ -186,6 +193,27 @@ class WorkoutRepository(
         openSession(sessionId) ?: return@locked false
         val v = values.normalized()
         database.withTransaction { dao.updateSetValues(sessionId, exerciseId, setNumber, v.reps, v.load) > 0 }
+    }
+
+    /**
+     * Grava o ajuste da série [setNumber] do exercício [exerciseId], ainda por fazer, no treino em andamento
+     * [sessionId] (v1.13.0, ADR-0005 14.35, decisão 2): os [values] normalizados, substituindo o anterior. Pela
+     * MESMA trava que marca e corrige: série já feita (marcada antes de este ajuste chegar) ou treino que não está
+     * em andamento não grava. Devolve se gravou.
+     */
+    suspend fun saveDraft(sessionId: Long, exerciseId: Long, setNumber: Int, values: SetValues): Boolean = locked {
+        openSession(sessionId) ?: return@locked false
+        if (dao.setsOf(sessionId).any { it.exerciseId == exerciseId && it.setNumber == setNumber }) return@locked false
+        val v = values.normalized()
+        database.withTransaction {
+            dao.upsertDraft(WorkoutSetDraft(sessionId = sessionId, exerciseId = exerciseId, setNumber = setNumber, reps = v.reps, load = v.load))
+        }
+        true
+    }
+
+    /** Os ajustes gravados das séries por fazer da sessão [sessionId], por (exercício, série); pela mesma trava. */
+    suspend fun drafts(sessionId: Long): Map<Pair<Long, Int>, SetValues> = locked {
+        dao.draftsOf(sessionId).associate { (it.exerciseId to it.setNumber) to SetValues(it.reps, it.load) }
     }
 
     /** "Pular": encerra o descanso em curso. Sem descanso em curso, nada. Devolve se agiu. */
@@ -263,7 +291,7 @@ class WorkoutRepository(
     }
 
     /**
-     * Descarta o treino em andamento: apaga a sessão e as séries dela numa transação (o descanso vai
+     * Descarta o treino em andamento: apaga a sessão, as séries e os ajustes dela numa transação (o descanso vai
      * junto). Não conclui nada. Sessão já encerrada não é descartada por aqui. Devolve se descartou.
      */
     suspend fun discard(sessionId: Long): Boolean = locked {

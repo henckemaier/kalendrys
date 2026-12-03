@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -105,12 +106,32 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_set WHERE sessionId = :sessionId AND exerciseId = :exerciseId AND setNumber = :setNumber")
     suspend fun deleteSet(sessionId: Long, exerciseId: Long, setNumber: Int): Int
 
-    /** Descartar um treino: apaga a sessão e as séries dela, numa transação. */
+    /** Descartar um treino: apaga a sessão, as séries e os ajustes dela, numa transação. */
     @Transaction
     suspend fun discard(sessionId: Long) {
+        deleteDraftsOf(sessionId)
         deleteSetsOf(sessionId)
         deleteSession(sessionId)
     }
+
+    // --- Ajustes das séries por fazer (v1.13.0, ADR-0005 14.35, decisão 2) ---------------------------
+
+    /** Grava o ajuste de uma série; a mesma série de novo substitui (índice único + REPLACE). */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDraft(draft: WorkoutSetDraft)
+
+    @Query("SELECT * FROM workout_set_draft WHERE sessionId = :sessionId ORDER BY exerciseId, setNumber")
+    suspend fun draftsOf(sessionId: Long): List<WorkoutSetDraft>
+
+    @Query("DELETE FROM workout_set_draft WHERE sessionId = :sessionId AND exerciseId = :exerciseId AND setNumber = :setNumber")
+    suspend fun deleteDraft(sessionId: Long, exerciseId: Long, setNumber: Int)
+
+    @Query("DELETE FROM workout_set_draft WHERE sessionId = :sessionId")
+    suspend fun deleteDraftsOf(sessionId: Long)
+
+    /** Todos os ajustes: ao iniciar um treino novo (os que sobraram) e ao restaurar o backup. */
+    @Query("DELETE FROM workout_set_draft")
+    suspend fun clearDrafts()
 
     // --- Backup ----------------------------------------------------------------------------------
 

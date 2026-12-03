@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -47,8 +48,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * v1.13.0 (ADR-0005 14.2, T2): uma página por exercício. Cada série mostra repetições e peso: a feita, os
  * gravados (corrigíveis, P85); a por fazer, os de partida ([WorkoutSetValues.starting], P87) ou o que a
- * pessoa já ajustou e ainda não gravou (estado só de tela, guardado no [SavedStateHandle] para sobreviver à
- * recriação). Marcar grava os números mostrados. Ao marcar a última série de um exercício sai um
+ * pessoa já ajustou (o ajuste, gravado no banco pelo repositório, ADR-0005 14.35: sobrevive a sair do treino e
+ * a recriar o processo). Marcar grava os números mostrados. Ao marcar a última série de um exercício sai um
  * [ExerciseDone] com a página do próximo exercício com série a fazer (P82); quem decide se avança é a tela.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -130,8 +131,29 @@ class WorkoutSessionViewModel(
 
     private val session = workouts.observeSession(sessionId)
 
-    /** O que a pessoa ajustou nas séries por fazer e ainda não gravou, por (exercício, série). */
-    private val drafts = MutableStateFlow(decodeDrafts(savedStateHandle.get<ArrayList<String>>(DRAFTS_KEY)))
+    /**
+     * O que a pessoa ajustou nas séries por fazer, por (exercício, série): a cópia em memória (o toque seguinte
+     * parte dela, síncrono; A1 e N1), lida do banco ao abrir. Null até a leitura voltar: a página espera por ela.
+     */
+    private val drafts = MutableStateFlow<Map<Pair<Long, Int>, SetValues>?>(null)
+
+    /**
+     * Cada ajuste vai ao banco nesta fila, na ordem dos toques, no escopo do app: sair da tela não perde o último.
+     * O repositório grava pela mesma trava que marca e corrige, e recusa o ajuste de uma série já feita.
+     */
+    private val draftWrites = Channel<Pair<Pair<Long, Int>, SetValues>>(Channel.UNLIMITED)
+
+    init {
+        viewModelScope.launch { drafts.value = workouts.drafts(sessionId) }
+        appScope.launch {
+            for ((key, values) in draftWrites) workouts.saveDraft(sessionId, key.first, key.second, values)
+        }
+    }
+
+    override fun onCleared() {
+        // A fila fecha, mas o que já entrou nela ainda é gravado.
+        draftWrites.close()
+    }
 
     private val _events = Channel<ExerciseDone>(Channel.BUFFERED)
 
@@ -144,7 +166,7 @@ class WorkoutSessionViewModel(
         } else {
             // As séries do último treino concluído da rotina: lidas uma vez, de onde parte o peso (P87).
             val lastSets = flow { emit(workouts.lastFinishedSets(s.routineId)) }
-            combine(exercises.observeItems(s.routineId), workouts.observeSets(s.id), lastSets, drafts) { items, sets, last, draft ->
+            combine(exercises.observeItems(s.routineId), workouts.observeSets(s.id), lastSets, drafts.filterNotNull()) { items, sets, last, draft ->
                 UiState(
                     isLoaded = true,
                     session = s,
@@ -196,18 +218,19 @@ class WorkoutSessionViewModel(
                     // A1 da revisão da T2: o ajuste mais recente é o do rascunho (síncrono); a linha do uiState pode
                     // estar um toque atrás (+1 no peso e Feito logo em seguida gravaria o peso antigo).
                     val key = exerciseId to setNumber
-                    val values = drafts.value[key] ?: exercise.rows.firstOrNull { it.number == setNumber }?.values
+                    val values = drafts.value?.get(key) ?: exercise.rows.firstOrNull { it.number == setNumber }?.values
                     if (!workouts.markSet(sessionId, exerciseId, setNumber, values)) return@launch
                     // N1 do QA: daqui em diante um ajuste desta série é correção do gravado, mesmo antes de a tela
                     // mostrá-la feita ([change]). E o ajuste tocado ENQUANTO ela era gravada (foi para o rascunho)
                     // não se perde: se o rascunho difere do gravado, vira correção antes de o rascunho sair.
                     justMarked += key
                     corrections.withLock {
-                        val pending = drafts.value[key]?.normalized()
+                        val pending = drafts.value?.get(key)?.normalized()
                         if (pending != null && pending != values?.normalized()) {
                             workouts.correctSet(sessionId, exerciseId, setNumber, pending)
                         }
-                        updateDrafts { it - key }
+                        // No banco o ajuste saiu com a marcação (mesma transação); aqui, só a cópia.
+                        drafts.value = drafts.value?.minus(key)
                     }
                     val after = workouts.setsOf(sessionId)
                     if (WorkoutRules.nextSet(exercise.item, after) == null) {
@@ -253,9 +276,13 @@ class WorkoutSessionViewModel(
             }
         } else {
             // Por fazer: sobre o rascunho atual (síncrono), não sobre a tela, que pode estar um toque atrás.
-            val current = drafts.value[exerciseId to setNumber] ?: row.values
+            val key = exerciseId to setNumber
+            val current = drafts.value?.get(key) ?: row.values
             val changed = transform(current).normalized()
-            if (changed != current) updateDrafts { it + ((exerciseId to setNumber) to changed) }
+            if (changed != current) {
+                drafts.value = drafts.value.orEmpty() + (key to changed)
+                draftWrites.trySend(key to changed)
+            }
         }
     }
 
@@ -267,12 +294,6 @@ class WorkoutSessionViewModel(
      * nelas é correção do gravado, mesmo antes de o estado da tela trazer a marcação (N1 do QA).
      */
     private val justMarked = mutableSetOf<Pair<Long, Int>>()
-
-    private fun updateDrafts(transform: (Map<Pair<Long, Int>, SetValues>) -> Map<Pair<Long, Int>, SetValues>) {
-        val next = transform(drafts.value)
-        drafts.value = next
-        savedStateHandle[DRAFTS_KEY] = encodeDrafts(next)
-    }
 
     fun extendRest() {
         viewModelScope.launch { workouts.extendRest(sessionId) }
@@ -313,25 +334,6 @@ class WorkoutSessionViewModel(
     }
 
     companion object {
-        private const val DRAFTS_KEY = "workout_set_drafts"
-
-        /** O rascunho guardado como texto: "exercício|série|repetições|peso" (o peso por último, pode ter "|"). */
-        internal fun encodeDrafts(drafts: Map<Pair<Long, Int>, SetValues>): ArrayList<String> =
-            drafts.mapTo(ArrayList()) { (key, v) -> "${key.first}|${key.second}|${v.reps}|${v.load.orEmpty()}" }
-
-        internal fun decodeDrafts(saved: List<String>?): Map<Pair<Long, Int>, SetValues> =
-            saved.orEmpty().mapNotNull { line ->
-                val parts = line.split('|', limit = 4)
-                val exercise = parts.getOrNull(0)?.toLongOrNull()
-                val number = parts.getOrNull(1)?.toIntOrNull()
-                val reps = parts.getOrNull(2)?.toIntOrNull()
-                if (exercise == null || number == null || reps == null) {
-                    null
-                } else {
-                    (exercise to number) to SetValues(reps, parts.getOrNull(3)).normalized()
-                }
-            }.toMap()
-
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
