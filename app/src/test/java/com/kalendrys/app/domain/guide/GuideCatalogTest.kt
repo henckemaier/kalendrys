@@ -520,6 +520,26 @@ class GuideCatalogTest {
     }
 
     @Test
+    fun `O2 - elevacao de joelhos - pe neutro e a folga da sola ao chao e pelo menos a altura do pe`() {
+        val e = entry("elevacao_joelhos_pendurado_espaldar")
+        for ((i, step) in e.steps.withIndex()) {
+            assertEquals("passo ${i + 1}: tornozelo neutro", 0.0, step.pose.near.ankle, 0.0)
+            assertEquals("passo ${i + 1}: tornozelo neutro", 0.0, step.pose.far.ankle, 0.0)
+            val p = PoseGeometry.points(step.pose)
+            for (side in listOf(p.near, p.far)) {
+                val lowest = minOf(
+                    PoseGeometry.sole(side.ankle, side.toe, side.toe).y,
+                    PoseGeometry.sole(side.ankle, side.toe, side.heel).y,
+                    side.toe.y,
+                    side.heel.y,
+                )
+                assertTrue("passo ${i + 1}: folga $lowest < altura do pé ${Skeleton.ANKLE_HEIGHT}", lowest >= Skeleton.ANKLE_HEIGHT)
+            }
+        }
+        assertTrue("PoseCheck sem aviso: ${e.steps.map { PoseCheck.problems(it.pose, e.bilateral) }}", e.steps.all { PoseCheck.problems(it.pose, e.bilateral).isEmpty() })
+    }
+
+    @Test
     fun `panturrilha - ponta do pe presa no chao, em cima o calcanhar alto, joelho parado e o corpo sobe`() {
         val e = entry("panturrilha_unilateral_halter")
         val points = e.steps.map { PoseGeometry.points(it.pose) }
