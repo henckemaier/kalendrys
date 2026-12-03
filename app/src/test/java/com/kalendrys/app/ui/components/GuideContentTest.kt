@@ -196,6 +196,26 @@ class GuideContentTest {
     @Test
     fun `elevacao de quadril - escuro, fonte 2_0`() = check("elevacao_quadril_halter_banco", ThemeMode.DARK, 2f)
 
+    // B3, lote 3.
+
+    @Test
+    fun `supino inclinado - claro, fonte 1_0`() = check("supino_inclinado_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `supino inclinado - escuro, fonte 2_0`() = check("supino_inclinado_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `desenvolvimento sentado - claro, fonte 1_0`() = check("desenvolvimento_sentado_halteres", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `desenvolvimento sentado - escuro, fonte 2_0`() = check("desenvolvimento_sentado_halteres", ThemeMode.DARK, 2f)
+
+    @Test
+    fun `agachamento goblet - claro, fonte 1_0`() = check("agachamento_goblet_kettlebell", ThemeMode.LIGHT, 1f)
+
+    @Test
+    fun `agachamento goblet - escuro, fonte 2_0`() = check("agachamento_goblet_kettlebell", ThemeMode.DARK, 2f)
+
     @Test
     fun `todo exercicio do catalogo tem conteudo renderizavel`() {
         // Um por teste (uma composição por teste): os quatro do portão 2 e os dos lotes.
@@ -205,6 +225,7 @@ class GuideContentTest {
                 "rosca_direta", "rosca_martelo", "rosca_alternada",
                 "supino_halteres_pegada_neutra", "triceps_testa_halteres", "triceps_frances_halter",
                 "remada_unilateral_banco", "agachamento_bulgaro_halteres", "elevacao_quadril_halter_banco",
+                "supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell",
             ),
             GuideCatalog.entries.map { it.key }.toSet(),
         )

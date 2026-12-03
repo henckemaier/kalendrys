@@ -137,6 +137,15 @@ object PoseGeometry {
         return s.ankle - along * PAD_FROM_ANKLE + front(along) * (half + PAD_RADIUS)
     }
 
+    /**
+     * O centro do corpo do kettlebell seguro pela mão de [side] (B3, lote 3): abaixo da mão, ao longo do tronco,
+     * a altura da alça mais o raio dele.
+     */
+    fun kettlebellCenter(p: BodyPoints, side: Side): Point {
+        val up = (p.shoulder - p.hip) * (1.0 / p.shoulder.distanceTo(p.hip))
+        return p.side(side).hand - up * (Skeleton.KETTLEBELL_HANDLE + Skeleton.KETTLEBELL_RADIUS)
+    }
+
     /** As duas anilhas do halter na mão [hand]: a de trás e a da frente, na diagonal ([Skeleton.DUMBBELL_DIAGONAL]). */
     fun dumbbellPlates(hand: Point): Pair<Point, Point> {
         val d = Skeleton.DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH

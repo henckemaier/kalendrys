@@ -63,7 +63,8 @@ object PoseLimits {
  * - nenhum ponto abaixo do chão nem fora do quadro (cabeça e halter com o raio);
  * - pé declarado no chão está no chão; costas declaradas no banco estão no tampo; sentado na máquina tem o
  *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho; sentado no banco tem o quadril
- *   no tampo, dentro do comprimento dele; os apoios do lote 2 (um pé só no chão, joelho e mão no banco, peito
+ *   no tampo, dentro do comprimento dele; sentado no banco inclinado tem o quadril no assento e as costas no
+ *   encosto; os apoios do lote 2 (um pé só no chão, joelho e mão no banco, peito
  *   do pé no banco, costas na borda do banco) conferem cada um o seu contato;
  * - EQUILÍBRIO (14.1): em pose cujo ÚNICO apoio são os pés, o centro de massa cai entre o calcanhar e a
  *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada. Pé no
@@ -73,7 +74,7 @@ object PoseLimits {
  *   da máquina não entra nas pernas (14.11); os braços podem passar na frente do aparelho na projeção (a
  *   ordem das camadas do desenho resolve);
  * - CONTATO SEM SOBREPOSIÇÃO (14.11): o que encosta no corpo ou passa rente a ele ([contacts]: o rolo na
- *   perna, o halter rente às pernas) fica à frente da forma do corpo e tangente a ela: a distância é a soma
+ *   perna, o halter rente às pernas, o kettlebell no peito) fica à frente da forma do corpo e tangente a ela: a distância é a soma
  *   das meias-larguras, com no máximo [CONTACT_GAP] de folga e sem entrar;
  * - exercício dos dois lados ([bilateral]) tem os dois lados iguais.
  */
@@ -92,7 +93,14 @@ object PoseCheck {
      * Um contato declarado pela pose: [gap] é a distância da borda do objeto à borda da forma do corpo mais
      * próxima (negativa se entra nela) e [inFront] diz se o objeto está à frente dela.
      */
-    data class Contact(val name: String, val gap: Double, val inFront: Boolean)
+    data class Contact(
+        val name: String,
+        val gap: Double,
+        val inFront: Boolean,
+        /** Contra o que, nas mensagens: "da perna" / "na perna", "do peito" / "no peito". */
+        val of: String = "da perna",
+        val into: String = "na perna",
+    )
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
         val limits = PoseLimits.of(pose.view)
@@ -130,6 +138,15 @@ object PoseCheck {
             is Prop.MachineChair -> {
                 if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento fora do quadro")
                 if (!inFrame(prop.backTop, 0.0) || !inFrame(prop.pivot, 0.0)) add("encosto ou eixo fora do quadro")
+            }
+            is Prop.InclineBench -> {
+                if (prop.seatBack < 0 || prop.seatFront > Skeleton.FRAME_WIDTH || prop.seatBack >= prop.seatFront) add("assento do banco inclinado fora do quadro")
+                if (!inFrame(prop.backTop, 0.0)) add("encosto do banco inclinado fora do quadro")
+            }
+            is Prop.Kettlebell -> {
+                val c = PoseGeometry.kettlebellCenter(p, prop.side)
+                if (!inFrame(c, Skeleton.KETTLEBELL_RADIUS)) add("kettlebell fora do quadro")
+                if (c.y - Skeleton.KETTLEBELL_RADIUS < -EPS) add("kettlebell abaixo do chão")
             }
         }
 
@@ -205,6 +222,18 @@ object PoseCheck {
                 if (edge.inFront) add("borda do banco na frente do tronco, e não nas costas")
             }
         }
+        val incline = pose.props.filterIsInstance<Prop.InclineBench>().firstOrNull()
+        if (Support.SEATED_ON_INCLINE_BENCH in pose.supports) {
+            if (incline == null) {
+                add("sentado no banco inclinado sem banco inclinado")
+            } else {
+                val surface = incline.seatTop + Skeleton.BACK_OFFSET
+                if (abs(p.hip.y - surface) > TOLERANCE) add("quadril fora do assento do banco inclinado (y=${p.hip.y})")
+                if (p.hip.x < incline.seatBack || p.hip.x > incline.seatFront) add("quadril fora do comprimento do assento do banco inclinado (x=${p.hip.x})")
+                val back = distanceToSegment(p.shoulder, Point(incline.seatBack, incline.seatTop), incline.backTop)
+                if (abs(back - Skeleton.BACK_OFFSET) > TOLERANCE) add("costas fora do encosto do banco inclinado (distância=$back)")
+            }
+        }
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull()
         if (Support.SEATED_ON_MACHINE in pose.supports) {
             if (chair == null) {
@@ -244,6 +273,12 @@ object PoseCheck {
             ) {
                 add("$name atravessa o banco")
             }
+            if (incline != null) {
+                if (shape.entersRect(incline.seatBack, incline.seatFront, incline.seatTop - Skeleton.BENCH_THICKNESS, incline.seatTop)) {
+                    add("$name atravessa o assento do banco inclinado")
+                }
+                if (shape.entersSegment(Point(incline.seatBack, incline.seatTop), incline.backTop)) add("$name atravessa o encosto do banco inclinado")
+            }
             if (chair != null) {
                 if (shape.entersRect(chair.seatBack, chair.seatFront, chair.seatTop - Skeleton.BENCH_THICKNESS, chair.seatTop)) {
                     add("$name atravessa o assento")
@@ -260,9 +295,9 @@ object PoseCheck {
 
         // Contato sem sobreposição (14.11).
         for (c in contacts(pose)) {
-            if (!c.inFront) add("${c.name} atrás da perna, e não à frente")
-            if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra na perna (folga ${c.gap})")
-            if (c.gap > CONTACT_GAP) add("${c.name} longe da perna, e não rente (folga ${c.gap})")
+            if (!c.inFront) add("${c.name} atrás ${c.of}, e não à frente")
+            if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra ${c.into} (folga ${c.gap})")
+            if (c.gap > CONTACT_GAP) add("${c.name} longe ${c.of}, e não rente (folga ${c.gap})")
         }
     }
 
@@ -287,7 +322,14 @@ object PoseCheck {
                     val plates = listOf(back, front).map { c -> legs.map { it.gapTo(c, Skeleton.DUMBBELL_RADIUS) }.minBy { it.first } }
                     add(Contact("halter ${prop.side}", plates.minOf { it.first }, plates.all { it.second }))
                 }
-                is Prop.FlatBench -> Unit
+                is Prop.Kettlebell -> {
+                    // O tronco de cima para baixo, para a frente dele ser a do boneco ([PoseGeometry.front]).
+                    val w = Skeleton.widths(p.view, Segment.TRUNK)
+                    val chest = Shape(p.shoulder, p.hip, w.end / 2, w.start / 2)
+                    val (gap, front) = chest.gapTo(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
+                    add(Contact("kettlebell", gap, front, of = "do peito", into = "no peito"))
+                }
+                is Prop.FlatBench, is Prop.InclineBench -> Unit
             }
         }
     }

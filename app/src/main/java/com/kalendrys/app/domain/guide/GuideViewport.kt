@@ -58,6 +58,12 @@ data class GuideViewport(val left: Double, val bottom: Double, val right: Double
                         include(prop.pivot, MACHINE_HALF_WIDTH)
                         include(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
                     }
+                    is Prop.InclineBench -> {
+                        include(Point(prop.seatBack, prop.seatTop), 0.0)
+                        include(Point(prop.seatFront, prop.seatTop), 0.0)
+                        include(prop.backTop, MACHINE_HALF_WIDTH)
+                    }
+                    is Prop.Kettlebell -> include(PoseGeometry.kettlebellCenter(p, prop.side), Skeleton.KETTLEBELL_RADIUS)
                 }
             }
             var left = minX - MARGIN

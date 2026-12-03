@@ -320,6 +320,88 @@ class GuideCatalogTest {
         assertEquals(20.0, top.neck, 0.0)
     }
 
+    // ---- B3, lote 3 (ADR-0005 14.17) ----
+
+    private val lot3 = listOf("supino_inclinado_halteres", "desenvolvimento_sentado_halteres", "agachamento_goblet_kettlebell")
+
+    @Test
+    fun `lote 3 - os tres depois do lote 2, com nome, vista, os dois lados e tres passos`() {
+        assertEquals(lot3, GuideCatalog.entries.drop(13).take(3).map { it.key })
+        val names = mapOf(
+            "supino_inclinado_halteres" to "Supino inclinado com halteres",
+            "desenvolvimento_sentado_halteres" to "Desenvolvimento sentado com halteres",
+            "agachamento_goblet_kettlebell" to "Agachamento goblet com kettlebell",
+        )
+        for (key in lot3) {
+            val e = entry(key)
+            assertEquals(names[key], e.name)
+            assertEquals("$key: vista", View.SIDE, e.view)
+            assertEquals("$key: passos", 3, e.steps.size)
+            assertEquals("$key: os dois lados", true, e.bilateral)
+            assertEquals("$key: volta à posição inicial", e.steps.first().pose, e.steps.last().pose)
+        }
+    }
+
+    /** Critério 4: só o que a ficha move muda. No goblet os pés ficam presos: os ângulos das pernas mudam com o quadril. */
+    @Test
+    fun `lote 3 - so o que a ficha move muda entre os passos`() {
+        val arms = setOf("NEAR shoulder", "FAR shoulder", "NEAR elbow", "FAR elbow")
+        assertEquals(arms, changed("supino_inclinado_halteres"))
+        assertEquals(arms, changed("desenvolvimento_sentado_halteres"))
+        val legs = setOf("NEAR hip", "FAR hip", "NEAR knee", "FAR knee", "NEAR ankle", "FAR ankle")
+        assertEquals(setOf("hip", "trunk") + legs, changed("agachamento_goblet_kettlebell"))
+    }
+
+    @Test
+    fun `supino inclinado - no banco inclinado, em cima bracos na vertical, embaixo antebraco vertical ao lado do alto do peito`() {
+        val e = entry("supino_inclinado_halteres")
+        e.steps.forEach {
+            assertEquals(setOf(Support.SEATED_ON_INCLINE_BENCH, Support.FEET_ON_FLOOR), it.pose.supports)
+            assertEquals(-60.0, it.pose.trunk, 0.0)
+        }
+        val up = PoseGeometry.points(e.steps[0].pose)
+        assertTrue("braços na vertical", kotlin.math.abs(up.near.hand.x - up.shoulder.x) < 0.03)
+        assertTrue("sem travar os cotovelos", e.steps[0].pose.near.elbow in 1.0..10.0)
+        val down = PoseGeometry.points(e.steps[1].pose)
+        assertEquals("antebraço vertical", down.near.elbow.x, down.near.hand.x, 1e-6)
+        assertTrue("punho acima do cotovelo", down.near.hand.y > down.near.elbow.y)
+        assertTrue("halter longe do alto do peito", down.near.hand.distanceTo(down.shoulder) < 0.2)
+        val bench = e.steps[1].pose.props.filterIsInstance<Prop.InclineBench>().single()
+        assertTrue("cotovelo dentro do assento", down.near.elbow.y > bench.seatTop)
+    }
+
+    @Test
+    fun `desenvolvimento - embaixo halteres na altura dos ombros com o cotovelo embaixo, em cima acima da cabeca`() {
+        val e = entry("desenvolvimento_sentado_halteres")
+        e.steps.forEach { assertTrue(Support.SEATED_ON_INCLINE_BENCH in it.pose.supports) }
+        val down = PoseGeometry.points(e.steps[0].pose)
+        assertTrue("halter fora da altura do ombro", kotlin.math.abs(down.near.hand.y - down.shoulder.y) < 0.06)
+        assertTrue("cotovelo não está abaixo da mão", down.near.elbow.y < down.near.hand.y)
+        assertTrue("antebraço longe da vertical", kotlin.math.abs(down.near.hand.x - down.near.elbow.x) < 0.04)
+        val up = PoseGeometry.points(e.steps[1].pose)
+        assertTrue("halter abaixo do alto da cabeça", up.near.hand.y > up.headCenter.y + Skeleton.HEAD_HALF_HEIGHT)
+        assertTrue("sem travar os cotovelos", e.steps[1].pose.near.elbow in 1.0..10.0)
+        assertEquals(0.0, e.steps[0].pose.neck, 0.0)
+    }
+
+    @Test
+    fun `goblet - pes parados, kettlebell junto ao peito em todos os passos e embaixo a coxa quase na horizontal`() {
+        val e = entry("agachamento_goblet_kettlebell")
+        val points = e.steps.map { PoseGeometry.points(it.pose) }
+        assertEquals("pés parados", 1, points.map { Math.round(it.near.ankle.x * 1e6) to Math.round(it.near.toe.x * 1e6) }.toSet().size)
+        for (step in e.steps) {
+            val contact = PoseCheck.contacts(step.pose).single()
+            assertEquals("kettlebell", contact.name)
+            assertTrue("kettlebell atrás do peito", contact.inFront)
+            assertEquals("kettlebell junto ao peito", 0.0, contact.gap, 0.001)
+        }
+        val bottom = points[1]
+        val drop = bottom.hip.y - bottom.near.knee.y
+        assertTrue("coxa longe da horizontal ($drop)", drop in 0.0..0.08)
+        assertTrue("joelho não foi à frente", bottom.near.knee.x > bottom.near.ankle.x)
+        assertTrue("quadril não foi para trás", bottom.hip.x < points[0].hip.x)
+    }
+
     @Test
     fun `terra romeno - mesma dobra de joelho em todos os passos, quadril para tras e halteres rente as pernas`() {
         val rdl = GuideCatalog.find("levantamento_terra_romeno_halteres")!!

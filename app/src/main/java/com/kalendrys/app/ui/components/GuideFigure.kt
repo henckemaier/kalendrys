@@ -133,6 +133,7 @@ private class Figure(
         taper(Segment.UPPER_ARM, s.shoulder, s.elbow, bodyColor(Segment.UPPER_ARM, side))
         taper(Segment.FOREARM, s.elbow, s.hand, bodyColor(Segment.FOREARM, side))
         if (pose.props.any { it is Prop.Dumbbell && it.side == side }) dumbbell(s.hand, side)
+        if (pose.props.any { it is Prop.Kettlebell && it.side == side }) kettlebell(side)
         // A mão por cima da pegada.
         scope.drawCircle(bodyColor(Segment.FOREARM, side), radius = px(Skeleton.HAND_RADIUS), center = at(s.hand))
     }
@@ -207,12 +208,52 @@ private class Figure(
         scope.drawCircle(lerp(color, colors.background, 0.45f), px(Skeleton.DUMBBELL_RADIUS * 0.35), at(front))
     }
 
+    /**
+     * Kettlebell (B3, lote 3), na cor primária como o halter: a alça, um aro em volta das mãos, e o corpo logo
+     * abaixo, por cima da parte de baixo do aro; a mão vem por cima da alça ([arm]).
+     */
+    private fun kettlebell(side: Side) {
+        val color = if (behind(side)) colors.far(colors.primary) else colors.primary
+        val center = PoseGeometry.kettlebellCenter(p, side)
+        val up = (p.shoulder - p.hip) * (1.0 / p.shoulder.distanceTo(p.hip))
+        val handle = center + up * (Skeleton.KETTLEBELL_RADIUS + Skeleton.KETTLEBELL_HANDLE * 0.4)
+        scope.drawCircle(
+            lerp(color, colors.background, 0.3f),
+            radius = px(Skeleton.KETTLEBELL_HANDLE * 0.9),
+            center = at(handle),
+            style = Stroke(width = px(KETTLEBELL_HANDLE_WIDTH)),
+        )
+        scope.drawCircle(color, px(Skeleton.KETTLEBELL_RADIUS), at(center))
+    }
+
     private fun equipment() {
         for (prop in pose.props) when (prop) {
             is Prop.FlatBench -> bench(prop)
             is Prop.MachineChair -> chair(prop)
-            is Prop.Dumbbell -> Unit
+            is Prop.InclineBench -> inclineBench(prop)
+            is Prop.Dumbbell, is Prop.Kettlebell -> Unit
         }
+    }
+
+    /**
+     * O banco inclinado (B3, lote 3), todo na camada do aparelho, como a cadeira (14.11): sapata no chão, coluna sob
+     * o assento, assento, encosto e a escora do encosto saindo da armação do assento (nenhuma peça nasce de
+     * articulação do corpo). A face da frente do encosto é a linha das costas; a espessura fica para trás dela.
+     */
+    private fun inclineBench(bench: Prop.InclineBench) {
+        val c = colors.equipment
+        val mid = (bench.seatBack + bench.seatFront) / 2
+        val frame = bench.seatTop - Skeleton.BENCH_THICKNESS
+        line(Point(bench.seatBack - 0.04, FOOT_PAD / 2), Point(bench.seatFront + 0.04, FOOT_PAD / 2), FOOT_PAD, c)
+        line(Point(mid, frame), Point(mid, 0.0), LEG * 1.4, c)
+        val bottom = Point(bench.seatBack, bench.seatTop)
+        val dir = (bench.backTop - bottom) * (1.0 / bench.backTop.distanceTo(bottom))
+        val behind = Point(-dir.y, dir.x) * (BACKREST / 2)
+        // A escora: da armação, sob o meio do assento, até o meio do encosto, por trás dele.
+        val brace = bottom + (bench.backTop - bottom) * 0.45 + behind * 2.0
+        line(Point(mid, frame), brace, LEG, c)
+        rect(bench.seatBack, frame, bench.seatFront, bench.seatTop, c)
+        line(bottom + behind, bench.backTop + behind, BACKREST, c)
     }
 
     /** O banco reto: o tampo cheio e dois pés até o chão, com sapata. */
@@ -333,6 +374,9 @@ private const val HANDLE_FRONT = 0.065
 /** Onde o suporte do eixo sai da armação: isso atrás da frente do assento. */
 private const val PIVOT_ARM_BACK = 0.04
 private const val DUMBBELL_HANDLE = 0.02
+
+/** A espessura do aro da alça do kettlebell. */
+private const val KETTLEBELL_HANDLE_WIDTH = 0.012
 
 /** Quanto a bacia desce abaixo das articulações do quadril, na vista de frente. */
 private const val PELVIS_DROP = 0.05

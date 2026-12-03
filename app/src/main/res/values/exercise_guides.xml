@@ -155,4 +155,37 @@
     <string name="guide_elevacao_quadril_halter_banco_error_1">Arquear as costas no alto.</string>
     <string name="guide_elevacao_quadril_halter_banco_error_2">Tirar os calcanhares do chão.</string>
     <string name="guide_elevacao_quadril_halter_banco_error_3">Deixar o halter rolar.</string>
+
+    <!-- Supino inclinado com halteres (supino_inclinado_halteres) -->
+    <string name="guide_supino_inclinado_halteres_step_1">Deite no banco inclinado com os halteres acima do alto do peito, braços estendidos.</string>
+    <string name="guide_supino_inclinado_halteres_step_2">Dobre os cotovelos e desça os halteres devagar até a altura do alto do peito.</string>
+    <string name="guide_supino_inclinado_halteres_step_3">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_supino_inclinado_halteres_tip_1">Deixe o encosto pouco inclinado.</string>
+    <string name="guide_supino_inclinado_halteres_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_inclinado_halteres_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_inclinado_halteres_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_inclinado_halteres_error_2">Abrir os cotovelos na altura dos ombros.</string>
+    <string name="guide_supino_inclinado_halteres_error_3">Bater os halteres um no outro em cima.</string>
+
+    <!-- Desenvolvimento sentado com halteres (desenvolvimento_sentado_halteres) -->
+    <string name="guide_desenvolvimento_sentado_halteres_step_1">Sente com as costas no encosto e os halteres na altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_2">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_3">Desça devagar até a altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_1">Deixe o encosto quase reto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_2">Solte o ar ao empurrar.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_3">Use um peso que você controle na descida.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_1">Arquear as costas para longe do encosto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_2">Bater um halter no outro em cima.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_3">Descer os halteres rápido demais.</string>
+
+    <!-- Agachamento goblet com kettlebell (agachamento_goblet_kettlebell) -->
+    <string name="guide_agachamento_goblet_kettlebell_step_1">Fique em pé com os pés um pouco mais afastados que o quadril e o kettlebell junto ao peito.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_2">Desça levando o quadril para trás e dobrando os joelhos, até onde as costas ficam retas.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_3">Empurre o chão com os pés inteiros para subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_1">Segure o kettlebell pelas laterais da alça.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_1">Tirar os calcanhares do chão.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_2">Deixar os joelhos caírem para dentro.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_3">Arredondar as costas.</string>
 </resources>

@@ -77,9 +77,18 @@ enum class Support {
      * entrar, na metade de cima dele.
      */
     UPPER_BACK_ON_BENCH_EDGE,
+
+    /**
+     * Sentado no banco inclinado (B3, lote 3): o quadril no assento, dentro do comprimento dele, e as costas no
+     * encosto (o ombro [Skeleton.BACK_OFFSET] à frente da linha do encosto).
+     */
+    SEATED_ON_INCLINE_BENCH,
 }
 
-/** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */
+/**
+ * Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto, cadeira de máquina e, desde o lote 3 da B3, banco
+ * inclinado e kettlebell.
+ */
 sealed interface Prop {
     /**
      * Halter na mão de [side]: preso ao ponto da mão, desenhado na vista de lado como o disco visto de ponta.
@@ -105,6 +114,26 @@ sealed interface Prop {
         val pivot: Point,
         val padSide: Side = Side.NEAR,
     ) : Prop
+
+    /**
+     * Banco inclinado, visto de lado (B3, lote 3: supino inclinado, desenvolvimento sentado): assento com o tampo em
+     * y = [seatTop], de x = [seatBack] a x = [seatFront]; encosto do pé dele ([seatBack], [seatTop]) até [backTop],
+     * na inclinação que a ficha pede. Como a cadeira de máquina (14.11): a estrutura toda na camada do aparelho, e
+     * nenhuma peça nasce de articulação do corpo.
+     */
+    data class InclineBench(
+        val seatBack: Double,
+        val seatFront: Double,
+        val seatTop: Double,
+        val backTop: Point,
+    ) : Prop
+
+    /**
+     * Kettlebell seguro pela alça com as mãos de [side] (as duas mãos juntas, uma cobrindo a outra de lado): a alça
+     * na mão e o corpo dele logo abaixo, na direção do tronco ([PoseGeometry.kettlebellCenter]). Junto ao peito:
+     * tangente à frente do tronco, sem entrar nele (contato sem sobreposição, 14.11, [PoseCheck]).
+     */
+    data class Kettlebell(val side: Side) : Prop
 }
 
 /**

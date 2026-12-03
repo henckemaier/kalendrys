@@ -64,6 +64,10 @@ object Skeleton {
      */
     const val INSTEP = 0.02
 
+    /** Kettlebell: o raio do corpo dele e a altura da alça acima dele, até o centro da mão. */
+    const val KETTLEBELL_RADIUS = 0.045
+    const val KETTLEBELL_HANDLE = 0.03
+
     /** Espessura do tampo do banco e do assento da máquina. */
     const val BENCH_THICKNESS = 0.03
 

@@ -211,6 +211,34 @@ class PoseCheckTest {
     }
 
     @Test
+    fun `sentado no banco inclinado - quadril no assento e costas no encosto, sem atravessar`() {
+        val seated = GuideCatalog.find("supino_inclinado_halteres")!!.steps[0].pose
+        val bench = seated.props.filterIsInstance<Prop.InclineBench>().single()
+        assertEquals(emptyList<String>(), PoseCheck.problems(seated, bilateral = true))
+        assertProblem(seated.copy(hip = seated.hip + Point(0.0, 0.05)), "quadril fora do assento do banco inclinado")
+        assertProblem(seated.copy(trunk = -50.0), "costas fora do encosto do banco inclinado")
+        assertProblem(seated.copy(trunk = -75.0), "atravessa o encosto do banco inclinado")
+        val others = seated.props.filter { it !is Prop.InclineBench }
+        assertProblem(seated.copy(props = others + bench.copy(seatFront = seated.hip.x - 0.01)), "fora do comprimento do assento do banco inclinado")
+        assertProblem(seated.copy(props = others), "sentado no banco inclinado sem banco inclinado")
+    }
+
+    @Test
+    fun `kettlebell junto ao peito - tangente, sem entrar e sem ficar longe`() {
+        val bottom = GuideCatalog.find("agachamento_goblet_kettlebell")!!.steps[1].pose
+        assertEquals(emptyList<String>(), PoseCheck.problems(bottom, bilateral = true))
+        val bell = listOf(Prop.Kettlebell(Side.NEAR))
+        // Braço estendido à frente: o kettlebell longe do peito.
+        val forward = Limbs(90.0, 0.0, 0.0, 0.0, 0.0)
+        assertProblem(standing.copy(near = forward, far = forward, props = bell), "kettlebell longe do peito")
+        // Cotovelo todo dobrado junto ao ombro: o kettlebell entra no peito.
+        val tucked = Limbs(0.0, 150.0, 0.0, 0.0, 0.0)
+        assertProblem(standing.copy(near = tucked, far = tucked, props = bell), "kettlebell entra no peito")
+        // O kettlebell no quadro.
+        assertProblem(standing.copy(hip = Point(0.6, 0.15), props = bell, supports = emptySet()), "kettlebell abaixo do chão")
+    }
+
+    @Test
     fun `sentado na maquina - quadril no assento, costas no encosto e joelho no eixo`() {
         val seated = GuideCatalog.find("cadeira_extensora")!!.steps[0].pose
         val chair = seated.props.filterIsInstance<Prop.MachineChair>().single()
@@ -227,7 +255,8 @@ class PoseCheckTest {
     fun `contato sem sobreposicao - rolo e halter rente ficam a frente da perna, tangentes, sem entrar (14_11)`() {
         // No catálogo: o rolo da extensora nos 3 passos e o halter do terra nos passos 2 e 3.
         val declared = GuideCatalog.entries.flatMap { e -> e.steps.flatMap { PoseCheck.contacts(it.pose) } }
-        assertEquals("3 passos com o rolo e 2 halteres em 2 passos", 3 + 2 * 2, declared.size)
+        // Mais o kettlebell junto ao peito nos 3 passos do goblet (B3, lote 3).
+        assertEquals("3 passos com o rolo, 2 halteres em 2 passos e o kettlebell em 3", 3 + 2 * 2 + 3, declared.size)
         for (c in declared) {
             assertTrue("$c atrás da perna", c.inFront)
             assertTrue("$c fora do contato", c.gap >= -PoseCheck.CONTACT_OVERLAP && c.gap <= PoseCheck.CONTACT_GAP)
