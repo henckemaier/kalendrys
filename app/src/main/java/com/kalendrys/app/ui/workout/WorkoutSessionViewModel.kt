@@ -12,30 +12,46 @@ import com.kalendrys.app.KalendrysApp
 import com.kalendrys.app.UndoOffers
 import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.WorkoutSession
+import com.kalendrys.app.data.local.entity.WorkoutSet
 import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
+import com.kalendrys.app.domain.SetValues
+import com.kalendrys.app.domain.WeightText
 import com.kalendrys.app.domain.WorkoutRules
+import com.kalendrys.app.domain.WorkoutSetValues
 import com.kalendrys.app.reminder.GatedRestAlerts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * O modo treino de uma sessão (v1.12.0, ADR-0004 3 e 4.2): a tela não guarda cópia da sessão, mostra
  * o banco (sessão, séries e os exercícios ATUAIS da rotina). Cada toque vai ao [WorkoutRepository],
  * que decide pela regra; o descanso é o instante de fim gravado, e quem decide se ele está em curso é
  * sempre o [com.kalendrys.app.domain.RestTimer] (O2 da revisão da W2), nunca o fim gravado sozinho.
+ *
+ * v1.13.0 (ADR-0005 14.2, T2): uma página por exercício. Cada série mostra repetições e peso: a feita, os
+ * gravados (corrigíveis, P85); a por fazer, os de partida ([WorkoutSetValues.starting], P87) ou o que a
+ * pessoa já ajustou e ainda não gravou (estado só de tela, guardado no [SavedStateHandle] para sobreviver à
+ * recriação). Marcar grava os números mostrados. Ao marcar a última série de um exercício sai um
+ * [ExerciseDone] com a página do próximo exercício com série a fazer (P82); quem decide se avança é a tela.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutSessionViewModel(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val workouts: WorkoutRepository,
     exercises: ExerciseRepository,
     private val undoOffers: UndoOffers,
@@ -50,15 +66,26 @@ class WorkoutSessionViewModel(
 
     private val sessionId: Long = checkNotNull(savedStateHandle[WORKOUT_SESSION_ID_ARG])
 
-    /** Um exercício no modo treino: as séries feitas (números), a próxima e a que pode ser desmarcada. */
+    /**
+     * Uma série na página: os valores MOSTRADOS (feita = gravados; por fazer = ajustados ou de partida), se
+     * está feita, se é a da vez e se o "Feito" age nela (a da vez marca; a última feita desmarca).
+     */
+    data class SetRow(val number: Int, val values: SetValues, val done: Boolean, val current: Boolean, val canToggle: Boolean)
+
+    /** Um exercício no modo treino: as séries feitas (números), a próxima, a que pode ser desmarcada e as linhas. */
     data class ExerciseState(
         val item: ExerciseItem,
         val done: Set<Int>,
         val next: Int?,
         val undoable: Int?,
+        val rows: List<SetRow> = emptyList(),
     ) {
         val doneCount: Int get() = done.count { it in 1..item.sets }
+        val isComplete: Boolean get() = next == null
     }
+
+    /** O exercício [name] acabou agora; [nextPage] é o próximo com série a fazer (P82), ou null se não há. */
+    data class ExerciseDone(val name: String, val nextPage: Int?)
 
     data class UiState(
         val isLoaded: Boolean = false,
@@ -70,9 +97,16 @@ class WorkoutSessionViewModel(
         val isOpen: Boolean get() = session != null && session.finishedAt == null
         val canFinish: Boolean get() = isOpen && doneSets > 0
 
+        /** A página ao abrir: a do primeiro exercício com série a fazer (14.3), ou a primeira. */
+        val startPage: Int get() = exercises.indexOfFirst { !it.isComplete }.coerceAtLeast(0)
+
         /** Nome do exercício do descanso gravado (ainda é a tela que pergunta ao RestTimer se corre). */
         val restExerciseName: String?
             get() = session?.restExerciseId?.let { id -> exercises.firstOrNull { it.item.id == id }?.item?.name }
+
+        /** O descanso cadastrado do exercício do descanso gravado, em segundos (a barra do tempo). */
+        val restExerciseSeconds: Int?
+            get() = session?.restExerciseId?.let { id -> exercises.firstOrNull { it.item.id == id }?.item?.restSeconds }
     }
 
     /** A tela fecha (voltar à aba) depois de concluir ou descartar. */
@@ -81,40 +115,120 @@ class WorkoutSessionViewModel(
 
     private val session = workouts.observeSession(sessionId)
 
+    /** O que a pessoa ajustou nas séries por fazer e ainda não gravou, por (exercício, série). */
+    private val drafts = MutableStateFlow(decodeDrafts(savedStateHandle.get<ArrayList<String>>(DRAFTS_KEY)))
+
+    private val _events = Channel<ExerciseDone>(Channel.BUFFERED)
+
+    /** Exercício concluído agora (P82): a tela avisa e, sem leitor de tela, vai para [ExerciseDone.nextPage]. */
+    val events: Flow<ExerciseDone> = _events.receiveAsFlow()
+
     val uiState: StateFlow<UiState> = session.flatMapLatest { s ->
         if (s == null) {
             flowOf(UiState(isLoaded = true, session = null))
         } else {
-            combine(exercises.observeItems(s.routineId), workouts.observeSets(s.id)) { items, sets ->
+            // As séries do último treino concluído da rotina: lidas uma vez, de onde parte o peso (P87).
+            val lastSets = flow { emit(workouts.lastFinishedSets(s.routineId)) }
+            combine(exercises.observeItems(s.routineId), workouts.observeSets(s.id), lastSets, drafts) { items, sets, last, draft ->
                 UiState(
                     isLoaded = true,
                     session = s,
-                    exercises = items.map { item ->
-                        ExerciseState(
-                            item = item,
-                            done = WorkoutRules.doneNumbers(item.id, sets),
-                            next = WorkoutRules.nextSet(item, sets),
-                            undoable = WorkoutRules.undoableSet(item.id, sets),
-                        )
-                    },
+                    exercises = items.map { item -> exerciseState(item, sets, last, draft) },
                     doneSets = sets.size,
                 )
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
+    private fun exerciseState(
+        item: ExerciseItem,
+        sets: List<WorkoutSet>,
+        last: List<WorkoutSet>,
+        draft: Map<Pair<Long, Int>, SetValues>,
+    ): ExerciseState {
+        val next = WorkoutRules.nextSet(item, sets)
+        val undoable = WorkoutRules.undoableSet(item.id, sets)
+        val recorded = sets.filter { it.exerciseId == item.id }.associateBy { it.setNumber }
+        val rows = (1..item.sets.coerceAtLeast(0)).map { n ->
+            val set = recorded[n]
+            if (set != null) {
+                SetRow(n, SetValues(set.reps, set.load), done = true, current = false, canToggle = n == undoable)
+            } else {
+                val values = draft[item.id to n] ?: WorkoutSetValues.starting(item, n, last)
+                SetRow(n, values, done = false, current = n == next, canToggle = n == next)
+            }
+        }
+        return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows)
+    }
+
     /**
-     * Toque na série [setNumber] do exercício [exerciseId]: a próxima marca; a última feita desmarca.
-     * As outras não fazem nada (a tela nem as libera). Toque duplo: o repositório grava uma vez só.
+     * Toque no "Feito" da série [setNumber] do exercício [exerciseId]: a próxima marca, com os números que a
+     * página mostra (14.8 R1); a última feita desmarca. As outras não fazem nada (a tela nem as libera).
+     * Toque duplo: o repositório grava uma vez só. Marcada a última série do exercício, sai um [ExerciseDone].
      */
     fun toggleSet(exerciseId: Long, setNumber: Int) {
-        val exercise = uiState.value.exercises.firstOrNull { it.item.id == exerciseId } ?: return
+        val state = uiState.value
+        val index = state.exercises.indexOfFirst { it.item.id == exerciseId }
+        val exercise = state.exercises.getOrNull(index) ?: return
         viewModelScope.launch {
             when (setNumber) {
-                exercise.next -> workouts.markSet(sessionId, exerciseId, setNumber)
+                exercise.next -> {
+                    val values = exercise.rows.firstOrNull { it.number == setNumber }?.values
+                    if (!workouts.markSet(sessionId, exerciseId, setNumber, values)) return@launch
+                    updateDrafts { it - (exerciseId to setNumber) }
+                    val after = workouts.setsOf(sessionId)
+                    if (WorkoutRules.nextSet(exercise.item, after) == null) {
+                        val items = state.exercises.map { it.item }
+                        _events.send(ExerciseDone(exercise.item.name, WorkoutRules.nextExerciseWithSetToDo(items, after, index)))
+                    }
+                }
                 exercise.undoable -> workouts.unmarkSet(sessionId, exerciseId, setNumber)
             }
         }
+    }
+
+    /** Menos ou mais uma repetição na série [setNumber] (P80): por fazer, ajusta o número; feita, corrige (P85). */
+    fun stepReps(exerciseId: Long, setNumber: Int, delta: Int) = change(exerciseId, setNumber) {
+        it.copy(reps = (it.reps + delta).coerceIn(1, SetValues.MAX_REPS))
+    }
+
+    /** Menos ou mais 1 no peso numérico da série (P81); peso que não é número não muda por aqui. */
+    fun stepLoad(exerciseId: Long, setNumber: Int, delta: Int) = change(exerciseId, setNumber) { values ->
+        WeightText.step(values.load, delta)?.let { values.copy(load = it) } ?: values
+    }
+
+    /** O peso escrito no "Editar" (texto livre; em branco = sem peso). */
+    fun editLoad(exerciseId: Long, setNumber: Int, text: String) = change(exerciseId, setNumber) { it.copy(load = text) }
+
+    private fun change(exerciseId: Long, setNumber: Int, transform: (SetValues) -> SetValues) {
+        val row = uiState.value.exercises.firstOrNull { it.item.id == exerciseId }?.rows?.firstOrNull { it.number == setNumber } ?: return
+        if (row.done) {
+            // Série feita: uma correção por vez, sempre sobre o que está GRAVADO (toques seguidos não se perdem
+            // esperando a tela atualizar).
+            viewModelScope.launch {
+                corrections.withLock {
+                    val set = workouts.setsOf(sessionId).firstOrNull { it.exerciseId == exerciseId && it.setNumber == setNumber }
+                        ?: return@withLock
+                    val current = SetValues(set.reps, set.load)
+                    val changed = transform(current).normalized()
+                    if (changed != current) workouts.correctSet(sessionId, exerciseId, setNumber, changed)
+                }
+            }
+        } else {
+            // Por fazer: sobre o rascunho atual (síncrono), não sobre a tela, que pode estar um toque atrás.
+            val current = drafts.value[exerciseId to setNumber] ?: row.values
+            val changed = transform(current).normalized()
+            if (changed != current) updateDrafts { it + ((exerciseId to setNumber) to changed) }
+        }
+    }
+
+    /** As correções de série feita, uma por vez. */
+    private val corrections = Mutex()
+
+    private fun updateDrafts(transform: (Map<Pair<Long, Int>, SetValues>) -> Map<Pair<Long, Int>, SetValues>) {
+        val next = transform(drafts.value)
+        drafts.value = next
+        savedStateHandle[DRAFTS_KEY] = encodeDrafts(next)
     }
 
     fun extendRest() {
@@ -156,6 +270,25 @@ class WorkoutSessionViewModel(
     }
 
     companion object {
+        private const val DRAFTS_KEY = "workout_set_drafts"
+
+        /** O rascunho guardado como texto: "exercício|série|repetições|peso" (o peso por último, pode ter "|"). */
+        internal fun encodeDrafts(drafts: Map<Pair<Long, Int>, SetValues>): ArrayList<String> =
+            drafts.mapTo(ArrayList()) { (key, v) -> "${key.first}|${key.second}|${v.reps}|${v.load.orEmpty()}" }
+
+        internal fun decodeDrafts(saved: List<String>?): Map<Pair<Long, Int>, SetValues> =
+            saved.orEmpty().mapNotNull { line ->
+                val parts = line.split('|', limit = 4)
+                val exercise = parts.getOrNull(0)?.toLongOrNull()
+                val number = parts.getOrNull(1)?.toIntOrNull()
+                val reps = parts.getOrNull(2)?.toIntOrNull()
+                if (exercise == null || number == null || reps == null) {
+                    null
+                } else {
+                    (exercise to number) to SetValues(reps, parts.getOrNull(3)).normalized()
+                }
+            }.toMap()
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KalendrysApp
