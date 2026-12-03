@@ -65,14 +65,30 @@ object PoseLimits {
  *   quadril no assento, as costas no encosto e o joelho no eixo do aparelho;
  * - EQUILÍBRIO (14.1): em pose cujo ÚNICO apoio são os pés, o centro de massa cai entre o calcanhar e a
  *   ponta (de frente, entre os pés); não vale para deitado, sentado, pendurado ou com a mão apoiada;
- * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado; os braços
- *   podem passar na frente dele na projeção (a ordem das camadas do desenho resolve);
+ * - TRAVESSIA (14.1): tronco, cabeça e pernas não atravessam o aparelho além do contato declarado, e o rolo
+ *   da máquina não entra nas pernas (14.11); os braços podem passar na frente do aparelho na projeção (a
+ *   ordem das camadas do desenho resolve);
+ * - CONTATO SEM SOBREPOSIÇÃO (14.11): o que encosta no corpo ou passa rente a ele ([contacts]: o rolo na
+ *   perna, o halter rente às pernas) fica à frente da forma do corpo e tangente a ela: a distância é a soma
+ *   das meias-larguras, com no máximo [CONTACT_GAP] de folga e sem entrar;
  * - exercício dos dois lados ([bilateral]) tem os dois lados iguais.
  */
 object PoseCheck {
 
     /** Folga, em fração da altura do corpo, para "no chão", "no banco" e "no eixo". */
     const val TOLERANCE = 0.02
+
+    /** A folga máxima de um contato "rente" (14.11: tangente ou com folga pequena). */
+    const val CONTACT_GAP = 0.01
+
+    /** Quanto um contato pode entrar na forma do corpo: só o erro da amostragem, nada que se veja. */
+    const val CONTACT_OVERLAP = 0.002
+
+    /**
+     * Um contato declarado pela pose: [gap] é a distância da borda do objeto à borda da forma do corpo mais
+     * próxima (negativa se entra nela) e [inFront] diz se o objeto está à frente dela.
+     */
+    data class Contact(val name: String, val gap: Double, val inFront: Boolean)
 
     fun problems(pose: Pose, bilateral: Boolean = false): List<String> = buildList {
         val limits = PoseLimits.of(pose.view)
@@ -169,6 +185,45 @@ object PoseCheck {
                 if (shape.entersSegment(Point(chair.seatBack, chair.seatTop), chair.backTop)) add("$name atravessa o encosto")
             }
         }
+        if (chair != null) {
+            val pad = PoseGeometry.machinePad(p, chair)
+            for ((name, shape) in legShapes(p)) {
+                if (shape.gapTo(pad, PoseGeometry.PAD_RADIUS).first < -TOLERANCE) add("$name atravessa o rolo")
+            }
+        }
+
+        // Contato sem sobreposição (14.11).
+        for (c in contacts(pose)) {
+            if (!c.inFront) add("${c.name} atrás da perna, e não à frente")
+            if (c.gap < -CONTACT_OVERLAP) add("${c.name} entra na perna (folga ${c.gap})")
+            if (c.gap > CONTACT_GAP) add("${c.name} longe da perna, e não rente (folga ${c.gap})")
+        }
+    }
+
+    /**
+     * Os contatos que a pose declara (14.11), cada um contra a forma mais próxima: o rolo da cadeira de máquina
+     * contra a perna do lado dele; cada anilha do halter rente às pernas ([Prop.Dumbbell.alongLegs]) contra a
+     * coxa e a perna do lado dele. Do halter, a folga que conta é a da anilha mais perto; as duas à frente.
+     */
+    fun contacts(pose: Pose): List<Contact> {
+        val p = PoseGeometry.points(pose)
+        val shapes = legShapes(p).toMap()
+        return buildList {
+            for (prop in pose.props) when (prop) {
+                is Prop.MachineChair -> {
+                    val shin = shapes.getValue("${prop.padSide} perna")
+                    val (gap, front) = shin.gapTo(PoseGeometry.machinePad(p, prop), PoseGeometry.PAD_RADIUS)
+                    add(Contact("rolo", gap, front))
+                }
+                is Prop.Dumbbell -> if (prop.alongLegs) {
+                    val legs = listOf(shapes.getValue("${prop.side} coxa"), shapes.getValue("${prop.side} perna"))
+                    val (back, front) = PoseGeometry.dumbbellPlates(p.side(prop.side).hand)
+                    val plates = listOf(back, front).map { c -> legs.map { it.gapTo(c, Skeleton.DUMBBELL_RADIUS) }.minBy { it.first } }
+                    add(Contact("halter ${prop.side}", plates.minOf { it.first }, plates.all { it.second }))
+                }
+                is Prop.FlatBench -> Unit
+            }
+        }
     }
 
     /** Uma forma afilada do corpo: de [a] (meia-largura [ha]) a [b] (meia-largura [hb]). */
@@ -186,6 +241,20 @@ object PoseCheck {
         }
 
         fun entersSegment(from: Point, to: Point) = samples().any { (q, h) -> distanceToSegment(q, from, to) < h - TOLERANCE }
+
+        /**
+         * A folga entre o círculo de centro [c] e raio [r] e esta forma (negativa se entram uma na outra), e se o
+         * círculo está à frente dela ([PoseGeometry.front]) no ponto mais perto.
+         */
+        fun gapTo(c: Point, r: Double): Pair<Double, Boolean> {
+            val front = PoseGeometry.front((b - a) * (1.0 / a.distanceTo(b)))
+            return (0..FINE_SAMPLES).map { i ->
+                val f = i.toDouble() / FINE_SAMPLES
+                val q = a + (b - a) * f
+                val gap = c.distanceTo(q) - (ha + (hb - ha) * f) - r
+                gap to ((c.x - q.x) * front.x + (c.y - q.y) * front.y > 0)
+            }.minBy { it.first }
+        }
     }
 
     /** As formas de tronco, pescoço, cabeça e pernas, com a largura da vista ([Skeleton.widths]). */
@@ -198,11 +267,18 @@ object PoseCheck {
             add("tronco" to shape(Segment.TRUNK, p.hip, p.shoulder))
             add("pescoço" to shape(Segment.NECK, p.shoulder, p.neckTop))
             add("cabeça" to Shape(p.headCenter, p.headCenter, Skeleton.HEAD_HALF_WIDTH, Skeleton.HEAD_HALF_WIDTH))
-            for (side in Side.entries) {
-                val s = p.side(side)
-                add("$side coxa" to shape(Segment.THIGH, s.hip, s.knee))
-                add("$side perna" to shape(Segment.SHIN, s.knee, s.ankle))
-            }
+            addAll(legShapes(p))
+        }
+    }
+
+    /** As formas de coxa e perna de cada lado, com a largura da vista. */
+    private fun legShapes(p: BodyPoints): List<Pair<String, Shape>> = buildList {
+        val thigh = Skeleton.widths(p.view, Segment.THIGH)
+        val shin = Skeleton.widths(p.view, Segment.SHIN)
+        for (side in Side.entries) {
+            val s = p.side(side)
+            add("$side coxa" to Shape(s.hip, s.knee, thigh.start / 2, thigh.end / 2))
+            add("$side perna" to Shape(s.knee, s.ankle, shin.start / 2, shin.end / 2))
         }
     }
 
@@ -234,4 +310,5 @@ object PoseCheck {
 
     private const val EPS = 1e-9
     private const val SAMPLES = 40
+    private const val FINE_SAMPLES = 400
 }

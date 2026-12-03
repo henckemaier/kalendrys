@@ -29,7 +29,6 @@ import com.kalendrys.app.domain.guide.Side
 import com.kalendrys.app.domain.guide.Skeleton
 import com.kalendrys.app.domain.guide.View
 import kotlin.math.atan2
-import kotlin.math.sqrt
 
 /**
  * A figura do guia ilustrado (v1.13.0, ADR-0005 3.2, 13.3 e 14.1): o boneco da [pose], desenhado em Canvas com
@@ -42,7 +41,8 @@ import kotlin.math.sqrt
  *   trabalha ([highlight]) e o halter na cor primária; o aparelho na cor de contorno. Na vista de frente os
  *   dois lados ficam na cor cheia (estão à mesma distância de quem vê).
  * - Camadas, na vista de lado: membros de trás, aparelho, tronco e cabeça, membros da frente (é o que faz o
- *   braço da frente passar NA FRENTE do banco). Na de frente: pernas, tronco e cabeça, braços.
+ *   braço da frente passar NA FRENTE do banco). Na de frente: pernas, tronco e cabeça, braços. Da cadeira de
+ *   máquina, só o rolo e a alça vêm na frente (14.11): a estrutura toda, com o braço do rolo, fica atrás.
  *
  * DECORATIVA para o leitor de tela: o texto do passo basta sozinho (ADR-0005 4).
  */
@@ -103,7 +103,8 @@ private class Figure(
                 equipment()
                 trunkAndHead()
                 legs(Side.NEAR)
-                machineLever()
+                machinePad()
+                machineHandle()
                 arm(Side.NEAR)
             }
             View.FRONT -> {
@@ -197,9 +198,7 @@ private class Figure(
     private fun dumbbell(hand: Point, side: Side) {
         val color = if (behind(side)) colors.far(colors.primary) else colors.primary
         val backColor = lerp(color, colors.background, 0.3f)
-        val d = DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH
-        val back = hand - d
-        val front = hand + d
+        val (back, front) = PoseGeometry.dumbbellPlates(hand)
         scope.drawLine(backColor, at(back), at(front), strokeWidth = px(DUMBBELL_HANDLE), cap = StrokeCap.Round)
         scope.drawCircle(backColor, px(Skeleton.DUMBBELL_RADIUS), at(back))
         scope.drawCircle(color, px(Skeleton.DUMBBELL_RADIUS), at(front))
@@ -225,33 +224,55 @@ private class Figure(
         rect(bench.left, bench.top - Skeleton.BENCH_THICKNESS, bench.right, bench.top, c)
     }
 
-    /** A cadeira de máquina: base no chão, coluna, assento, encosto e a torre (o braço e o rolo vêm depois). */
+    /**
+     * A cadeira de máquina, toda na camada do aparelho (14.11): base no chão, coluna central sob o assento,
+     * assento, encosto, o suporte do eixo saindo da armação do assento (nenhuma peça nasce de articulação do
+     * corpo), o braço que leva o rolo e a haste da alça. Na frente da perna, depois, só o rolo; e a alça.
+     */
     private fun chair(chair: Prop.MachineChair) {
         val c = colors.equipment
         val mid = (chair.seatBack + chair.seatFront) / 2
-        line(Point(chair.seatBack - 0.04, FOOT_PAD / 2), Point(chair.pivot.x + 0.06, FOOT_PAD / 2), FOOT_PAD, c)
+        val frame = chair.seatTop - Skeleton.BENCH_THICKNESS
+        line(Point(chair.seatBack - 0.04, FOOT_PAD / 2), Point(chair.seatFront + 0.04, FOOT_PAD / 2), FOOT_PAD, c)
         line(Point(mid, chair.seatTop), Point(mid, 0.0), LEG * 1.4, c)
-        line(chair.pivot, Point(chair.pivot.x + 0.02, 0.0), LEG, c)
-        rect(chair.seatBack, chair.seatTop - Skeleton.BENCH_THICKNESS, chair.seatFront, chair.seatTop, c)
+        // O suporte do eixo: da armação, sob a frente do assento, sobe na diagonal até o eixo.
+        line(Point(chair.seatFront - PIVOT_ARM_BACK, frame), chair.pivot, LEG, c)
+        line(Point(mid, frame), Point(chair.seatFront - PIVOT_ARM_BACK, frame), LEG, c)
+        // O braço do aparelho, do eixo ao rolo (o rolo vem na frente da perna, em [machinePad]).
+        line(chair.pivot, PoseGeometry.machinePad(p, chair), LEVER, c)
+        scope.drawCircle(c, px(LEVER), at(chair.pivot))
+        rect(chair.seatBack, frame, chair.seatFront, chair.seatTop, c)
         // O encosto: a face da frente é a linha das costas; a espessura fica para trás dela.
         val bottom = Point(chair.seatBack, chair.seatTop)
         val dir = (chair.backTop - bottom) * (1.0 / chair.backTop.distanceTo(bottom))
         val behind = Point(-dir.y, dir.x) * (BACKREST / 2)
         line(bottom + behind, chair.backTop + behind, BACKREST, c)
-        // A alça ao lado do assento, sob a mão.
-        val hand = p.side(chair.padSide).hand
-        line(hand - Point(0.03, 0.0), hand + Point(0.03, 0.0), HANDLE, c)
+        // A haste da alça: de dentro do assento até a ponta de trás da alça (a alça vem na frente).
+        val grip = handleGrip(chair)
+        line(Point(grip.first.x, chair.seatTop - Skeleton.BENCH_THICKNESS / 2), grip.first, HANDLE, c)
     }
 
-    /** O braço da máquina, do eixo ao rolo na frente da perna: por cima da perna da frente. */
-    private fun machineLever() {
+    /** A alça ao lado do assento: da ponta de trás, sob a mão, até um pedaço além dela, para frente. */
+    private fun handleGrip(chair: Prop.MachineChair): Pair<Point, Point> {
+        val hand = p.side(chair.padSide).hand
+        return Point(hand.x - HANDLE_BACK, hand.y) to Point(hand.x + HANDLE_FRONT, hand.y)
+    }
+
+    /** O rolo, tangente à frente da perna da frente perto do tornozelo: a única peça na frente da perna (14.11). */
+    private fun machinePad() {
         val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull() ?: return
-        val c = colors.equipment
-        val pad = PoseGeometry.machinePad(p, chair)
-        line(chair.pivot, pad, LEVER, c)
-        scope.drawCircle(c, px(PoseGeometry.PAD_RADIUS), at(pad))
-        scope.drawCircle(c, px(LEVER), at(chair.pivot))
-        scope.drawCircle(colors.background, px(LEVER * 0.35), at(chair.pivot))
+        scope.drawCircle(colors.equipment, px(PoseGeometry.PAD_RADIUS), at(PoseGeometry.machinePad(p, chair)))
+    }
+
+    /**
+     * A alça na frente, com a mão por cima ([arm] vem depois) e um pedaço aparecendo além da mão (14.11), na
+     * cor de contorno: mais forte que a do aparelho, para não sumir contra o assento atrás dela.
+     */
+    private fun machineHandle() {
+        val chair = pose.props.filterIsInstance<Prop.MachineChair>().firstOrNull() ?: return
+        val (back, front) = handleGrip(chair)
+        line(back, front, HANDLE, colors.floor)
+        scope.drawCircle(colors.floor, px(HANDLE * 0.9), at(front))
     }
 
     // ---- Primitivas ----
@@ -302,10 +323,14 @@ private const val FOOT_PAD = 0.015
 private const val BACKREST = 0.035
 private const val HANDLE = 0.016
 private const val LEVER = 0.022
+
+/** A alça da máquina: quanto ela vai para trás e para a frente do centro da mão (a parte da frente aparece). */
+private const val HANDLE_BACK = 0.02
+private const val HANDLE_FRONT = 0.065
+
+/** Onde o suporte do eixo sai da armação: isso atrás da frente do assento. */
+private const val PIVOT_ARM_BACK = 0.04
 private const val DUMBBELL_HANDLE = 0.02
 
 /** Quanto a bacia desce abaixo das articulações do quadril, na vista de frente. */
 private const val PELVIS_DROP = 0.05
-
-/** A diagonal do halter visto quase de ponta: a anilha da frente para a direita e para baixo. */
-private val DUMBBELL_DIAGONAL = Point(0.8, -0.6).let { it * (1.0 / sqrt(it.x * it.x + it.y * it.y)) }

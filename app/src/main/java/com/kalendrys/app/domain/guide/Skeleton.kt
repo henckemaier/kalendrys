@@ -55,6 +55,9 @@ object Skeleton {
     const val DUMBBELL_DEPTH = 0.03
     const val DUMBBELL_EXTENT = DUMBBELL_RADIUS + DUMBBELL_DEPTH
 
+    /** A diagonal do halter visto quase de ponta: a anilha da frente para a direita e para baixo (unitária). */
+    val DUMBBELL_DIAGONAL = Point(0.8, -0.6)
+
     /** Espessura do tampo do banco e do assento da máquina. */
     const val BENCH_THICKNESS = 0.03
 
@@ -100,6 +103,12 @@ object Skeleton {
             Segment.SHIN -> Widths(0.062, 0.04)
             Segment.FOOT -> Widths(0.04, 0.03)
         }
+    }
+
+    /** A meia-largura de [segment] a uma fração [fraction] do comprimento, de [Widths.start] (0) a [Widths.end] (1). */
+    fun halfWidth(view: View, segment: Segment, fraction: Double): Double {
+        val w = widths(view, segment)
+        return (w.start + (w.end - w.start) * fraction) / 2
     }
 
     /** A maior meia-largura de uma forma na vista, para o enquadramento ([GuideViewport]). */

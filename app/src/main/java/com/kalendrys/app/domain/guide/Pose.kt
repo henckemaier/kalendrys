@@ -49,8 +49,12 @@ enum class Support {
 
 /** Acessórios (lista fechada da ADR-0005 3.2): halter, banco reto e cadeira de máquina, por enquanto. */
 sealed interface Prop {
-    /** Halter na mão de [side]: preso ao ponto da mão, desenhado na vista de lado como o disco visto de ponta. */
-    data class Dumbbell(val side: Side) : Prop
+    /**
+     * Halter na mão de [side]: preso ao ponto da mão, desenhado na vista de lado como o disco visto de ponta.
+     * [alongLegs]: a ficha diz que ele desce RENTE às pernas; as duas anilhas ficam à frente da linha da perna,
+     * encostadas ou com folga pequena, sem cobri-la (contato sem sobreposição, ADR-0005 14.11, [PoseCheck]).
+     */
+    data class Dumbbell(val side: Side, val alongLegs: Boolean = false) : Prop
 
     /** Banco reto: o tampo em y = [top], de x = [left] a x = [right]. */
     data class FlatBench(val left: Double, val right: Double, val top: Double) : Prop
@@ -58,7 +62,8 @@ sealed interface Prop {
     /**
      * Cadeira de máquina, vista de lado (cadeira extensora, flexora): assento com o tampo em y = [seatTop], de
      * x = [seatBack] a x = [seatFront]; encosto do pé dele até [backTop]; o eixo onde o braço do aparelho gira
-     * ([pivot], na altura do joelho) e o rolo, preso à perna de [padSide] perto do tornozelo, ligado ao eixo.
+     * ([pivot], na altura do joelho, sustentado por uma peça que sai da armação do assento, 14.11) e o rolo,
+     * tangente à frente da perna de [padSide] perto do tornozelo, ligado ao eixo.
      */
     data class MachineChair(
         val seatBack: Double,

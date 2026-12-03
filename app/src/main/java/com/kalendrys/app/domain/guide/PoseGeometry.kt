@@ -127,16 +127,27 @@ object PoseGeometry {
 
     /**
      * O centro do rolo da cadeira de máquina ([Prop.MachineChair]): na frente da perna de [Prop.MachineChair.padSide],
-     * perto do tornozelo ("o rolo na frente das pernas, perto dos tornozelos"), encostado nela. Vista de lado.
+     * perto do tornozelo ("o rolo na frente das pernas, perto dos tornozelos"), TANGENTE a ela (14.11): do eixo
+     * da perna, a meia-largura dela naquele ponto mais o raio do rolo. Vista de lado.
      */
     fun machinePad(p: BodyPoints, chair: Prop.MachineChair): Point {
         val s = p.side(chair.padSide)
         val along = (s.ankle - s.knee) * (1.0 / s.ankle.distanceTo(s.knee))
-        // A frente da perna é o lado para onde o boneco olha quando ela está na vertical: a direção girada 90°.
-        val front = Point(-along.y, along.x)
-        val shin = Skeleton.widths(View.SIDE, Segment.SHIN)
-        return s.ankle - along * PAD_FROM_ANKLE + front * (shin.end / 2 + PAD_RADIUS)
+        val half = Skeleton.halfWidth(View.SIDE, Segment.SHIN, 1 - PAD_FROM_ANKLE / Skeleton.SHIN)
+        return s.ankle - along * PAD_FROM_ANKLE + front(along) * (half + PAD_RADIUS)
     }
+
+    /** As duas anilhas do halter na mão [hand]: a de trás e a da frente, na diagonal ([Skeleton.DUMBBELL_DIAGONAL]). */
+    fun dumbbellPlates(hand: Point): Pair<Point, Point> {
+        val d = Skeleton.DUMBBELL_DIAGONAL * Skeleton.DUMBBELL_DEPTH
+        return (hand - d) to (hand + d)
+    }
+
+    /**
+     * A frente de um segmento de direção [along] (unitária, de cima para baixo): o lado para onde o boneco olha
+     * quando ele está na vertical, a direção girada 90°.
+     */
+    fun front(along: Point): Point = Point(-along.y, along.x)
 
     /** Raio do rolo e distância dele ao tornozelo, subindo pela perna. */
     const val PAD_RADIUS = 0.035
