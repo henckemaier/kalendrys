@@ -1734,3 +1734,32 @@ Desenho da alternativa A, se aprovada:
 
 Enquanto o usuário não responde, a entrada de frente fica como está em `dev/forja` e não vai
 para a folha de conferência.
+
+### 14.33 Crucifixo invertido de lado: resultado da tentativa (2026-12-03)
+
+Vista a comparação (tema claro, passos 1 e 2, de frente e de lado), feita numa branch de
+experiência, fora de `dev/forja`.
+
+- **Passo 1, de lado: lê-se bem.** A dobra no quadril, as costas retas, o pescoço em linha, os
+  braços pendurados e o halter de lado. Os três pontos de postura da ficha aparecem.
+- **Passo 2, de lado: só se lê com o texto.** O braço aberto vem para quem vê e vira a junta no
+  ombro; o halter fica desenhado sobre as costas, na altura do ombro. Sem a frase, pode parecer
+  um halter apoiado nas costas. A postura continua visível.
+
+**Decisão: a tentativa vai ao usuário como está, com a limitação dita na pergunta.** Não é um
+"lê-se" pleno, e por isso não é o time que fecha: quem aprova o conteúdo é o usuário (P68), e
+ele escolhe vendo, entre a vista de lado e o crucifixo sem desenho. Razões para levar a de lado
+em vez de ir direto ao "sem desenho":
+
+- de lado, o desenho mostra nos dois passos o que a ficha pede de postura, e é o erro de postura
+  que machuca; de frente não mostrava nada disso, e sem desenho também não;
+- a frase do passo fica sempre logo abaixo da figura, no cartão e no guia completo, e diz "Abra
+  os braços para os lados até a altura dos ombros";
+- não há variação barata que resolva o passo 2 sem inventar: mostrar o braço mais baixo para o
+  halter aparecer sob o tronco desenharia uma abertura menor que a da ficha.
+
+**Não entra mais nenhuma volta de desenho neste exercício.** Se o usuário escolher a vista de
+lado: a experiência é juntada, a ficha muda de "de frente" para "de lado" (só a vista; nenhum
+texto), a entrada de frente sai, e fica valendo que **na vista de lado só os dois segmentos do
+braço podem ter profundidade.** Se escolher sem desenho: detalha-se o guia só com texto de uma
+entrada do catálogo, e a entrada de frente sai do mesmo jeito.
