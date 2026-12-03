@@ -27,6 +27,7 @@ import com.kalendrys.app.ui.theme.KalendrysTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,9 +38,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * MEDIDA da T3 (ADR-0005 14.16, tamanhos): em 360dp, fonte normal, três séries, sem descanso, quanto sobra
- * (ou falta) para a figura do cartão INTEIRA e a tabela INTEIRA caberem entre o topo e a barra de baixo, sem
- * rolar. Imprime as folgas; o aceite depende da decisão do Esquadro sobre a medida.
+ * ACEITE da T3 nos tamanhos (ADR-0005 14.16, revisto na 14.22): a figura fica em 160dp; ao abrir a página, em
+ * 360x800 (fonte normal, sem série feita, sem descanso) a figura inteira e a série da vez inteira com o Feito
+ * estão à vista; em 360x640, a série da vez com o Feito (a figura pode perder o topo). As outras séries
+ * aparecem rolando.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,8 +71,11 @@ class WorkoutGuideCardLayoutTest {
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
-    /** Abre um treino com "Cadeira extensora" (3 séries) e devolve a folga em dp: >= 0 cabe sem rolar. */
-    private fun measure(label: String): Float {
+    /** O que a tela mostra ao abrir: o topo, a barra de baixo, a figura e a série da vez (a 1) com o Feito. */
+    private class Shown(val top: Float, val bottom: Float, val figure: Rect, val row: Rect, val done: Rect)
+
+    /** Abre um treino com "Cadeira extensora" (3 séries), sem série feita e sem descanso. */
+    private fun open(label: String): Shown {
         RuntimeEnvironment.setFontScale(1f)
         val db = testDb.db
         val (sessionId, id) = runBlocking {
@@ -101,37 +106,52 @@ class WorkoutGuideCardLayoutTest {
                 KalendrysTheme { WorkoutSessionScreen(onBack = {}, viewModel = vm) }
             }
         }
-        waitFor { compose.onAllNodes(hasTestTag("workout_set_${id}_3_row"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { compose.onAllNodes(hasTestTag("workout_set_${id}_1_row"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         val density = compose.density.density
-        val top = bounds("workout_progress").bottom
-        val bottom = bounds("workout_bottom_bar").top
-        val figure = bounds("guide_step_figure")
-        // Sem recorte: fora da vista, a linha ainda tem a posição dela (medida do que falta).
-        val lastRow = compose.onNodeWithTag("workout_set_${id}_3_row", useUnmergedTree = true).getUnclippedBoundsInRoot().let {
+        fun unclipped(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().let {
             Rect(it.left.value * density, it.top.value * density, it.right.value * density, it.bottom.value * density)
         }
-        val figureGap = (figure.top - top) / density
-        val tableGap = (bottom - lastRow.bottom) / density
-        println(
-            "T3 MEDIDA $label: figura ${figure.height / density}dp de altura, ${figureGap}dp abaixo do topo; " +
-                "última série termina ${tableGap}dp acima da barra de baixo (entre topo e barra: ${(bottom - top) / density}dp) " +
-                "[px topo=$top barra=$bottom figura=$figure linha3=$lastRow]",
+        val shown = Shown(
+            top = bounds("workout_progress").bottom,
+            bottom = bounds("workout_bottom_bar").top,
+            figure = unclipped("guide_step_figure"),
+            row = unclipped("workout_set_${id}_1_row"),
+            done = unclipped("workout_set_${id}_1"),
         )
-        return minOf(figureGap, tableGap)
+        println(
+            "T3 MEDIDA $label: topo=${shown.top / density} barra=${shown.bottom / density} figura=${shown.figure.top / density}..${shown.figure.bottom / density} " +
+                "série da vez=${shown.row.top / density}..${shown.row.bottom / density} (dp)",
+        )
+        return shown
     }
 
+    private fun Shown.inView(r: Rect) = r.top >= top - EPS && r.bottom <= bottom + EPS
+
+    /**
+     * 360x800 no aparelho: a barra de estado e a de navegação (~48dp, que o Robolectric não desenha) tiram a
+     * altura da janela, então a tela de teste tem 752dp. A figura INTEIRA e a série da vez inteira, com o Feito,
+     * à vista sem rolar (14.22); as outras séries aparecem rolando.
+     */
     @Test
-    @Config(sdk = [34], qualifiers = "w360dp-h800dp-port")
-    fun `360x800 - medida`() {
-        // Sem as barras do sistema (o Robolectric não as tem): sobram 29dp. No aparelho, com a barra de estado e
-        // a de navegação (~48dp), faltam ~19dp: a medida foi para o Esquadro (14.16, "volta para mim").
-        measure("360x800")
+    @Config(sdk = [34], qualifiers = "w360dp-h752dp-port")
+    fun `360x800 - figura inteira e a serie da vez com o Feito a vista`() {
+        val s = open("360x800")
+        assertTrue("figura cortada: ${s.figure} entre ${s.top} e ${s.bottom}", s.inView(s.figure))
+        assertTrue("série da vez fora da vista: ${s.row}", s.inView(s.row))
+        assertTrue("Feito fora da vista: ${s.done}", s.inView(s.done))
     }
 
+    /** 360x640 no aparelho (592dp de janela): a série da vez inteira com o Feito à vista; a figura pode perder o topo. */
     @Test
-    @Config(sdk = [34], qualifiers = "w360dp-h640dp-port")
-    fun `360x640 - medida`() {
-        measure("360x640")
+    @Config(sdk = [34], qualifiers = "w360dp-h592dp-port")
+    fun `360x640 - a serie da vez com o Feito a vista, a figura pode perder o topo`() {
+        val s = open("360x640")
+        assertTrue("série da vez fora da vista: ${s.row} entre ${s.top} e ${s.bottom}", s.inView(s.row))
+        assertTrue("Feito fora da vista: ${s.done}", s.inView(s.done))
+    }
+
+    private companion object {
+        const val EPS = 0.5f
     }
 }

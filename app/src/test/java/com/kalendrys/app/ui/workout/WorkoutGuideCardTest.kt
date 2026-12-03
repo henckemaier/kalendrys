@@ -36,6 +36,9 @@ import com.kalendrys.app.testutil.testUndoOffers
 import com.kalendrys.app.ui.components.GuideTexts
 import com.kalendrys.app.ui.components.LocalAppClock
 import com.kalendrys.app.ui.theme.KalendrysTheme
+import com.kalendrys.app.data.settings.ThemeMode
+import androidx.core.view.WindowCompat
+import org.robolectric.shadows.ShadowDialog
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -116,13 +119,13 @@ class WorkoutGuideCardTest {
     )
 
     /** Abre o treino; devolve (extensora, supino). */
-    private fun showSession(restorer: StateRestorationTester? = null): Pair<Long, Long> {
+    private fun showSession(restorer: StateRestorationTester? = null, theme: ThemeMode = ThemeMode.SYSTEM): Pair<Long, Long> {
         val (routineId, extensora, supino) = routine()
         val sessionId = runBlocking { workouts.start(routineId)!!.session.id }
         val vm = sessionVm(sessionId)
         val content = @androidx.compose.runtime.Composable {
             CompositionLocalProvider(LocalAppClock provides clock) {
-                KalendrysTheme { WorkoutSessionScreen(onBack = {}, viewModel = vm) }
+                KalendrysTheme(themeMode = theme) { WorkoutSessionScreen(onBack = {}, viewModel = vm) }
             }
         }
         if (restorer != null) restorer.setContent(content) else compose.setContent(content)
@@ -266,6 +269,31 @@ class WorkoutGuideCardTest {
         compose.onNodeWithTag("workout_exercise_$supino").performSemanticsAction(SemanticsActions.OnClick)
         waitFor { compose.onAllNodesWithText("Escápulas presas.").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(!exists("exercise_guide_dialog"))
+    }
+
+    /** Os ícones da barra de estado e da de navegação da janela do guia completo: claros (false) ou escuros (true). */
+    private fun guideWindowLightBars(): Pair<Boolean, Boolean> {
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull("o guia completo não abriu numa janela de diálogo", dialog)
+        val window = dialog!!.window!!
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        return controller.isAppearanceLightStatusBars to controller.isAppearanceLightNavigationBars
+    }
+
+    @Test
+    fun `guia completo - icones das barras do sistema seguem o tema, escuros no claro e claros no escuro (A1 da 14_22)`() {
+        showSession(theme = ThemeMode.LIGHT)
+        compose.onNodeWithTag("workout_how_to_open").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor { exists("exercise_guide_dialog") }
+        assertEquals("tema claro: ícones escuros", true to true, guideWindowLightBars())
+    }
+
+    @Test
+    fun `guia completo no tema escuro - icones claros`() {
+        showSession(theme = ThemeMode.DARK)
+        compose.onNodeWithTag("workout_how_to_open").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor { exists("exercise_guide_dialog") }
+        assertEquals("tema escuro: ícones claros", false to false, guideWindowLightBars())
     }
 
     @Test
