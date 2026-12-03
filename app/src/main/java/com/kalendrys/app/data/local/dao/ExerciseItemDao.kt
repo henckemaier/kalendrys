@@ -34,12 +34,24 @@ interface ExerciseItemDao {
     // O item que a tela tem pode estar velho (outra mudança já passou pela fila): nada aqui regrava a
     // linha inteira a partir dele.
 
-    /** Edita nome, séries, repetições, carga, descanso e guia; id, rotina, posição e criação ficam. */
+    /**
+     * Edita nome, séries, repetições, carga, descanso, guia e a chave do catálogo do guia ilustrado (v1.13.0);
+     * id, rotina, posição e criação ficam.
+     */
     @Query(
         "UPDATE exercise_item SET name = :name, sets = :sets, reps = :reps, load = :load, " +
-            "restSeconds = :restSeconds, guide = :guide WHERE id = :id",
+            "restSeconds = :restSeconds, guide = :guide, catalogKey = :catalogKey WHERE id = :id",
     )
-    suspend fun updateFields(id: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String)
+    suspend fun updateFields(
+        id: Long,
+        name: String,
+        sets: Int,
+        reps: Int,
+        load: String?,
+        restSeconds: Int?,
+        guide: String,
+        catalogKey: String?,
+    )
 
     @Query("UPDATE exercise_item SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)

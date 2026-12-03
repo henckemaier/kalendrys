@@ -74,8 +74,8 @@ class BackupCompletionFieldsTest {
 
         val (json, _) = BackupManager(sourceDb, context.contentResolver, settings("src"), clock = SystemAppClock).serialize()
         val root = JSONObject(json)
-        assertEquals(8, root.getInt("schemaVersion"))
-        assertEquals(13, root.getInt("databaseVersion"))
+        assertEquals(9, root.getInt("schemaVersion"))
+        assertEquals(14, root.getInt("databaseVersion"))
         val logs = root.getJSONArray("completionLogs")
         val earlyJson = (0 until logs.length()).map { logs.getJSONObject(it) }.single { it.getLong("id") == 1L }
         val plainJson = (0 until logs.length()).map { logs.getJSONObject(it) }.single { it.getLong("id") == 2L }

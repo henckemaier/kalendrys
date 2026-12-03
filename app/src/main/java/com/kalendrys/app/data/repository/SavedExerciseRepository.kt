@@ -33,6 +33,7 @@ class SavedExerciseRepository(
                 restSeconds = f.restSeconds,
                 createdAt = clock.nowMillis(),
                 guide = f.guide,
+                catalogKey = f.catalogKey,
             ),
         )
     }
@@ -44,7 +45,10 @@ class SavedExerciseRepository(
     suspend fun update(id: Long, fields: ExerciseFields) {
         if (!fields.isValid) return
         val f = fields.normalized()
-        dao.updateFields(id = id, name = f.name, sets = f.sets, reps = f.reps, load = f.load, restSeconds = f.restSeconds, guide = f.guide)
+        dao.updateFields(
+            id = id, name = f.name, sets = f.sets, reps = f.reps, load = f.load, restSeconds = f.restSeconds, guide = f.guide,
+            catalogKey = f.catalogKey,
+        )
     }
 
     /** Exclui o salvo [id] (o painel confirma antes); as cópias nas rotinas ficam. */

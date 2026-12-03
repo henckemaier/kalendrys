@@ -176,8 +176,8 @@ class WorkoutSessionViewModel(
                 SetRow(n, values, done = false, current = n == next, canToggle = n == next)
             }
         }
-        // Até a B4 trazer a coluna catalogKey, a chave é nula: o guia sai só pelo nome (14.16).
-        val guide = GuideMatch.resolve(item.name, catalogKey = null)
+        // A chave do catálogo do exercício (B4, 14.15); nula, o guia sai pelo nome (14.16).
+        val guide = GuideMatch.resolve(item.name, item.catalogKey)
         return ExerciseState(item = item, done = recorded.keys, next = next, undoable = undoable, rows = rows, guide = guide)
     }
 

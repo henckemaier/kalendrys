@@ -387,9 +387,12 @@ private fun EditorContent(
             offerSaveForReuse = true,
             onConfirm = { f, saveForReuse ->
                 if (editing == null) {
-                    viewModel.addExerciseItem(f.name, f.sets, f.reps, f.load, f.restSeconds, saveForReuse, guide = f.guide)
+                    viewModel.addExerciseItem(f.name, f.sets, f.reps, f.load, f.restSeconds, saveForReuse, guide = f.guide, catalogKey = f.catalogKey)
                 } else {
-                    viewModel.updateExerciseItem(editing, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide, saveForReuse = saveForReuse)
+                    viewModel.updateExerciseItem(
+                        editing, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide, saveForReuse = saveForReuse,
+                        catalogKey = f.catalogKey,
+                    )
                 }
                 showExerciseDialog = false
                 editingExerciseId = null
@@ -441,7 +444,7 @@ private fun EditorContent(
             titleRes = R.string.saved_exercise_edit_title,
             offerSaveForReuse = false,
             onConfirm = { f, _ ->
-                viewModel.updateSavedExercise(editingSaved, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide)
+                viewModel.updateSavedExercise(editingSaved, f.name, f.sets, f.reps, f.load, f.restSeconds, guide = f.guide, catalogKey = f.catalogKey)
                 editingSavedId = null
             },
             onDismiss = { editingSavedId = null },

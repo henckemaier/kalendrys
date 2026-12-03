@@ -752,7 +752,7 @@ class RoutineEditorViewModelTest {
         assertEquals("ids provisórios distintos", 3, three.map { it.id }.distinct().size)
 
         vm.moveExerciseItem(three[2], up = true) // A C B
-        vm.updateExerciseItem(three[0], "A2", 4, 6, "10kg", 30, guide = "")
+        vm.updateExerciseItem(three[0], "A2", 4, 6, "10kg", 30, guide = "", catalogKey = null)
         vm.removeExerciseItem(three[1]) // A2 C
         val after = vm.awaitUi { it.exerciseItems.map { e -> e.name } == listOf("A2", "C") }.exerciseItems
         assertEquals(listOf(0, 1), after.map { it.position })
@@ -854,7 +854,7 @@ class RoutineEditorViewModelTest {
         val copy = db.exerciseItemDao().byRoutine(routine.id).single()
         assertEquals(ExerciseFields("Agachamento", 4, 6, "60kg", 120), ExerciseFields.of(copy))
 
-        vm.updateSavedExercise(savedExercise, "Agachamento livre", 5, 5, "70kg", 180, guide = savedExercise.guide)
+        vm.updateSavedExercise(savedExercise, "Agachamento livre", 5, 5, "70kg", 180, guide = savedExercise.guide, catalogKey = null)
         vm.awaitPendingWrites()
         assertEquals("Agachamento livre", db.savedExerciseDao().byId(savedId)!!.name)
         assertEquals("a cópia não muda", copy, db.exerciseItemDao().byRoutine(routine.id).single())
@@ -922,7 +922,7 @@ class RoutineEditorViewModelTest {
         val item = vm.awaitUi { it.exerciseItems.size == 1 }.exerciseItems.single()
 
         // O diálogo abre com ExerciseFields.of(item) e devolve o guia que mostrou (O2 da revisão da W1).
-        vm.updateExerciseItem(item, "Supino reto", sets = 4, reps = 8, load = "45kg", restSeconds = 120, guide = item.guide, saveForReuse = true)
+        vm.updateExerciseItem(item, "Supino reto", sets = 4, reps = 8, load = "45kg", restSeconds = 120, guide = item.guide, saveForReuse = true, catalogKey = null)
         vm.awaitPendingWrites()
 
         val edited = db.exerciseItemDao().byRoutine(routine.id).single()
@@ -941,7 +941,7 @@ class RoutineEditorViewModelTest {
         vm.applySavedExercise(vm.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single())
         val draftItem = vm.awaitUi { it.exerciseItems.size == 1 }.exerciseItems.single()
 
-        vm.updateExerciseItem(draftItem, "Remada curvada", sets = 4, reps = 10, load = null, restSeconds = 60, guide = draftItem.guide)
+        vm.updateExerciseItem(draftItem, "Remada curvada", sets = 4, reps = 10, load = null, restSeconds = 60, guide = draftItem.guide, catalogKey = null)
         vm.awaitUi { it.exerciseItems.singleOrNull()?.name == "Remada curvada" }
         vm.create()
         vm.awaitClosed()
@@ -959,7 +959,7 @@ class RoutineEditorViewModelTest {
         vm.awaitLoaded()
         val agachamento = vm.awaitUi { it.savedExercises.isNotEmpty() }.savedExercises.single()
 
-        vm.updateSavedExercise(agachamento, "Agachamento livre", 5, 5, "70kg", 180, guide = agachamento.guide)
+        vm.updateSavedExercise(agachamento, "Agachamento livre", 5, 5, "70kg", 180, guide = agachamento.guide, catalogKey = null)
         vm.awaitPendingWrites()
 
         val stored = db.savedExerciseDao().byId(id)!!

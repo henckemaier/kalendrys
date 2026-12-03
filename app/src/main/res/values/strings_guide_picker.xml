@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Escolha do guia ilustrado no editor (v1.13.0, ADR-0005 14.15, B4): a linha no diálogo do exercício e a lista. -->
+<resources>
+    <!-- Linha no diálogo do exercício, abaixo do "Como fazer". -->
+    <string name="guide_pick_label">Guia ilustrado</string>
+    <!-- %1$s = o nome da entrada do catálogo que casou pelo nome. -->
+    <string name="guide_state_automatic">Automático: %1$s</string>
+    <string name="guide_state_automatic_none">Automático: nenhum encontrado</string>
+    <string name="guide_state_none">Sem ilustração</string>
+    <string name="guide_state_unknown">Sem ilustração (guia indisponível nesta versão)</string>
+    <!-- Leitor de tela: a linha inteira, "Guia ilustrado, <estado>", e a ação. -->
+    <string name="guide_pick_row_description">Guia ilustrado, %1$s</string>
+    <string name="guide_pick_action">Escolher guia ilustrado</string>
+
+    <!-- A lista (tela cheia). -->
+    <string name="guide_picker_search">Buscar exercício</string>
+    <string name="guide_picker_automatic">Automático (pelo nome)</string>
+    <string name="guide_picker_empty">Nenhum exercício encontrado</string>
+</resources>

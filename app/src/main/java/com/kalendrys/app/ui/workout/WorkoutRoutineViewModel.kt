@@ -59,11 +59,11 @@ class WorkoutRoutineViewModel(
         val canStart: Boolean get() = isAvailable && exercises.isNotEmpty() && !starting
 
         /**
-         * O guia ilustrado de cada exercício, pela regra da 14.15 (T3, 14.16: o guia completo abre também aqui).
-         * Até a B4 trazer a coluna catalogKey, só pelo nome.
+         * O guia ilustrado de cada exercício, pela regra da 14.15 (T3, 14.16: o guia completo abre também aqui),
+         * com a chave do catálogo do exercício (B4).
          */
         val guides: Map<Long, GuideEntry> by lazy {
-            exercises.mapNotNull { item -> GuideMatch.resolve(item.name, catalogKey = null)?.let { item.id to it } }.toMap()
+            exercises.mapNotNull { item -> GuideMatch.resolve(item.name, item.catalogKey)?.let { item.id to it } }.toMap()
         }
     }
 

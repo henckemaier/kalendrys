@@ -140,7 +140,9 @@ class Migration12To13Test {
     @Test
     fun `esquema migrado e igual ao de uma instalacao nova`() {
         val tables = listOf("exercise_item", "saved_exercise", "workout_session", "workout_set")
-        val migrated = migrate("m13-esquema").use { db -> tables.associateWith { db.shape(it) } }
+        // Validado contra o 13.json no migrate; a instalação nova agora é a 14 (v1.13.0), então segue pela 13→14.
+        migrate("m13-esquema").close()
+        val migrated = helper.runMigrationsAndValidate("m13-esquema", 14, true, Migration13To14).use { db -> tables.associateWith { db.shape(it) } }
         val fresh = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         try {
             val installed = fresh.openHelper.readableDatabase.let { db -> tables.associateWith { db.shape(it) } }
