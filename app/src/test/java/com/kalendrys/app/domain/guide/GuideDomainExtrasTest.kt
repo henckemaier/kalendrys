@@ -83,9 +83,11 @@ class GuideDomainExtrasTest {
         (field.get(limbs) as? Double ?: 0.0) != 0.0
     }
 
-    private fun armOutOfPlane(limbs: Limbs) = depth(limbs, "upperArmDepth", "forearmDepth")
+    // Com QUALQUER profundidade no lado, o app confere ombro e quadril pela abertura que sobra no plano, e não
+    // pelo ângulo declarado: o lado inteiro fica de fora desta conferência.
+    private fun armOutOfPlane(limbs: Limbs) = depth(limbs, "upperArmDepth", "forearmDepth", "thighDepth", "shinDepth")
 
-    private fun legOutOfPlane(limbs: Limbs) = depth(limbs, "thighDepth", "shinDepth")
+    private fun legOutOfPlane(limbs: Limbs) = armOutOfPlane(limbs)
 
     /**
      * O acessório deslocado ([dx], [dy]), campo a campo: os pontos e as posições em x e em y andam; o resto (lado,
