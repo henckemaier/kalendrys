@@ -1838,3 +1838,59 @@ Aceite e testes:
 10. a rotina e os exercícios dela não são alterados;
 11. os aceites de 360 por 800 e 360 por 640 da 14.22 continuam passando (o botão fica abaixo da
     tabela).
+
+### 14.35 "Editar pesos" entregue; peso com decimal em 360dp; ajuste que se perdia ao sair (2026-12-03)
+
+**Revisão.** Lidos em `dev/forja` os commits a87e7f0 e 4cd6600, e vista uma captura.
+
+- **"Editar pesos": conforme a 14.34.** O botão abaixo das séries, com 48dp e a leitura "Editar
+  pesos de `<exercício>`"; o diálogo com um campo por série, com o valor que a linha mostra,
+  rolando e guardando o digitado ao girar; salvar aplica só o que mudou, pelo caminho que já
+  existia. O lápis da linha e o diálogo de uma série não foram tocados.
+- **Limite de abertura na vista de frente** (nota de teste): passado o horizontal, a abertura era
+  calculada de volta para dentro, e um ombro a 181 graus passava pelo limite. Corrigido; até 90
+  graus nada muda, e nenhuma pose do catálogo caía no caso.
+
+**Decisão 1: peso com decimal em 360dp. Corrigir.** Com "22,5 kg" a tabela inteira ia para duas
+linhas em 360dp: faltam poucos dp, e o decimal é justamente o caso que motivou o "Editar pesos".
+
+- Entra **uma forma a mais, tentada antes das duas linhas:** unidade embaixo do número e **o
+  número podendo avançar até 8dp sobre a parte vazia da área de toque de cada vizinho** (o
+  menos e o mais têm 48dp de toque e um ícone pequeno no meio). As áreas de toque não mudam nem
+  se sobrepõem; o número continua sem ação (R6), então não rouba toque.
+- A ordem das formas passa a ser: unidade ao lado; unidade embaixo; unidade embaixo com o número
+  avançando; duas linhas. As três formas que já existiam não mudam de medida.
+- Aceite: em 360dp com fonte normal, repetições de dois algarismos e "22,5 kg", a tabela fica
+  numa linha, o número aparece inteiro e não encosta nos ícones; em 320dp com fonte 2.0
+  continua em duas linhas.
+
+**Decisão 2: o ajuste de série por fazer passa a ser gravado.** O ajuste (repetições e peso de
+uma série ainda não marcada) vivia só na tela: sobrevivia a girar, mas sair pelo fechar e voltar
+em "Continuar" o perdia. Com o "Editar pesos" isso fica à vista: quem põe 22,5 nas quatro séries
+e sai da tela perdia tudo.
+
+- **Onde:** uma tabela própria no banco, `workout_set_draft` (treino, exercício, número da série,
+  repetições, peso; índice único nos três primeiros). **Entra na migração 13 para 14, que ainda
+  não foi publicada:** o banco continua na versão 14, sem migração nova. O `14.json` é refeito.
+- **Não é guardado só em memória** porque o sistema pode encerrar o app em segundo plano no meio
+  do treino, e depois do fechar não há mais tela para guardar o estado.
+- **Regras.** Valor de uma série, por ordem: o gravado, se feita; o ajuste, se houver; a partida
+  da P87. Marcar a série apaga o ajuste dela **na mesma transação.** Descartar o treino apaga os
+  ajustes dele. Começar um treino novo apaga os que sobraram. Concluir não apaga, para o
+  "Desfazer" devolver a tela como estava. **A rotina continua sem ser alterada** (P87).
+- **Camadas.** O repositório do treino ganha gravar e ler ajustes, pela mesma fila que já ordena
+  marcar e corrigir, para um ajuste atrasado não chegar depois da marcação. O ViewModel mantém a
+  cópia em memória que já usa (é ela que resolve "ajustar e marcar em seguida", 14.12 e 14.21) e
+  passa a escrevê-la no repositório a cada mudança; ao abrir, lê do repositório. O estado salvo
+  da tela deixa de guardar os ajustes: a fonte é uma só.
+- **Backup.** Os ajustes **não entram no backup,** que continua na versão 9: são estado de um
+  treino em andamento. Restaurar um backup deixa a tabela vazia.
+- **Banco 14 já instalado em emulador.** Como o formato do banco 14 muda sem mudar de número, um
+  banco 14 criado por uma compilação anterior deixa de abrir: **no emulador, os dados do app são
+  limpos antes de instalar a compilação nova.** Não há banco 14 em nenhum outro lugar: a versão
+  publicada é a 13.
+- **Testes:** o ajuste sobrevive a sair e voltar e a recriar o processo; marcar apaga o ajuste da
+  série; descartar e treino novo limpam; concluir e desfazer mantém; a rotina não muda; o backup
+  não leva e o restaurar esvazia; migração 13 para 14 cria a tabela, a cadeia desde a versão 1
+  passa, o formato é o de instalação nova e continua igual ao de um backup 8 restaurado; os
+  testes de "ajustar e marcar em seguida" continuam passando sem mudança.
