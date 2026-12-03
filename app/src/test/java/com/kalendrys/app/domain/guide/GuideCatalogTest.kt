@@ -46,10 +46,14 @@ class GuideCatalogTest {
         assertEquals("a ficha pede a mesma leve dobra", 1, knees.size)
         val points = rdl.steps.map { PoseGeometry.points(it.pose) }
         assertTrue("o quadril vai para trás", points[2].hip.x < points[0].hip.x)
-        // Embaixo: halteres na altura dos joelhos e perto das pernas (a menos de 0,1 da altura do corpo).
+        // Embaixo (passo 3, A1 do Esquadro): os halteres PASSARAM dos joelhos, um pouco abaixo deles, e
+        // continuam rente às pernas (o disco a menos de 0,05 da perna, que vai do joelho ao tornozelo).
         val bottom = points[2]
-        assertEquals(bottom.near.knee.y, bottom.near.hand.y, 0.03)
-        assertTrue("halter longe da perna", bottom.near.hand.x - bottom.near.knee.x < 0.1)
+        val below = bottom.near.knee.y - bottom.near.hand.y
+        assertTrue("halteres não passaram dos joelhos (abaixo = $below)", below > 0.01)
+        assertTrue("halteres baixos demais (abaixo = $below)", below < 0.08)
+        val gap = bottom.near.hand.x - Skeleton.DUMBBELL_RADIUS - maxOf(bottom.near.knee.x, bottom.near.ankle.x)
+        assertTrue("halter longe da perna (folga = $gap)", gap in 0.0..0.05)
     }
 
     @Test

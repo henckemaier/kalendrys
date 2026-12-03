@@ -68,7 +68,8 @@ object GuideCatalog {
      * Os joelhos têm a MESMA leve dobra (15°) em todos os passos; o que muda é o quadril, que vai para trás,
      * e a inclinação do tronco. Os halteres descem rente às pernas.
      * 1. em pé, halteres à frente das coxas; 2. quadril para trás e tronco inclinado, halteres na coxa;
-     * 3. halteres na altura dos joelhos, costas retas; 4. em pé de novo.
+     * 3. halteres um pouco ABAIXO dos joelhos ("pare quando os halteres passarem dos joelhos"), ainda rente
+     * às pernas, costas retas; 4. em pé de novo.
      */
     private fun romanianDeadlift(): GuideEntry {
         // A coxa (ângulo [thigh] a partir da vertical) e a perna (thigh − 15) definem onde fica o quadril,
@@ -90,7 +91,8 @@ object GuideCatalog {
         }
         val standing = hinge(trunk = 0.0, thigh = 5.0, shoulder = 8.0)
         val middle = hinge(trunk = 40.0, thigh = 10.0, shoulder = 20.0)
-        val bottom = hinge(trunk = 75.0, thigh = 15.0, shoulder = 46.0)
+        // A1 do Esquadro na G0: halteres ~0,03 abaixo do joelho e o disco a ~0,03 da perna.
+        val bottom = hinge(trunk = 80.0, thigh = 15.0, shoulder = 52.0)
         val legs = setOf(Segment.THIGH)
         return GuideEntry(
             key = "levantamento_terra_romeno_halteres",
