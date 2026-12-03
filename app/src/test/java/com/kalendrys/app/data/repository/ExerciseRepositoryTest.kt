@@ -73,7 +73,7 @@ class ExerciseRepositoryTest {
         repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = "40kg", restSeconds = 60)
         val original = repository.observeItems(1).first().single()
 
-        repository.update(original, name = "Supino inclinado", sets = 4, reps = 8, load = "45kg", restSeconds = 120, guide = "")
+        repository.update(original, name = "Supino inclinado", sets = 4, reps = 8, load = "45kg", restSeconds = 120, guide = "", catalogKey = null)
 
         val updated = repository.observeItems(1).first().single()
         assertEquals(original.id, updated.id)
@@ -131,7 +131,7 @@ class ExerciseRepositoryTest {
         val staleB = repository.observeItems(1).first().single { it.name == "B" }
 
         repository.move(staleB, up = true)
-        repository.update(staleB, name = "B2", sets = 2, reps = 2, load = null, restSeconds = null, guide = "")
+        repository.update(staleB, name = "B2", sets = 2, reps = 2, load = null, restSeconds = null, guide = "", catalogKey = null)
 
         assertEquals(listOf("B2", "A"), repository.observeItems(1).first().map { it.name })
     }
@@ -192,10 +192,10 @@ class ExerciseRepositoryTest {
         repository.add(routineId = 1, name = "Supino", sets = 3, reps = 10, load = null, restSeconds = 60, guide = "Escápulas presas.")
         val original = repository.observeItems(1).first().single()
 
-        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = original.guide)
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = original.guide, catalogKey = null)
         assertEquals("Escápulas presas.", repository.observeItems(1).first().single().guide)
 
-        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = " Pés firmes. ")
+        repository.update(original, name = "Supino reto", sets = 4, reps = 8, load = "40kg", restSeconds = 90, guide = " Pés firmes. ", catalogKey = null)
         assertEquals("Pés firmes.", repository.observeItems(1).first().single().guide)
     }
 

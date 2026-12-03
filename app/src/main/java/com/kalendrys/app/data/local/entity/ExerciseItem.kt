@@ -31,4 +31,9 @@ data class ExerciseItem(
     val createdAt: Long,
     /** "Como fazer" (v1.12.0, ADR-0004 4.1): texto livre do usuário; vazio = sem guia. */
     @ColumnInfo(defaultValue = "") val guide: String = "",
+    /**
+     * Chave do catálogo do guia ilustrado (v1.13.0, ADR-0005 14.15): nulo = automático pelo nome; "-" = sem
+     * ilustração; outra chave = a entrada escolhida (desconhecida fica guardada). Sem valor padrão no banco.
+     */
+    val catalogKey: String? = null,
 )

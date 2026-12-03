@@ -394,7 +394,7 @@ class WorkoutRepositoryTest {
         workouts.markSet(sessionId, a, 1)
         workouts.markSet(sessionId, b, 1)
 
-        db.exerciseItemDao().updateFields(a, "Supino inclinado", sets = 2, reps = 6, load = "30kg", restSeconds = 60, guide = "")
+        db.exerciseItemDao().updateFields(a, "Supino inclinado", sets = 2, reps = 6, load = "30kg", restSeconds = 60, guide = "", catalogKey = null)
         db.exerciseItemDao().delete(db.exerciseItemDao().byRoutine(routineId).single { it.id == b })
 
         val kept = db.workoutDao().setsOf(sessionId)

@@ -231,7 +231,7 @@ class WorkoutRepositoryExtrasTest {
     fun `a serie nova copia o cadastro de agora - repeticoes, carga e descanso editados no meio`() = runBlocking {
         val (_, exerciseId, sessionId) = started()
         workouts.markSet(sessionId, exerciseId, 1)
-        db.exerciseItemDao().updateFields(exerciseId, "Supino", sets = 3, reps = 6, load = null, restSeconds = 15, guide = "")
+        db.exerciseItemDao().updateFields(exerciseId, "Supino", sets = 3, reps = 6, load = null, restSeconds = 15, guide = "", catalogKey = null)
         clock.advanceBy(Duration.ofSeconds(5))
 
         assertTrue(workouts.markSet(sessionId, exerciseId, 2))
@@ -245,7 +245,7 @@ class WorkoutRepositoryExtrasTest {
     fun `series cadastradas diminuem no meio - o que passou nao e mais marcado, mas ainda se desmarca da ultima para tras`() = runBlocking {
         val (_, exerciseId, sessionId) = started(sets = 3)
         (1..3).forEach { assertTrue(workouts.markSet(sessionId, exerciseId, it)) }
-        db.exerciseItemDao().updateFields(exerciseId, "Supino", sets = 1, reps = 10, load = "20kg", restSeconds = 60, guide = "")
+        db.exerciseItemDao().updateFields(exerciseId, "Supino", sets = 1, reps = 10, load = "20kg", restSeconds = 60, guide = "", catalogKey = null)
 
         assertFalse(workouts.markSet(sessionId, exerciseId, 4))
         assertFalse("a 2 não é a última feita", workouts.unmarkSet(sessionId, exerciseId, 2))
