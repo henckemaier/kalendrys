@@ -1515,3 +1515,50 @@ diferença visível entre os pares que hoje saem iguais.
 - Enquadramento, contato e travessia passam a usar o tamanho do halter visto de lado.
 - Teste: nenhum par de exercícios do catálogo tem todos os passos iguais.
 - Entra numa entrega própria da frente do boneco, antes do lote 6.
+
+### 14.27 Lote 4, correções da 14.26 e capturas dos lotes 2 e 3 (2026-12-03)
+
+**Lote 4, pelo código** (`dev/forja` 48d56ac: elevação de joelhos pendurado na espaldar,
+panturrilha unilateral com halter, roda abdominal): **aprovado; fecha com as capturas.**
+
+Chave, nome, vista e acessórios como nas fichas. Dois acessórios novos, na camada certa: o
+espaldar (coluna e barras vistas de ponta, na camada do aparelho) e a roda (na camada do braço,
+com o eixo na mão e encostada no chão). Apoios novos, cada um com conferência: pendurado pelas
+mãos, costas no espaldar, ponta de um pé no chão, mão numa barra, joelhos no chão. O espaldar
+entrou na travessia.
+
+- **A barra de pendurar sai do alto da coluna, para o lado do corpo,** presa por um braço da
+  própria coluna. Aceito: com as costas encostadas nas barras, a mão na barra de cima pediria o
+  braço além do limite do ombro; a barra saliente é peça comum do aparelho e segue a 14.11 (não
+  nasce do corpo).
+- **Altura do mundo de 1,05 para 1,30.** Aceito: é só o limite de "fora do quadro" (quem está
+  pendurado passa de 1,05); o quadro desenhado continua saindo do conteúdo de cada exercício. A
+  consequência é que a conferência de "fora do quadro" ficou mais folgada para os outros.
+- **Destaque no tronco** na elevação de joelhos e na roda (é o abdômen que trabalha) e **na
+  perna** na panturrilha: aceito, pela mesma razão da coxa na elevação de quadril.
+- **Roda, passo 3:** o desenho volta à posição inicial (roda sob os ombros), e o texto diz "até
+  perto dos joelhos". É a posição inicial da ficha; aceito.
+
+O que olhar nas capturas:
+
+- **elevação de joelhos:** a barra saliente tem de se ler como parte do espaldar; pés
+  claramente fora do chão; o corpo não cobre as barras a ponto de sumirem; e, como o quadro é
+  mais alto, a figura fica menor no cartão: tem de continuar legível em 160dp;
+- **panturrilha:** a diferença entre os passos é pequena (o corpo sobe poucos centésimos): o
+  calcanhar levantado tem de se notar; a perna dobrada de trás e a mão na barra visíveis; o
+  halter sem esconder a perna que trabalha;
+- **roda:** encostada na linha do chão, com as mãos no eixo; no passo 2, corpo alongado sem
+  nada abaixo do chão e sem a barriga parecer afundar.
+
+**Correções da 14.26** (974beaa): **conformes.** O passo de cada exercício fica num estado da
+tela por exercício, acima das páginas; o guia completo aberto no treino leva o anúncio do
+descanso numa região fora da vista e só fala o que muda com ele aberto; os dois diálogos de tela
+cheia dizem o título ao leitor; o cartão empilha as frases dos passos e reserva a altura da
+mais longa. O anúncio dentro do guia ainda depende do leitor de tela de verdade (tentativa
+única, 14.26).
+
+**Capturas dos lotes 2 e 3** (relato de quem as tirou; não as vi): os pontos da 14.24 e da 14.25
+se leem. **Goblet em 320dp com fonte 2.0: a mão cobre quase todo o aro da alça. Aceito.** O
+corpo do kettlebell, junto ao peito, é o que identifica o acessório, e "mão na alça" é
+justamente a mão por cima dela. Os lotes 2 e 3 ficam fechados, com a folha de conferência do
+usuário como conferência final.
