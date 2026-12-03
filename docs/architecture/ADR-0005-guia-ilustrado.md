@@ -1256,3 +1256,34 @@ a tela agrupa os ajustes antes de pedir a vez.
 
 **O que não se paraleliza.** A B4 depois da T3 na mesma frente, porque as duas mexem no estado
 do exercício; e o lote 6 por último.
+
+### 14.19 Revisão da entrega da 14.11 (2026-12-03)
+
+Lida em `dev/forja`, commits 0e208b7 e 6f918e1, e vistas cinco capturas (extensora no tema
+claro, passos 1 a 3, e no escuro, passos 1 e 2; terra romeno no claro, passos 2 a 4).
+**Aprovada, sem correção obrigatória.**
+
+- **Cadeira extensora.** Nenhuma peça nasce do joelho: o eixo é sustentado por uma peça que sai
+  da armação, sob a frente do assento. Base, coluna, assento, encosto, suporte do eixo, braço do
+  rolo e haste da alça estão na camada do aparelho; na frente da perna só o rolo, e a alça na
+  frente com um pedaço além da mão. O rolo é tangente: a meia-largura da perna no ponto mais o
+  raio. O eixo fica escondido atrás do joelho, e está certo: é o joelho alinhado com o eixo.
+- **Terra romeno.** Nos passos 2 e 3 as duas anilhas ficam à frente da linha da perna, rentes,
+  e não mais por cima do joelho.
+- **Regra de contato, com teste.** A pose declara os contatos (o rolo; o halter marcado como
+  rente às pernas) e a conferência exige: à frente da forma, sem entrar (tolerância de 0,002) e
+  com folga de no máximo 0,01. O rolo entrou também na travessia das pernas.
+
+**Observações, sem pedido.**
+
+1. **O pé encosta de leve no rolo** no passo dobrado. O pé continua fora da regra de travessia
+   (limite já registrado na 14.9); na captura lê-se como rolo no tornozelo. Aceito.
+2. **Terra, passos 1 e 4 (em pé):** o halter aparece em parte sobre a coxa. A 14.11 pedia os
+   passos 2 e 3, e o texto diz "à frente das coxas". Fica como está; se o usuário reparar na
+   folha de conferência, a correção é marcar o halter como rente também em pé e conferir o
+   equilíbrio.
+3. **Para o lote 5:** o contato do rolo é sempre conferido como "à frente da perna". A flexora
+   tem o rolo atrás; a cadeira vai precisar dizer de que lado o rolo fica, e a regra passa a
+   conferir o lado declarado.
+4. **Equilíbrio sem margem:** o centro de massa do passo 3 fica a 0,023 do calcanhar. Dentro da
+   regra, que continua sem margem (limite da 14.9).
