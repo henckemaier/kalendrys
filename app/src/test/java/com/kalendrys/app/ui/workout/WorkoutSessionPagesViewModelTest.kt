@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -150,6 +152,37 @@ class WorkoutSessionPagesViewModelTest {
     }
 
     @Test
+    fun `ajustar e marcar sem deixar o fluxo andar grava o ajustado (A1 da revisao da T2)`() = runTest {
+        // A tela (uiState) só anda quando o despachante principal anda: entre os toques ela fica para trás.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(handle(sessionId))
+        pump { vm.uiState.value.exercises.isNotEmpty() }
+
+        // Os três seguidos, sem deixar o fluxo andar: o Feito tem de levar o +1 e o -1.
+        vm.stepLoad(supino, 1, +1)
+        vm.stepReps(supino, 1, -1)
+        assertEquals("a tela ainda está para trás", SetValues(10, "20 kg"), vm.uiState.value.rows(supino)[0].values)
+        vm.toggleSet(supino, 1)
+
+        pump { runBlocking { db.workoutDao().setsOf(sessionId) }.size == 1 }
+        val set = db.workoutDao().setsOf(sessionId).single()
+        assertEquals(9 to "21 kg", set.reps to set.load)
+    }
+
+    /** Faz o despachante de teste andar até [condition], esperando também as threads do Room. */
+    private fun TestScope.pump(condition: () -> Boolean) {
+        repeat(PUMP_ROUNDS) {
+            testScheduler.advanceUntilIdle()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("condição não satisfeita")
+    }
+
+    @Test
     fun `serie feita - menos, mais e editar corrigem o gravado`() = runTest {
         val routineId = routine()
         val supino = exercise(routineId, "Supino", sets = 2)
@@ -225,5 +258,6 @@ class WorkoutSessionPagesViewModelTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val PUMP_ROUNDS = 500
     }
 }

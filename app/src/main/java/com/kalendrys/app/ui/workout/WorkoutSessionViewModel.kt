@@ -173,7 +173,9 @@ class WorkoutSessionViewModel(
         viewModelScope.launch {
             when (setNumber) {
                 exercise.next -> {
-                    val values = exercise.rows.firstOrNull { it.number == setNumber }?.values
+                    // A1 da revisão da T2: o ajuste mais recente é o do rascunho (síncrono); a linha do uiState pode
+                    // estar um toque atrás (+1 no peso e Feito logo em seguida gravaria o peso antigo).
+                    val values = drafts.value[exerciseId to setNumber] ?: exercise.rows.firstOrNull { it.number == setNumber }?.values
                     if (!workouts.markSet(sessionId, exerciseId, setNumber, values)) return@launch
                     updateDrafts { it - (exerciseId to setNumber) }
                     val after = workouts.setsOf(sessionId)
