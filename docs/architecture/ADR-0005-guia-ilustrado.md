@@ -835,3 +835,43 @@ certo. O que se corrige é o halter por cima do joelho nos passos 2 e 3: "rente 
 frente delas e encostado, não em cima. A mão com o halter inteiro (as duas anilhas) fica à
 frente da linha da perna, tangente a ela ou com folga pequena. O equilíbrio é conferido de novo
 depois da mudança.
+
+### 14.12 Revisão da T2: a tela por páginas (2026-12-02)
+
+Lida em `dev/forja` (commits 6917b42, aa10d81 e a1ffab4): **aprovada com dois ajustes.** O
+ViewModel e a tabela de séries foram lidos linha a linha; da tela, o topo, a página, a barra de
+progresso e o começo da parte presa embaixo.
+
+**Aderente à 14.2 e à 14.4.** Mesma rota e mesmo ViewModel de sessão; o aviso do descanso com a
+tela fora, o anúncio do descanso e o relógio do descanso passaram para a tela nova sem mudança
+de regra. Topo com sair (deixa o treino em andamento), posição, "Concluir" com desfazer e
+"Descartar" no menu. Uma página por exercício; o descanso, o aviso "X concluído" e "Anterior" e
+"Próximo" presos embaixo, fora da página. Só a série da vez marca e só a última feita desmarca.
+Peso com menos e mais só quando o texto é número e algum passo muda algo; senão, editar. Área de
+toque de 48dp com desenho menor. Avanço só sem leitor de tela; com as animações do sistema
+desligadas, troca seca. O que a pessoa ajustou e não gravou fica só na tela e sobrevive à
+recriação. O cartão do guia está sem desenho, como previsto para antes da T3.
+
+**Ajuste 1: marcar grava o que a pessoa ajustou, não a última cópia da tela.** O ajuste de uma
+série por fazer é guardado na hora, mas o toque em "Feito" lia os números da última cópia que a
+tela recebeu, que pode estar um toque atrás: mais um no peso e "Feito" em seguida podia gravar o
+peso antigo. A marcação lê primeiro o ajuste guardado. É a mesma classe de defeito do aviso do
+descanso na v1.12.0 (ADR-0004, 5.2.3): decisão tomada pela cópia da tela.
+
+**Ajuste 2, e decisão sobre a largura da tabela.** Com 48dp de toque nos quatro menos e mais, a
+tabela só cabia numa linha a partir de cerca de 380dp; em 360dp, com "20 kg", quebrava em duas.
+O protótipo aprovado tem 390 de largura e mostra uma linha. Decisão:
+
+- **A área de toque fica em 48dp e as áreas não se sobrepõem.** Sobrepor o toque de 48 a um
+  desenho de 40 faria o mais das repetições e o menos do peso, que são vizinhos, disputarem o
+  mesmo dedo.
+- **A tabela tem de caber numa linha em 360dp com fonte normal,** com repetições de dois
+  algarismos e peso como "20 kg": 360dp é a largura mais comum de telefone. O caminho é
+  encolher o texto, não o toque: a unidade do peso vai embaixo do número, em letra menor, em vez
+  de ao lado. Nenhuma informação sai da tela.
+- **As duas linhas continuam** como saída para tela mais estreita ou fonte maior (14.4).
+- Teste de layout em 360dp com fonte normal afirmando uma linha.
+
+**Não conferido por esta revisão:** se o leitor de tela anuncia de fato "Exercício 2 de 8" ao
+trocar de página (a região viva está dentro de um título agrupado) e o aviso "X concluído". Não
+há passagem com leitor de tela de verdade neste projeto; fica registrado como risco.
