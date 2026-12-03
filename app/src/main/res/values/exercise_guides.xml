@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Guia ilustrado do exercício (v1.13.0, ADR-0005 4 e 13.2). Passos, dicas e erros são o texto das
+    fichas em docs/exercicios/, palavra por palavra: quem aprova a ficha aprova o texto. Na G0, só os
+    dois exercícios do portão (13.4); os outros 22 entram na G4, depois de aprovadas as fichas.
+-->
+<resources>
+    <!-- Aviso fixo da tela do guia (P69). -->
+    <string name="guide_disclaimer">Ilustração esquemática. Não substitui a orientação de um profissional de educação física.</string>
+    <!-- Leitura de cada passo: "Passo 1 de 3". -->
+    <string name="guide_step_title">Passo %1$d de %2$d</string>
+    <string name="guide_tips_title">Dicas</string>
+    <string name="guide_errors_title">Erros comuns</string>
+
+    <!-- Supino reto com halteres (supino_reto_halteres) -->
+    <string name="guide_supino_reto_halteres_step_1">Deite no banco com os pés no chão e os halteres acima do peito, braços estendidos.</string>
+    <string name="guide_supino_reto_halteres_step_2">Dobre os cotovelos e desça os halteres devagar até a altura do peito.</string>
+    <string name="guide_supino_reto_halteres_step_3">Empurre os halteres para cima até estender os braços, sem bater um no outro.</string>
+    <string name="guide_supino_reto_halteres_tip_1">Mantenha os punhos retos.</string>
+    <string name="guide_supino_reto_halteres_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_reto_halteres_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_reto_halteres_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_reto_halteres_error_2">Descer os halteres rápido demais.</string>
+    <string name="guide_supino_reto_halteres_error_3">Abrir os cotovelos na altura dos ombros.</string>
+
+    <!-- Levantamento terra romeno com halteres (levantamento_terra_romeno_halteres) -->
+    <string name="guide_levantamento_terra_romeno_halteres_step_1">Fique em pé com os halteres à frente das coxas e os joelhos levemente dobrados.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_2">Leve o quadril para trás e incline o tronco, descendo os halteres rente às pernas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_3">Pare quando os halteres passarem dos joelhos, sem arredondar as costas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_4">Volte a ficar em pé levando o quadril à frente.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_1">Olhe para o chão um pouco à frente.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_2">Desça só até onde as costas continuam retas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_3">Apoie o peso no meio dos pés.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_1">Arredondar as costas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_2">Dobrar muito os joelhos, como num agachamento.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_3">Afastar os halteres das pernas.</string>
+</resources>
