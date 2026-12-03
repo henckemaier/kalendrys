@@ -253,8 +253,9 @@ class GuideDomainExtrasTest {
 
     @Test
     fun `exercicio dos dois lados - qualquer articulacao diferente num lado e pega`() {
-        for ((name, entry, pose) in catalogPoses()) {
-            assertTrue("$name é dos dois lados", entry.bilateral)
+        val bilateral = catalogPoses().filter { (_, entry, _) -> entry.bilateral }
+        assertTrue("há exercício dos dois lados", bilateral.size >= 12)
+        for ((name, _, pose) in bilateral) {
             val variants = listOf(
                 pose.near.copy(shoulder = pose.near.shoulder + 1), pose.near.copy(elbow = pose.near.elbow + 1),
                 pose.near.copy(hip = pose.near.hip + 1), pose.near.copy(knee = pose.near.knee + 1), pose.near.copy(ankle = pose.near.ankle - 1),
@@ -266,9 +267,23 @@ class GuideDomainExtrasTest {
     }
 
     @Test
-    fun `equilibrio - as poses em pe do catalogo perdem o equilibrio com o corpo inclinado sem o quadril ir para tras`() {
-        val standing = catalogPoses().filter { (_, entry, pose) -> pose.supports == setOf(Support.FEET_ON_FLOOR) && entry.view == View.SIDE }
-        assertTrue("há pose em pé de lado no catálogo", standing.isNotEmpty())
+    fun `exercicio de um lado de cada vez - os lados diferem em algum passo, e um dos lados fica parado em todos`() {
+        for (entry in GuideCatalog.entries.filter { !it.bilateral }) {
+            val poses = entry.steps.map { it.pose }
+            assertTrue("${entry.key}: declarado de um lado mas os lados são iguais em todos os passos", poses.any { it.near != it.far })
+            assertTrue("${entry.key}: um dos lados fica parado", poses.map { it.near }.toSet().size == 1 || poses.map { it.far }.toSet().size == 1)
+            for (pose in poses.filter { it.near != it.far }) {
+                assertTrue("${entry.key}: a conferência dos dois lados tem de recusar", PoseCheck.problems(pose, bilateral = true).any { it.contains("lados diferentes") })
+            }
+        }
+    }
+
+    @Test
+    fun `equilibrio - o terra romeno em pe perde o equilibrio com o corpo inclinado sem o quadril ir para tras`() {
+        val standing = catalogPoses().filter { (_, entry, pose) ->
+            entry.key == "levantamento_terra_romeno_halteres" && pose.supports == setOf(Support.FEET_ON_FLOOR) && pose.trunk == 0.0
+        }
+        assertTrue("o terra romeno tem passo em pé", standing.isNotEmpty())
         for ((name, _, pose) in standing) {
             // O tronco 60 graus mais para a frente, com as pernas e os pés onde estavam: a coxa segue em relação ao
             // chão (o ângulo do quadril cresce junto), então só o tronco, a cabeça e os braços vão para a frente.

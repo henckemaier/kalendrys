@@ -485,6 +485,123 @@ class WorkoutSessionPagesViewModelExtrasTest {
         assertFalse(vm.uiState.value.canFinish)
     }
 
+    // --- N1 corrigido (ADR-0005 14.21): ajustes logo depois do Feito ---------------------------------
+
+    @Test
+    fun `Feito e, sem esperar, cinco mais um nas repeticoes e dois menos um no peso - tudo fica gravado e o rascunho sai`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val saved = handle(sessionId)
+        val vm = sessionVm(saved)
+        vm.uiState.await { it.exercises.isNotEmpty() }
+        val now = clock.nowMillis()
+
+        vm.toggleSet(supino, 1)
+        repeat(5) { vm.stepReps(supino, 1, +1) }
+        repeat(2) { vm.stepLoad(supino, 1, -1) }
+
+        eventually { sets(sessionId).singleOrNull()?.let { it.reps == 15 && it.load == "18 kg" } == true }
+        eventually { savedLines(saved).isEmpty() }
+        assertEquals("a hora da série é a do Feito", now, sets(sessionId).single().doneAt)
+        assertEquals(now + 60_000, db.workoutDao().sessionById(sessionId)!!.restEndsAt)
+        val state = vm.uiState.await { it.rows(supino)[0].done && it.rows(supino)[0].values == SetValues(15, "18 kg") }
+        assertEquals("a série 2 não foi tocada", SetValues(10, "20 kg"), state.rows(supino)[1].values)
+    }
+
+    @Test
+    fun `ajuste antes do Feito e outro logo depois - vale a soma dos dois`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val saved = handle(sessionId)
+        val vm = sessionVm(saved)
+        vm.uiState.await { it.exercises.isNotEmpty() }
+
+        vm.stepReps(supino, 1, -2)
+        vm.editLoad(supino, 1, "corporal")
+        vm.toggleSet(supino, 1)
+        vm.stepReps(supino, 1, -1)
+        vm.editLoad(supino, 1, "  30 kg ")
+        vm.stepLoad(supino, 1, +1)
+
+        eventually { sets(sessionId).singleOrNull()?.let { it.reps == 7 && it.load == "31 kg" } == true }
+        eventually { savedLines(saved).isEmpty() }
+    }
+
+    @Test
+    fun `desmarcada, a serie volta a ser por fazer - o ajuste seguinte e rascunho, nao correcao, e marcar grava o rascunho`() = runTest {
+        val routineId = routine()
+        val supino = exercise(routineId, "Supino", sets = 2)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val saved = handle(sessionId)
+        val vm = sessionVm(saved)
+        vm.uiState.await { it.exercises.isNotEmpty() }
+        vm.toggleSet(supino, 1)
+        vm.uiState.await { it.rows(supino)[0].done }
+        vm.stepReps(supino, 1, +1)
+        eventually { sets(sessionId).single().reps == 11 }
+        vm.uiState.await { it.rows(supino)[0].values.reps == 11 }
+
+        vm.toggleSet(supino, 1)
+        vm.uiState.await { !it.rows(supino)[0].done }
+        eventually { sets(sessionId).isEmpty() }
+        vm.stepReps(supino, 1, +2)
+        val adjusted = vm.uiState.await { it.rows(supino)[0].values.reps == 12 }
+        settle()
+
+        assertFalse(adjusted.rows(supino)[0].done)
+        assertEquals("nada gravado: o ajuste ficou na tela", 0, sets(sessionId).size)
+        assertEquals(1, savedLines(saved).size)
+
+        vm.toggleSet(supino, 1)
+        eventually { sets(sessionId).singleOrNull()?.reps == 12 }
+    }
+
+    // --- Guia ilustrado na página e na tela da rotina (T3, ADR-0005 14.16) ---------------------------
+
+    @Test
+    fun `o guia de cada exercicio sai pelo nome - igual casa, com maiusculas, espacos e sem acento casa, parecido nao - e acompanha a troca de nome`() = runTest {
+        val routineId = routine()
+        val exact = exercise(routineId, "Rosca direta", sets = 2, position = 0)
+        exercise(routineId, "  ELEVACAO   lateral ", sets = 1, position = 1)
+        val near = exercise(routineId, "Rosca direta com barra", sets = 1, position = 2)
+        exercise(routineId, "Tríceps francês com halter", sets = 1, position = 3)
+        val sessionId = workouts.start(routineId)!!.session.id
+        val vm = sessionVm(handle(sessionId))
+
+        val state = vm.uiState.await { it.exercises.size == 4 }
+        assertEquals(listOf("rosca_direta", "elevacao_lateral", null, "triceps_frances_halter"), state.exercises.map { it.guide?.key })
+
+        // Marcar série não mexe no guia.
+        vm.toggleSet(exact, 1)
+        val marked = vm.uiState.await { it.rows(exact)[0].done }
+        assertEquals("rosca_direta", marked.exercises[0].guide?.key)
+
+        // Trocar o nome refaz o casamento, nos dois sentidos, com o treino aberto.
+        db.exerciseItemDao().updateFields(near, name = "tríceps TESTA com halteres", sets = 1, reps = 10, load = "20 kg", restSeconds = 60, guide = "")
+        val renamed = vm.uiState.await { it.exercises[2].guide != null }
+        assertEquals("triceps_testa_halteres", renamed.exercises[2].guide?.key)
+        db.exerciseItemDao().updateFields(exact, name = "Minha rosca", sets = 2, reps = 10, load = "20 kg", restSeconds = 60, guide = "")
+        val lost = vm.uiState.await { it.exercises[0].guide == null }
+        assertTrue("a série feita continua feita", lost.rows(exact)[0].done)
+    }
+
+    @Test
+    fun `tela da rotina - o mapa de guias tem so os exercicios com entrada, pela mesma regra do modo treino`() {
+        fun item(id: Long, name: String) =
+            ExerciseItem(id = id, routineId = 1, name = name, sets = 3, reps = 10, load = null, restSeconds = 60, position = id.toInt(), createdAt = 0)
+        val items = listOf(item(1, "Cadeira extensora"), item(2, "cadeira  EXTENSORA"), item(3, "Cadeira"), item(4, ""), item(5, "Rosca martelo"))
+
+        val state = WorkoutRoutineViewModel.UiState(exercises = items)
+
+        assertEquals(
+            mapOf(1L to "cadeira_extensora", 2L to "cadeira_extensora", 5L to "rosca_martelo"),
+            state.guides.mapValues { it.value.key },
+        )
+        assertEquals(emptyMap<Long, Any>(), WorkoutRoutineViewModel.UiState().guides)
+    }
+
     private companion object {
         const val TIMEOUT_MS = 10_000L
         const val SETTLE_MS = 300L
