@@ -20,6 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,6 +47,10 @@ import com.kalendrys.app.ui.theme.Spacing
  * anotações" com [notes] quando há e o aviso fixo por último. [sideBySide]: paisagem, figura à esquerda.
  *
  * O voltar do sistema fecha. Exercício sem entrada não usa este: abre o diálogo pequeno da v1.12.0.
+ *
+ * A1 da 14.22: a janela do diálogo é outra janela, desenhada atrás das barras do sistema; os ícones da barra de
+ * estado e da de navegação seguem o TEMA (escuros no claro, claros no escuro), e não o padrão da janela, que os
+ * deixava brancos sobre o fundo claro.
  */
 @Composable
 fun ExerciseGuideDialog(
@@ -57,6 +66,15 @@ fun ExerciseGuideDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val lightBackground = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = lightBackground
+                isAppearanceLightNavigationBars = lightBackground
+            }
+        }
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
