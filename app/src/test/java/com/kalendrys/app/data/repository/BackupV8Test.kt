@@ -98,8 +98,8 @@ class BackupV8Test {
         seedSource()
         val (json, stats) = backup(sourceDb, "src").serialize()
         val root = JSONObject(json)
-        assertEquals(8, root.getInt("schemaVersion"))
-        assertEquals(13, root.getInt("databaseVersion"))
+        assertEquals(9, root.getInt("schemaVersion"))
+        assertEquals(14, root.getInt("databaseVersion"))
         assertEquals(2, stats.workoutSessions)
         assertEquals(4, stats.workoutSets)
 
@@ -201,7 +201,7 @@ class BackupV8Test {
     }
 
     @Test
-    fun `backup de versao 9 e recusado sem tocar nos dados`() = runTest {
+    fun `backup de versao 10 e recusado sem tocar nos dados`() = runTest {
         seedSource()
         destDb.routineDao().insertAll(listOf(routine.copy(title = "Do aparelho")))
         destDb.exerciseItemDao().insertAll(listOf(supino.copy(guide = "Do aparelho")))
@@ -210,9 +210,9 @@ class BackupV8Test {
         val before = listOf(
             destDb.routineDao().all(), destDb.exerciseItemDao().all(), destDb.workoutDao().allSessions(), destDb.workoutDao().allSets(),
         )
-        val v9 = JSONObject(backup(sourceDb, "src-9").serialize().first).put("schemaVersion", 9).toString()
+        val v10 = JSONObject(backup(sourceDb, "src-10").serialize().first).put("schemaVersion", 10).toString()
 
-        val error = runCatching { backup(destDb, "dest-9").restore(v9) }.exceptionOrNull()
+        val error = runCatching { backup(destDb, "dest-10").restore(v10) }.exceptionOrNull()
 
         assertTrue(error is IOException)
         assertEquals(

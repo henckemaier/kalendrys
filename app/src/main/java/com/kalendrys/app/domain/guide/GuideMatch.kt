@@ -58,6 +58,22 @@ object GuideMatch {
             .trim()
             .replace(SPACES, " ")
 
+    /** O tamanho máximo de uma chave lida de fora (backup): ADR-0005 14.15. */
+    const val MAX_KEY_LENGTH = 64
+
+    /**
+     * A chave como ela pode ser GUARDADA, vinda de fora do app (o backup, 14.15): o reservado
+     * [NO_ILLUSTRATION], ou um texto no formato da chave ([GuideCatalog.KEY_FORMAT]) com até [MAX_KEY_LENGTH]
+     * caracteres, EXISTA OU NÃO no catálogo (chave desconhecida é preservada). Qualquer outra coisa, vazio
+     * inclusive (14.20), vira nulo (automático pelo nome).
+     */
+    fun storableKey(raw: String?): String? = when {
+        raw == null -> null
+        raw == NO_ILLUSTRATION -> raw
+        raw.length <= MAX_KEY_LENGTH && GuideCatalog.KEY_FORMAT.matches(raw) -> raw
+        else -> null
+    }
+
     /** A entrada do guia de um exercício, pela tabela acima; nula quando não há guia. */
     fun resolve(name: String, catalogKey: String?, entries: List<GuideEntry> = GuideCatalog.entries): GuideEntry? =
         when (val s = state(name, catalogKey, entries)) {
