@@ -1618,3 +1618,38 @@ destaque, apagada, porque o destaque é por segmento; aceito, pela mesma razão 
 
 **Para a folha de conferência.** O nome na ficha é "Elevação de joelhos pendurado na espaldar";
 o nome é o do usuário (P77) e fica como está até ele dizer outra coisa.
+
+### 14.29 Capturas do lote 5, vistas depois da 14.28 (2026-12-03)
+
+Vistas as capturas do lote 5 (tema claro, 360dp, passos 1 e 2 dos três exercícios). **Os dois
+ajustes da 14.28 se confirmam na tela:** na puxada, a coluna do cabo sobe por trás do tronco e
+atravessa o colo, logo à frente do quadril; e o poste do rolo das coxas aparece como um toco
+solto, abaixo da coxa, depois da frente do assento.
+
+O resto se lê: na flexora, o rolo de baixo atrás da perna, perto do calcanhar, o rolo das coxas
+por cima e o braço do aparelho por baixo da perna; na puxada, a barra à frente do rosto na
+altura do queixo, com o cabo sem cruzar a cabeça; na remada baixa, os pés de pé na plataforma,
+o tronco reto e o puxador indo da linha do cabo até a barriga.
+
+### 14.30 Fechamento do lote 5, da pegada e da figura alta (2026-12-03)
+
+Lidos em `dev/forja` os commits 959c051 e 53dd8a0 e vistas cinco capturas (tema claro).
+
+- **Puxada: fechada.** A coluna do cabo passou a ser declarada pelo exercício e fica à frente,
+  além das pontas dos pés, com o braço até a polia por cima da cabeça; a travessia confere a
+  coluna e o braço dela contra todas as formas do corpo, e o teste pega a coluna no lugar
+  antigo. O rolo das coxas prende-se à coluna do cabo quando há cabo, e à armação sob o assento
+  quando não há. Na captura, o aparelho lê-se como um pórtico à frente da pessoa, sem nada
+  cruzando o corpo.
+- **Lote 5: fechado.** Flexora, passo 2: o rolo de baixo fica encostado na coluna central do
+  aparelho. Aceito: são duas peças do aparelho, uma ao lado da outra, e a perna e o rolo se
+  leem. Remada baixa: o cabo logo acima das coxas, aceito.
+- **Pegada do halter: fechada.** Vistas a rosca martelo, o supino pegada neutra e o tríceps
+  testa: a haste atravessada com as duas anilhas lê-se, e os pares deixam de ser iguais. No
+  tríceps testa, passo 2, uma anilha fica por cima do alto da cabeça; lê-se como "ao lado da
+  cabeça", do lado de quem vê. Aceito.
+- **Figura alta no cartão: conforme.** A altura máxima sai do quadro do exercício, entre 160 e
+  210dp, com o limite da janela em paisagem; a elevação de joelhos fica perto de 206dp e o
+  aceite de 360 por 800 passa com 19dp de folga, pelo teste.
+
+Da frente do boneco faltam o encurtamento e o lote 6.
