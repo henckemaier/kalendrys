@@ -30,7 +30,8 @@ class BaselineProfileGenerator {
         browseRoutines()
         browseToday()
         browseLists()
-        // v1.12.0 (W5): a aba Treino, o treino e o modo treino com o descanso.
+        // v1.13.0: a aba Treino com o treino criado e apagado pela própria jornada, o guia ilustrado (completo e
+        // cartão), a tabela das séries, "Editar pesos" e o descanso (v1.12.0, W5).
         browseWorkout()
         browseCalendar()
         browseSettings()

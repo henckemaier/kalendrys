@@ -85,12 +85,21 @@ private enum class Tab(val label: String, val markers: List<BySelector>) {
 }
 
 /**
- * O treino (rotina do tipo Exercício) e o exercício dele que a jornada do Treino usa: vêm dos DADOS do
- * emulador (sem pm clear), com descanso cadastrado no exercício, para marcar a série abrir o descanso.
- * Sem eles a jornada falha alto: os dados precisam ser preparados antes da geração.
+ * O treino que a jornada do Treino usa (v1.13.0): a PRÓPRIA jornada o cria e o apaga no fim, sem depender
+ * dos dados do aparelho. Dois exercícios com guia ilustrado (o nome casa com o catálogo), com peso numérico
+ * (o menos e o mais do peso aparecem) e descanso (marcar a série abre o descanso).
  */
-private const val WORKOUT_ROUTINE = "Academia"
-private const val WORKOUT_EXERCISE = "Supino"
+private const val WORKOUT_ROUTINE = "Perfil: Academia"
+private const val WORKOUT_EXERCISE = "Cadeira extensora"
+private const val WORKOUT_EXERCISE_2 = "Rosca direta"
+private const val WORKOUT_LOAD = "20 kg"
+private const val WORKOUT_REST_SECONDS = "60"
+
+/** O diálogo do exercício no editor de rotina (título do diálogo de um exercício novo). */
+private val EXERCISE_DIALOG: BySelector = inApp().text("Novo exercício")
+
+/** O guia completo aberto (os títulos dos passos são texto só nele: no cartão a semântica é limpa). */
+private val FULL_GUIDE: BySelector = inApp().textStartsWith("Passo 1 de")
 
 /** "Pular" do painel do descanso (a descrição; o texto visível é só "Pular"). */
 private val REST_SKIP: BySelector = inApp().desc("Pular o descanso")
@@ -616,10 +625,16 @@ private fun MacrobenchmarkScope.findListCard(): UiObject2? =
     findInList("Lista vazia") ?: device.findObject(LIST_CARD_MARKERS[1])
 
 /**
- * Aba Treino (v1.12.0, W5): abre o treino [WORKOUT_ROUTINE], inicia, marca a 1a série do
- * [WORKOUT_EXERCISE] (que abre o descanso), pula o descanso e DESCARTA o treino pelo menu: nada é
- * concluído e nenhum treino fica em andamento (nem alarme de descanso) para a volta seguinte. Um treino
- * em andamento deixado por uma volta que caiu no meio é descartado antes, pelo cartão da aba.
+ * Aba Treino (v1.13.0, ADR-0005 14.6: "perfil com a jornada do modo treino refeita"). A jornada CRIA e APAGA
+ * os próprios dados ([WORKOUT_ROUTINE]), sem depender do que o aparelho tiver:
+ * 1. descarta um treino em andamento e apaga um [WORKOUT_ROUTINE] que uma volta que caiu tenha deixado;
+ * 2. cria o treino em "Todas as rotinas" (tipo Exercício, dois exercícios com guia, peso e descanso), passando
+ *    pela linha "Guia ilustrado" do diálogo do exercício e pela lista de guias com a busca (sem escolher);
+ * 3. na tela do treino, abre o guia completo pelo exercício, rola e fecha; inicia;
+ * 4. na página 1: toca duas vezes no cartão do guia (passos 2 e 3), menos e mais nas repetições e no peso
+ *    (o ajuste vai ao banco), "Editar pesos" e Cancelar, "Como fazer" (guia completo) e fecha;
+ * 5. marca a série 1 (descanso), "Próximo" (página 2), "Anterior", "Pular";
+ * 6. descarta o treino pelo menu e apaga a rotina pelo editor. Nada fica: nem treino, nem rotina, nem alarme.
  */
 fun MacrobenchmarkScope.browseWorkout() {
     val step = "browseWorkout"
@@ -629,17 +644,184 @@ fun MacrobenchmarkScope.browseWorkout() {
         confirmWorkoutDiscard(step)
         openTab(Tab.WORKOUT)
     }
+    if (findInList(WORKOUT_ROUTINE) != null) {
+        // Sobra de uma volta que caiu no meio: apaga antes de criar de novo.
+        deleteWorkoutRoutine("$step: apagar a sobra")
+    }
+    createWorkoutRoutine("$step: criar '$WORKOUT_ROUTINE'")
+
+    openTab(Tab.WORKOUT)
     if (!clickInList(WORKOUT_ROUTINE)) fail("$step: sem o treino '$WORKOUT_ROUTINE' na aba Treino")
+    // O guia completo na tela do treino, antes de iniciar (o toque no exercício).
+    requireClick(inApp().text(WORKOUT_EXERCISE), "$step: sem o exercício '$WORKOUT_EXERCISE' na tela do treino")
+    browseFullGuide("$step: guia da tela do treino")
+
     val firstSet = inApp().descStartsWith("$WORKOUT_EXERCISE, série 1 de")
     startWorkout(firstSet, step)
+
+    // Página 1: o cartão do guia (dois toques: passos 2 e 3).
+    repeat(2) { tapGuideCard("$step: cartão do guia") }
+    // Menos e mais nas repetições e no peso: o ajuste da série por fazer vai ao banco.
+    for (label in listOf("Aumentar repetições", "Diminuir repetições", "Aumentar peso", "Diminuir peso")) {
+        requireClick(inApp().desc("$label da série 1"), "$step: sem '$label da série 1'")
+        device.waitForIdle()
+    }
+    // "Editar pesos": abre o diálogo e cancela (nada gravado).
+    findInList("Editar pesos") ?: fail("$step: sem 'Editar pesos' na página")
+    if (!actOnFresh(inApp().text("Editar pesos")) { it.click() }) fail("$step: não tocou em 'Editar pesos'")
+    requireShown(inApp().text("Pesos de $WORKOUT_EXERCISE"), "$step: o diálogo 'Editar pesos' não abriu")
+    requireClick(inApp().text("Cancelar"), "$step: sem 'Cancelar' no 'Editar pesos'")
+    if (!device.wait(Until.gone(inApp().text("Pesos de $WORKOUT_EXERCISE")), TIMEOUT_MS)) fail("$step: o 'Editar pesos' não fechou")
+    // "Como fazer": o guia completo a partir da página.
+    findInList("Como fazer") ?: fail("$step: sem 'Como fazer' no cartão")
+    if (!actOnFresh(inApp().text("Como fazer")) { it.click() }) fail("$step: não tocou em 'Como fazer'")
+    browseFullGuide("$step: guia do 'Como fazer'")
+
+    // Marca a série 1 (abre o descanso), vai à página 2 e volta, e pula o descanso.
+    if (!device.wait(Until.hasObject(firstSet), TIMEOUT_MS)) scrollMainList(Direction.DOWN, 0.5f)
     if (!actOnFresh(firstSet) { it.click() }) fail("$step: não tocou na 1a série")
-    requireClick(REST_SKIP, "$step: marcar a série não abriu o descanso (o exercício tem descanso?)")
+    requireShown(REST_SKIP, "$step: marcar a série não abriu o descanso")
+    requireClick(inApp().text("Próximo"), "$step: sem 'Próximo'")
+    requireShown(inApp().descStartsWith("$WORKOUT_EXERCISE_2, série 1 de"), "$step: 'Próximo' não levou à página de '$WORKOUT_EXERCISE_2'")
+    requireClick(inApp().text("Anterior"), "$step: sem 'Anterior'")
+    requireShown(firstSet, "$step: 'Anterior' não voltou à página de '$WORKOUT_EXERCISE'")
+    requireClick(REST_SKIP, "$step: sem 'Pular' no descanso")
     device.waitForIdle()
+
     requireClick(inApp().desc("Mais opções"), "$step: sem o menu do modo treino")
     requireClick(inApp().text("Descartar treino"), "$step: sem 'Descartar treino' no menu")
     confirmWorkoutDiscard(step)
     backTo(Tab.WORKOUT.markers, "$step: o Voltar do modo treino não voltou à aba Treino")
+    deleteWorkoutRoutine("$step: apagar '$WORKOUT_ROUTINE'")
     openTab(Tab.TODAY)
+}
+
+/**
+ * Cria [WORKOUT_ROUTINE] em "Todas as rotinas": título, tipo Exercício e os dois exercícios ([addExercise]);
+ * o primeiro passa também pela lista de guias. Termina na Hoje.
+ */
+private fun MacrobenchmarkScope.createWorkoutRoutine(step: String) {
+    openTab(Tab.TODAY)
+    openAllRoutines()
+    requireClick(ALL_ROUTINES_MARKER, "$step: sem o botão 'Nova rotina' em 'Todas as rotinas'")
+    requireShown(inApp().text("Criar rotina"), "$step: o editor de rotina nova não abriu")
+    requireTypeInFirstField(WORKOUT_ROUTINE, step)
+    hideKeyboard()
+    findInList("Exercício") ?: fail("$step: sem a opção 'Exercício' no Tipo")
+    if (!actOnFresh(inApp().text("Exercício")) { it.click() }) fail("$step: não tocou em 'Exercício'")
+    device.waitForIdle()
+    addExercise(WORKOUT_EXERCISE, browsePicker = true, step = step)
+    addExercise(WORKOUT_EXERCISE_2, browsePicker = false, step = step)
+    hideKeyboard()
+    requireClick(inApp().text("Criar rotina"), "$step: sem 'Criar rotina'")
+    requireShown(ALL_ROUTINES_MARKER, "$step: 'Criar rotina' não voltou a 'Todas as rotinas'")
+    backTo(Tab.TODAY.markers, "$step: o Voltar de 'Todas as rotinas' não voltou à Hoje")
+}
+
+/**
+ * No editor, "Adicionar exercício": o nome, o peso e o descanso pelos rótulos dos campos; com [browsePicker],
+ * abre a linha "Guia ilustrado", busca na lista e volta sem escolher (o guia fica o automático). Salva.
+ */
+private fun MacrobenchmarkScope.addExercise(name: String, browsePicker: Boolean, step: String) {
+    findInList("Adicionar exercício") ?: fail("$step: sem 'Adicionar exercício'")
+    if (!actOnFresh(inApp().text("Adicionar exercício")) { it.click() }) fail("$step: não tocou em 'Adicionar exercício'")
+    requireShown(EXERCISE_DIALOG, "$step: o diálogo do exercício não abriu")
+    typeInLabeledField("Exercício", name, step)
+    typeInLabeledField("Carga (opcional)", WORKOUT_LOAD, step)
+    typeInLabeledField("Descanso em segundos (opcional)", WORKOUT_REST_SECONDS, step)
+    if (browsePicker) {
+        val search = inApp().text("Buscar exercício")
+        requireClick(inApp().descStartsWith("Guia ilustrado,"), "$step: sem a linha 'Guia ilustrado'")
+        requireShown(search, "$step: a lista de guias não abriu")
+        typeInLabeledField("Buscar exercício", "rosca", step)
+        // Volta sem escolher: o primeiro Voltar pode só fechar o teclado.
+        repeat(2) {
+            if (device.hasObject(search)) {
+                pressBackInApp("$step: sair da lista de guias")
+                device.wait(Until.gone(search), 1_000)
+            }
+        }
+        if (device.hasObject(search)) fail("$step: a lista de guias não fechou")
+        requireShown(EXERCISE_DIALOG, "$step: o Voltar da lista de guias fechou o diálogo do exercício")
+    }
+    hideKeyboard()
+    requireClick(inApp().text("Salvar"), "$step: sem 'Salvar' no diálogo do exercício")
+    if (!device.wait(Until.gone(EXERCISE_DIALOG), TIMEOUT_MS)) fail("$step: o diálogo do exercício não fechou")
+}
+
+/**
+ * Escreve [text] no campo de texto com o rótulo [label]: o campo é o EditText que contém o rótulo (o mesmo texto
+ * pode estar fora de um campo, como a opção "Exercício" do Tipo atrás do diálogo).
+ */
+private fun MacrobenchmarkScope.typeInLabeledField(label: String, text: String, step: String) {
+    requireShown(inApp().text(label), "$step: sem o campo '$label'")
+    repeat(3) {
+        val field = labeledField(label) ?: fail("$step: o rótulo '$label' não está dentro de um campo")
+        try {
+            field.text = text
+            device.waitForIdle()
+            return
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+        }
+    }
+    fail("$step: o campo '$label' não recebeu o texto")
+}
+
+/** O EditText cujo retângulo contém o rótulo [label]; null se nenhum contém. */
+private fun MacrobenchmarkScope.labeledField(label: String): UiObject2? {
+    val fields = device.findObjects(FIRST_FIELD)
+    for (labelNode in device.findObjects(inApp().text(label))) {
+        val center = runCatching { labelNode.visibleCenter }.getOrNull() ?: continue
+        fields.firstOrNull { f -> runCatching { f.visibleBounds.contains(center.x, center.y) }.getOrDefault(false) }
+            ?.let { return it }
+    }
+    return null
+}
+
+/** O guia completo aberto: espera o passo 1, rola a lista e fecha pelo "Fechar". */
+private fun MacrobenchmarkScope.browseFullGuide(step: String) {
+    requireShown(FULL_GUIDE, "$step: o guia completo não abriu")
+    flingMainList()
+    requireClick(inApp().desc("Fechar"), "$step: sem 'Fechar' no guia completo")
+    if (!device.wait(Until.gone(FULL_GUIDE), TIMEOUT_MS)) fail("$step: o guia completo não fechou")
+}
+
+/**
+ * Toca no cartão do guia (a figura): a área tem a semântica limpa (um item só, com "Próximo passo"), então o
+ * toque é pela posição, entre o resumo do exercício ("3 séries de ...") e o botão "Como fazer".
+ */
+private fun MacrobenchmarkScope.tapGuideCard(step: String) {
+    requireShown(inApp().text("Como fazer"), "$step: sem o cartão do guia")
+    val how = device.findObject(inApp().text("Como fazer"))?.let { runCatching { it.visibleBounds }.getOrNull() }
+        ?: fail("$step: o cartão sumiu")
+    val summary = device.findObject(inApp().textContains("séries de"))?.let { runCatching { it.visibleBounds }.getOrNull() }
+    val top = summary?.bottom ?: (how.top - device.displayHeight / 4)
+    device.click(device.displayWidth / 2, (top + how.top) / 2)
+    device.waitForIdle()
+}
+
+/**
+ * Apaga [WORKOUT_ROUTINE] pelo editor (da tela do treino, "Editar rotina"; no editor, o menu → "Excluir rotina")
+ * e confere que saiu da aba Treino.
+ */
+private fun MacrobenchmarkScope.deleteWorkoutRoutine(step: String) {
+    openTab(Tab.WORKOUT)
+    if (!clickInList(WORKOUT_ROUTINE)) fail("$step: sem '$WORKOUT_ROUTINE' na aba Treino")
+    requireShown(inApp().text("Iniciar treino"), "$step: a tela do treino não abriu")
+    if (device.wait(Until.hasObject(inApp().desc("Editar rotina")), 1_000)) {
+        requireClick(inApp().desc("Editar rotina"), "$step: sem 'Editar rotina'")
+    } else {
+        requireClick(inApp().desc("Mais opções"), "$step: sem o menu da tela do treino")
+        requireClick(inApp().text("Editar rotina"), "$step: sem 'Editar rotina' no menu")
+    }
+    requireShown(inApp().text("Editar rotina"), "$step: o editor da rotina não abriu")
+    requireClick(inApp().desc("Mais opções"), "$step: sem o menu do editor")
+    requireClick(inApp().text("Excluir rotina"), "$step: sem 'Excluir rotina' no menu")
+    device.wait(Until.gone(inApp().text("Excluir rotina")), TIMEOUT_MS)
+    backTo(Tab.WORKOUT.markers, "$step: depois de excluir, não voltou à aba Treino")
+    openTab(Tab.WORKOUT)
+    if (findInList(WORKOUT_ROUTINE) != null) fail("$step: '$WORKOUT_ROUTINE' continua na aba Treino")
 }
 
 /**
