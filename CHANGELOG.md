@@ -97,6 +97,12 @@ dependência nova e sem permissão nova.
   desenvolvimento anterior não abre na final. Nenhuma versão publicada teve o banco 14.
 - **Guia ilustrado** desenhado em Canvas a partir de poses declaradas (`domain/guide`), com a
   conferência das poses (articulações, contato, quadro) presa por teste para os 24 exercícios.
+- **Baseline Profile** regerado com a jornada do treino refeita (páginas, cartão e guia completo,
+  menos e mais, "Editar pesos"), que cria e apaga os próprios dados: 39.646 linhas (37.584 na
+  v1.12.0). Por pacote: `domain/guide` 0 → 567, `ui/workout` 688 → 1.250, `ui/components`
+  409 → 652, `ui/routineeditor` 686 → 902; nenhum pacote cai mais de 10 linhas.
+- **APK de release** com R8: 3.669.363 B (3,50 MiB; +214.888 B, +6,2%, sobre os 3.454.475 B da
+  v1.12.0).
 
 ## v1.12.0 — Treino (versionCode 11200)
 
