@@ -22,4 +22,6 @@ data class SavedExercise(
     val createdAt: Long,
     /** "Como fazer" (v1.12.0, ADR-0004 4.1): aplicar o salvo copia o guia junto; vazio = sem guia. */
     @ColumnInfo(defaultValue = "") val guide: String = "",
+    /** Chave do catálogo do guia ilustrado (v1.13.0, ADR-0005 14.15), como no [ExerciseItem.catalogKey]. */
+    val catalogKey: String? = null,
 )

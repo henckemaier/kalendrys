@@ -36,7 +36,7 @@ mini guia de como fazer o exercício.
 | P53 | A aba lista os treinos (rotinas do tipo Exercício); selecionar um mostra os exercícios e "Iniciar treino" |
 | P54 | Os exercícios salvos são acessados também pela aba Treino (ver, editar, escrever o guia) |
 | P55 | Iniciar treino em qualquer dia e hora |
-| P56 | Uma caixa por série, só marcar; não se digita o que foi feito de verdade |
+| P56 | Uma caixa por série, só marcar; não se digita o que foi feito de verdade (revista na v1.13.0: repetições e peso por série, ADR-0005, seção 14) |
 | P57 | Descanso é o cadastrado no exercício; sem descanso cadastrado, sem temporizador; "Pular" e "+30 s" |
 | P58 | Fim do descanso com som e vibração por canal de notificação novo; tela ligada durante o treino |
 | P59 | Concluir o treino conclui a rotina de hoje, quando ela ocorre hoje, com Desfazer |
@@ -44,7 +44,7 @@ mini guia de como fazer o exercício.
 | P61 | Guia = texto do usuário por exercício ("Como fazer"), sem imagens nem catálogo |
 | P62 | Todo treino feito é gravado; a aba mostra só o último; tela de histórico e gráficos ficam para depois |
 | P63 | Treino interrompido fica em andamento até concluir ou descartar; um treino por vez |
-| P64 | v1.11.0 repetidas, v1.12.0 Treino, v1.13.0 adaptativo, calendário, busca e target 36 |
+| P64 | v1.11.0 repetidas, v1.12.0 Treino, v1.13.0 adaptativo, calendário, busca e target 36 (depois renumerado: a v1.13.0 é o guia ilustrado, ADR-0005, e esses itens são da v1.14.0) |
 
 ## 3. Regras de produto
 
@@ -141,7 +141,7 @@ série repetida é ignorada pelo índice único. A regra é uma função pura (`
   pela notificação; voltar cai na aba Treino, nunca fora do app.
 - Sem atalho estático novo nesta versão.
 - Quatro abas de novo: o rótulo "Treino" é curto e não piora a barra em 320dp com fonte 2.0.
-  Para o trilho lateral do adaptativo (v1.13.0), é só mais um destino.
+  Para o trilho lateral do adaptativo (v1.14.0, pela seção 18 do ADR-0002), é só mais um destino.
 
 ### 4.5 Acessibilidade
 

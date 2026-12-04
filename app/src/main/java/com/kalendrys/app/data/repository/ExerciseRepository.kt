@@ -27,18 +27,30 @@ class ExerciseRepository(
      * Novo exercício no fim da lista (position após o maior atual). [sets]/[reps] no mínimo 1;
      * [load] (texto livre) e [restSeconds] opcionais — em branco viram `null` (sem carga/descanso).
      * A regra é a do [ExerciseFields.normalized], a mesma da criação da rotina com exercícios.
-     * [guide] ("Como fazer", v1.12.0) vem do salvo aplicado; sem guia, vazio.
+     * [guide] ("Como fazer", v1.12.0) vem do salvo aplicado; sem guia, vazio. [catalogKey] (o guia ilustrado,
+     * v1.13.0) vem do diálogo ou do salvo; nulo = automático pelo nome.
      */
-    suspend fun add(routineId: Long, name: String, sets: Int, reps: Int, load: String?, restSeconds: Int?, guide: String = "") {
+    suspend fun add(
+        routineId: Long,
+        name: String,
+        sets: Int,
+        reps: Int,
+        load: String?,
+        restSeconds: Int?,
+        guide: String = "",
+        catalogKey: String? = null,
+    ) {
         val nextPosition = (dao.byRoutine(routineId).maxOfOrNull { it.position } ?: -1) + 1
-        dao.insert(ExerciseFields(name, sets, reps, load, restSeconds, guide).toItem(routineId, nextPosition, clock.nowMillis()))
+        val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide, catalogKey = catalogKey)
+        dao.insert(fields.toItem(routineId, nextPosition, clock.nowMillis()))
     }
 
     /**
      * Edita nome/séries/reps/carga/descanso do exercício [item] (pelo id), preservando rotina, posição e
      * criação como estão no BANCO: o [item] da tela pode estar velho, logo depois de um mover (NB-E3-A).
      * [guide] é o que o diálogo mostrou e a pessoa confirmou (v1.12.0, W3; O2 da revisão da W1): não há
-     * padrão "o guia do item que a tela tinha", que podia estar velho.
+     * padrão "o guia do item que a tela tinha", que podia estar velho. O mesmo vale para [catalogKey] (v1.13.0):
+     * é a que o diálogo devolveu (sem abrir a lista, a que o exercício tinha, desconhecida inclusive).
      */
     suspend fun update(
         item: ExerciseItem,
@@ -48,8 +60,9 @@ class ExerciseRepository(
         load: String?,
         restSeconds: Int?,
         guide: String,
+        catalogKey: String?,
     ) {
-        val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide).normalized()
+        val fields = ExerciseFields(name, sets, reps, load, restSeconds, guide, catalogKey = catalogKey).normalized()
         dao.updateFields(
             id = item.id,
             name = fields.name,
@@ -58,6 +71,7 @@ class ExerciseRepository(
             load = fields.load,
             restSeconds = fields.restSeconds,
             guide = fields.guide,
+            catalogKey = fields.catalogKey,
         )
     }
 

@@ -133,10 +133,13 @@ class Migration12To13ExtrasTest {
     fun `todas as tabelas e indices do banco migrado do 12 sao os da instalacao nova`() {
         val name = "m13x-esquema"
         helper.createDatabase(name, 12).use { it.seedAll12() }
-        val migrated = helper.runMigrationsAndValidate(name, 13, true, Migration12To13).use { it.schema() }
+        helper.runMigrationsAndValidate(name, 13, true, Migration12To13).close()
+        // A instalação nova agora é a 14 (v1.13.0): segue pela 13→14 antes de comparar.
+        val migrated = helper.runMigrationsAndValidate(name, 14, true, Migration13To14).use { it.schema() }
 
         assertEquals(freshSchema(), migrated)
-        assertEquals(12, migrated.size)
+        // 12 tabelas do banco 13, mais a workout_set_draft da 13→14 (ADR-0005 14.35).
+        assertEquals(13, migrated.size)
     }
 
     @Test
@@ -145,10 +148,12 @@ class Migration12To13ExtrasTest {
         helper.createDatabase(name, 1).use { v1 ->
             v1.execSQL("INSERT INTO tasks (id, title, notes, createdAt, reminderAt) VALUES (1, 'Tarefa v1', 'nota', 0, 1000)")
         }
-        val migrated = helper.runMigrationsAndValidate(
+        helper.runMigrationsAndValidate(
             name, 13, true,
             AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_9_10, Migration11To12, Migration12To13,
-        ).use { db ->
+        ).close()
+        // A instalação nova agora é a 14 (v1.13.0): segue pela 13→14 antes de comparar.
+        val migrated = helper.runMigrationsAndValidate(name, 14, true, Migration13To14).use { db ->
             assertEquals(listOf("Tarefa v1"), db.rows("SELECT title FROM tasks") { it.getString(0) })
             db.schema()
         }
@@ -181,7 +186,8 @@ class Migration12To13ExtrasTest {
             runBlocking {
                 assertEquals(listOf(10L to "", 11L to ""), db.exerciseItemDao().all().sortedBy { it.id }.map { it.id to it.guide })
                 assertEquals(listOf(1L to "", 2L to ""), db.savedExerciseDao().all().sortedBy { it.id }.map { it.id to it.guide })
-                assertEquals(13, db.openHelper.readableDatabase.version)
+                // O app abre na versão mais nova (14 desde a v1.13.0): a 12→13 e a 13→14 registradas.
+                assertEquals(14, db.openHelper.readableDatabase.version)
 
                 val dao = db.workoutDao()
                 assertTrue(dao.allSessions().isEmpty())

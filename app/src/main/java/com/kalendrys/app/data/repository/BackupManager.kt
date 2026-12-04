@@ -8,6 +8,7 @@ import com.kalendrys.app.BuildConfig
 import com.kalendrys.app.data.local.AppDatabase
 import com.kalendrys.app.data.local.entity.CompletionLog
 import com.kalendrys.app.data.local.entity.ExerciseItem
+import com.kalendrys.app.domain.guide.GuideMatch
 import com.kalendrys.app.data.local.entity.Routine
 import com.kalendrys.app.data.local.entity.RoutineCategory
 import com.kalendrys.app.data.local.entity.RoutineCompletion
@@ -208,9 +209,9 @@ class BackupManager(
             // tarefa e cai no passo 6, como na migração 9→10 seguida da 11→12.
         }
         // Retrocompatível: um backup v4 (schemaVersion < 5) não tem esta array -> lista vazia.
-        val exerciseItems = root.optJSONArray("exerciseItems").orEmpty().map(JSONObject::toExerciseItem)
+        val exerciseItems = root.optJSONArray("exerciseItems").orEmpty().map { toExerciseItem(version) }
         // v7: exercícios salvos; backup ≤ v6 não tem a array -> vazia.
-        val savedExercises = root.optJSONArray("savedExercises").orEmpty().map(JSONObject::toSavedExercise)
+        val savedExercises = root.optJSONArray("savedExercises").orEmpty().map { toSavedExercise(version) }
         // v8 (v1.12.0, ADR-0004 4.1): treino. Backup ≤ v7 não tem as arrays -> sem sessões (e o guia,
         // ausente nos exercícios, fica vazio): o mesmo banco da migração 12→13.
         val workout = WorkoutRestore.plan(
@@ -254,6 +255,8 @@ class BackupManager(
                 database.savedExerciseDao().clear()
                 database.workoutDao().clearSets()
                 database.workoutDao().clearSessions()
+                // Os ajustes das séries por fazer não vão no backup (14.35): restaurar esvazia a tabela.
+                database.workoutDao().clearDrafts()
                 database.taskDao().insertAll(tasks)
                 database.completionLogDao().insertAll(logs)
                 database.routineDao().insertAll(routines)
@@ -321,11 +324,14 @@ class BackupManager(
          * workoutSessions/workoutSets. Restaurar ≤ v7 dá guias vazios e nenhuma sessão, como a migração
          * 12→13. Sessão em andamento no arquivo segue o [WorkoutRestore]. A v1.10.0 e a v1.11.0 recusam o
          * v8, como a v1.9.1 recusa o v7.
+         * v9 (v1.13.0, ADR-0005 14.15): `catalogKey` (a chave do guia ilustrado) nos exercícios da rotina e
+         * nos salvos, podendo ser nula. Só é lida de arquivo 9 ou mais ([catalogKeyOf]): ≤ v8 dá nula, como a
+         * migração 13→14. A v1.12.0 recusa o v9.
          */
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 9
 
         /** Metadado: versão do schema do Room no momento do export (ver AppDatabase.version). */
-        private const val DATABASE_VERSION = 13
+        private const val DATABASE_VERSION = 14
 
         private val DEFAULT_SUMMARY_MINUTE = AppSettings.minuteOfDay(AppSettings.DEFAULT_SUMMARY_TIME)
     }
@@ -455,6 +461,7 @@ private fun SavedExercise.toJson() = JSONObject().apply {
     putNullableInt("restSeconds", restSeconds)
     put("createdAt", createdAt)
     put("guide", guide)
+    putNullableString("catalogKey", catalogKey)
 }
 
 /**
@@ -462,7 +469,7 @@ private fun SavedExercise.toJson() = JSONObject().apply {
  * arquivo adulterado (séries 0, descanso negativo, carga em branco) não entra fora da regra (OBS-2 do
  * Lince na T1).
  */
-private fun JSONObject.toSavedExercise(): SavedExercise {
+private fun JSONObject.toSavedExercise(version: Int): SavedExercise {
     val fields = ExerciseFields(
         name = getString("name"),
         sets = optInt("sets", 1),
@@ -471,6 +478,7 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         restSeconds = nullableInt("restSeconds"),
         // v8; backup ≤ v7 não tem, e guia nulo (arquivo editado à mão) também é sem guia (O1 da W1).
         guide = nullableString("guide").orEmpty(),
+        catalogKey = catalogKeyOf(version),
     ).normalized()
     return SavedExercise(
         id = getLong("id"),
@@ -481,8 +489,18 @@ private fun JSONObject.toSavedExercise(): SavedExercise {
         restSeconds = fields.restSeconds,
         createdAt = getLong("createdAt"),
         guide = fields.guide,
+        catalogKey = fields.catalogKey,
     )
 }
+
+/**
+ * A chave do guia ilustrado de um exercício do backup (v1.13.0, ADR-0005 14.15): SÓ de arquivo 9 ou mais (um
+ * arquivo 8 com o campo posto à mão é ignorado); aceita o reservado ou o formato da chave com até 64
+ * caracteres, existindo ou não no catálogo ([GuideMatch.storableKey]); o resto, vazio inclusive (14.20),
+ * vira nulo.
+ */
+private fun JSONObject.catalogKeyOf(version: Int): String? =
+    if (version < 9 || !has("catalogKey") || isNull("catalogKey")) null else GuideMatch.storableKey(opt("catalogKey") as? String)
 
 private fun RoutineCategory.toJson() = JSONObject().apply {
     put("id", id)
@@ -581,9 +599,10 @@ private fun ExerciseItem.toJson() = JSONObject().apply {
     put("position", position)
     put("createdAt", createdAt)
     put("guide", guide)
+    putNullableString("catalogKey", catalogKey)
 }
 
-private fun JSONObject.toExerciseItem() = ExerciseItem(
+private fun JSONObject.toExerciseItem(version: Int) = ExerciseItem(
     id = getLong("id"),
     routineId = getLong("routineId"),
     name = getString("name"),
@@ -595,6 +614,7 @@ private fun JSONObject.toExerciseItem() = ExerciseItem(
     createdAt = getLong("createdAt"),
     // v8; ausente (≤ v7) ou nulo (editado à mão, O1): sem guia. Aparado como na gravação do app ([ExerciseFields.normalized]).
     guide = nullableString("guide").orEmpty().trim(),
+    catalogKey = catalogKeyOf(version),
 )
 
 private fun WorkoutSession.toJson() = JSONObject().apply {

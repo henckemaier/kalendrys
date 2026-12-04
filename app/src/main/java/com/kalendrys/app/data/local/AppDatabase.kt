@@ -31,6 +31,7 @@ import com.kalendrys.app.data.local.entity.ShoppingList
 import com.kalendrys.app.data.local.entity.Task
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import com.kalendrys.app.domain.LegacyShoppingLists
 import java.time.Instant
 import java.time.ZoneId
@@ -49,8 +50,9 @@ import java.time.ZoneId
         SavedExercise::class,
         WorkoutSession::class,
         WorkoutSet::class,
+        WorkoutSetDraft::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     // v4: rotinas (só tabelas novas). v5: data e local das tarefas. v6: recorrência custom
     // (intervalEvery/intervalUnit/byWeekdays em tasks — aditivo com default). v7: fundação de
@@ -66,6 +68,8 @@ import java.time.ZoneId
     // ListOwnership.
     // v13 (v1.12.0, ADR-0004 4.1): treino — guide nos exercícios e as tabelas workout_session e
     // workout_set — [Migration12To13] manual, só acrescenta.
+    // v14 (v1.13.0, ADR-0005 14.15): catalogKey (chave do guia ilustrado) nos exercícios e nos salvos —
+    // [Migration13To14] manual, só acrescenta.
     // O Room confere o SQL gerado contra os arquivos de schemas/.
     autoMigrations = [
         AutoMigration(from = 3, to = 4),
@@ -203,7 +207,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "kalendrys.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, Migration11To12, Migration12To13)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, Migration11To12, Migration12To13, Migration13To14)
                 .build()
     }
 }

@@ -207,8 +207,8 @@ class Migration11To12VsBackupTest {
             val before = db.openHelper.readableDatabase.state()
             val (json, _) = backup.serialize()
             val root = JSONObject(json)
-            assertEquals(8, root.getInt("schemaVersion"))
-            assertEquals(13, root.getInt("databaseVersion"))
+            assertEquals(9, root.getInt("schemaVersion"))
+            assertEquals(14, root.getInt("databaseVersion"))
             assertTrue("rotina não leva lista no v7", (0 until root.getJSONArray("routines").length()).none { root.getJSONArray("routines").getJSONObject(it).has("shoppingListId") })
 
             backup.restore(json)

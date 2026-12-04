@@ -16,6 +16,8 @@ import com.kalendrys.app.data.repository.ExerciseRepository
 import com.kalendrys.app.data.repository.RoutineRepository
 import com.kalendrys.app.data.repository.WorkoutRepository
 import com.kalendrys.app.domain.RoutineKind
+import com.kalendrys.app.domain.guide.GuideEntry
+import com.kalendrys.app.domain.guide.GuideMatch
 import com.kalendrys.app.reminder.WorkoutRestAlerts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,6 +57,14 @@ class WorkoutRoutineViewModel(
         val isAvailable: Boolean
             get() = routine != null && routine.archivedAt == null && RoutineKind.fromKey(routine.kind) == RoutineKind.EXERCISE
         val canStart: Boolean get() = isAvailable && exercises.isNotEmpty() && !starting
+
+        /**
+         * O guia ilustrado de cada exercício, pela regra da 14.15 (T3, 14.16: o guia completo abre também aqui),
+         * com a chave do catálogo do exercício (B4).
+         */
+        val guides: Map<Long, GuideEntry> by lazy {
+            exercises.mapNotNull { item -> GuideMatch.resolve(item.name, item.catalogKey)?.let { item.id to it } }.toMap()
+        }
     }
 
     /** O treino em andamento de outra rotina e se ele já tem série feita (concluir ou descartar). */

@@ -13,5 +13,15 @@
             android:exported="true"
             android:permission="android.permission.DUMP"
             tools:replace="android:exported" />
+
+        <!--
+            Guia ilustrado (v1.13.0, ADR-0005 13.3): ver um exercício do catálogo na tela, pelo adb.
+            A permissão DUMP restringe a abertura ao shell/sistema.
+            adb shell am start -n com.kalendrys.app/.debug.GuidePreviewActivity (extra: key=supino_reto_halteres)
+        -->
+        <activity
+            android:name=".debug.GuidePreviewActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

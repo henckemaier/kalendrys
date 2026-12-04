@@ -6,10 +6,13 @@ import com.kalendrys.app.data.local.entity.ExerciseItem
 import com.kalendrys.app.data.local.entity.Routine
 import com.kalendrys.app.data.local.entity.WorkoutSession
 import com.kalendrys.app.data.local.entity.WorkoutSet
+import com.kalendrys.app.data.local.entity.WorkoutSetDraft
 import com.kalendrys.app.domain.RestTimer
 import com.kalendrys.app.domain.RoutineKind
 import com.kalendrys.app.domain.RoutineSchedule
+import com.kalendrys.app.domain.SetValues
 import com.kalendrys.app.domain.WorkoutRules
+import com.kalendrys.app.domain.WorkoutSetValues
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.NonCancellable
@@ -105,19 +108,34 @@ class WorkoutRepository(
         val routine = database.routineDao().byId(routineId) ?: return@locked null
         if (routine.archivedAt != null || RoutineKind.fromKey(routine.kind) != RoutineKind.EXERCISE) return@locked null
         val session = WorkoutSession(routineId = routine.id, routineName = routine.title, startedAt = clock.nowMillis())
-        val id = database.withTransaction { dao.insertSession(session) }
+        val id = database.withTransaction {
+            // Treino novo: os ajustes que sobraram de outro (concluído) saem (14.35).
+            dao.clearDrafts()
+            dao.insertSession(session)
+        }
         Start(session.copy(id = id), created = true)
     }
 
     /**
-     * Marca a série [setNumber] do exercício [exerciseId] na sessão em andamento [sessionId], com as
-     * repetições e a carga cadastradas agora (cópia). Só vale a PRÓXIMA série do exercício
+     * As séries do último treino CONCLUÍDO da rotina [routineId] (v1.13.0, ADR-0005 14.8 R3), sobre a mesma
+     * consulta que a aba Treino usa para o último treino; vazio se não há. É de onde sai o peso de partida
+     * de cada série ([WorkoutSetValues.starting], P87).
+     */
+    suspend fun lastFinishedSets(routineId: Long): List<WorkoutSet> =
+        dao.lastFinished(routineId)?.let { dao.setsOf(it.id) }.orEmpty()
+
+    /**
+     * Marca a série [setNumber] do exercício [exerciseId] na sessão em andamento [sessionId] com os
+     * [values] informados (repetições feitas e peso; v1.13.0, ADR-0005 14.8 R1), normalizados
+     * ([SetValues.normalized]). Sem eles, grava os VALORES DE PARTIDA ([WorkoutSetValues.starting]: as
+     * repetições da rotina e o peso da mesma série no último treino concluído, P87), calculados aqui sob a
+     * trava: quem marca sem informar grava o mesmo que a página mostraria. Só vale a PRÓXIMA série do exercício
      * ([WorkoutRules.nextSet]): um segundo toque na mesma série, ou uma série fora de ordem, não grava.
      * O descanso da marcação ([WorkoutRules.restAfterMark]) troca o que estava em curso; marcação que
      * não inicia descanso (sem descanso cadastrado, ou a que completa o treino) encerra o que havia,
      * porque a próxima série já começou. Devolve se gravou.
      */
-    suspend fun markSet(sessionId: Long, exerciseId: Long, setNumber: Int): Boolean = locked {
+    suspend fun markSet(sessionId: Long, exerciseId: Long, setNumber: Int, values: SetValues? = null): Boolean = locked {
         val session = openSession(sessionId) ?: return@locked false
         val exercises = exercisesOf(session)
         val exercise = exercises.firstOrNull { it.id == exerciseId } ?: return@locked false
@@ -125,6 +143,8 @@ class WorkoutRepository(
         if (WorkoutRules.nextSet(exercise, done) != setNumber) return@locked false
         val now = clock.nowMillis()
         val rest = WorkoutRules.restAfterMark(exercise, setNumber, exercises, done)
+        val recorded = values?.normalized()
+            ?: WorkoutSetValues.starting(exercise, setNumber, lastFinishedSets(session.routineId))
         database.withTransaction {
             val inserted = dao.insertSet(
                 WorkoutSet(
@@ -133,12 +153,14 @@ class WorkoutRepository(
                     setNumber = setNumber,
                     doneAt = now,
                     exerciseName = exercise.name,
-                    reps = exercise.reps,
-                    load = exercise.load,
+                    reps = recorded.reps,
+                    load = recorded.load,
                 ),
             ) != -1L
             if (inserted) {
                 if (rest != null) dao.setRest(sessionId, exerciseId, RestTimer.endsAt(now, rest)) else dao.clearRest(sessionId)
+                // A série está feita: o ajuste dela sai junto (14.35).
+                dao.deleteDraft(sessionId, exerciseId, setNumber)
             }
             inserted
         }
@@ -159,6 +181,39 @@ class WorkoutRepository(
             if (removed && session.restExerciseId == exerciseId) dao.clearRest(sessionId)
             removed
         }
+    }
+
+    /**
+     * Corrige as repetições e o peso da série [setNumber] do exercício [exerciseId], já feita, num treino
+     * EM ANDAMENTO (v1.13.0, ADR-0005 14.8 R2; P85): grava os [values] normalizados e mais nada - não mexe
+     * na hora da série, no descanso nem em outra série. Recusa (false): treino concluído ou inexistente,
+     * série que não existe.
+     */
+    suspend fun correctSet(sessionId: Long, exerciseId: Long, setNumber: Int, values: SetValues): Boolean = locked {
+        openSession(sessionId) ?: return@locked false
+        val v = values.normalized()
+        database.withTransaction { dao.updateSetValues(sessionId, exerciseId, setNumber, v.reps, v.load) > 0 }
+    }
+
+    /**
+     * Grava o ajuste da série [setNumber] do exercício [exerciseId], ainda por fazer, no treino em andamento
+     * [sessionId] (v1.13.0, ADR-0005 14.35, decisão 2): os [values] normalizados, substituindo o anterior. Pela
+     * MESMA trava que marca e corrige: série já feita (marcada antes de este ajuste chegar) ou treino que não está
+     * em andamento não grava. Devolve se gravou.
+     */
+    suspend fun saveDraft(sessionId: Long, exerciseId: Long, setNumber: Int, values: SetValues): Boolean = locked {
+        openSession(sessionId) ?: return@locked false
+        if (dao.setsOf(sessionId).any { it.exerciseId == exerciseId && it.setNumber == setNumber }) return@locked false
+        val v = values.normalized()
+        database.withTransaction {
+            dao.upsertDraft(WorkoutSetDraft(sessionId = sessionId, exerciseId = exerciseId, setNumber = setNumber, reps = v.reps, load = v.load))
+        }
+        true
+    }
+
+    /** Os ajustes gravados das séries por fazer da sessão [sessionId], por (exercício, série); pela mesma trava. */
+    suspend fun drafts(sessionId: Long): Map<Pair<Long, Int>, SetValues> = locked {
+        dao.draftsOf(sessionId).associate { (it.exerciseId to it.setNumber) to SetValues(it.reps, it.load) }
     }
 
     /** "Pular": encerra o descanso em curso. Sem descanso em curso, nada. Devolve se agiu. */
@@ -236,7 +291,7 @@ class WorkoutRepository(
     }
 
     /**
-     * Descarta o treino em andamento: apaga a sessão e as séries dela numa transação (o descanso vai
+     * Descarta o treino em andamento: apaga a sessão, as séries e os ajustes dela numa transação (o descanso vai
      * junto). Não conclui nada. Sessão já encerrada não é descartada por aqui. Devolve se descartou.
      */
     suspend fun discard(sessionId: Long): Boolean = locked {

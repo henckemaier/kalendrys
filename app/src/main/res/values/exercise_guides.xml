@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Guia ilustrado do exercício (v1.13.0, ADR-0005 4 e 13.2). Passos, dicas e erros são o texto das
+    fichas em docs/exercicios/, palavra por palavra: quem aprova a ficha aprova o texto. Na G0, só os
+    dois exercícios do portão (13.4); os outros 22 entram na G4, depois de aprovadas as fichas.
+-->
+<resources>
+    <!-- Aviso fixo da tela do guia (P69). -->
+    <string name="guide_disclaimer">Ilustração esquemática. Não substitui a orientação de um profissional de educação física.</string>
+    <!-- Leitura de cada passo: "Passo 1 de 3". -->
+    <string name="guide_step_title">Passo %1$d de %2$d</string>
+    <string name="guide_tips_title">Dicas</string>
+    <string name="guide_errors_title">Erros comuns</string>
+
+    <!-- Supino reto com halteres (supino_reto_halteres) -->
+    <string name="guide_supino_reto_halteres_step_1">Deite no banco com os pés no chão e os halteres acima do peito, braços estendidos.</string>
+    <string name="guide_supino_reto_halteres_step_2">Dobre os cotovelos e desça os halteres devagar até a altura do peito.</string>
+    <string name="guide_supino_reto_halteres_step_3">Empurre os halteres para cima até estender os braços, sem bater um no outro.</string>
+    <string name="guide_supino_reto_halteres_tip_1">Mantenha os punhos retos.</string>
+    <string name="guide_supino_reto_halteres_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_reto_halteres_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_reto_halteres_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_reto_halteres_error_2">Descer os halteres rápido demais.</string>
+    <string name="guide_supino_reto_halteres_error_3">Abrir os cotovelos na altura dos ombros.</string>
+
+    <!-- Levantamento terra romeno com halteres (levantamento_terra_romeno_halteres) -->
+    <string name="guide_levantamento_terra_romeno_halteres_step_1">Fique em pé com os halteres à frente das coxas e os joelhos levemente dobrados.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_2">Leve o quadril para trás e incline o tronco, descendo os halteres rente às pernas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_3">Pare quando os halteres passarem dos joelhos, sem arredondar as costas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_step_4">Volte a ficar em pé levando o quadril à frente.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_1">Olhe para o chão um pouco à frente.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_2">Desça só até onde as costas continuam retas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_tip_3">Apoie o peso no meio dos pés.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_1">Arredondar as costas.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_2">Dobrar muito os joelhos, como num agachamento.</string>
+    <string name="guide_levantamento_terra_romeno_halteres_error_3">Afastar os halteres das pernas.</string>
+
+    <!-- Elevação lateral (elevacao_lateral) -->
+    <string name="guide_elevacao_lateral_step_1">Fique em pé com os halteres ao lado do corpo e os cotovelos levemente dobrados.</string>
+    <string name="guide_elevacao_lateral_step_2">Abra os braços para os lados até a altura dos ombros.</string>
+    <string name="guide_elevacao_lateral_step_3">Desça devagar até os halteres voltarem ao lado do corpo.</string>
+    <string name="guide_elevacao_lateral_tip_1">Use um peso leve.</string>
+    <string name="guide_elevacao_lateral_tip_2">Mantenha a mesma dobra nos cotovelos.</string>
+    <string name="guide_elevacao_lateral_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_elevacao_lateral_error_1">Balançar o corpo para subir.</string>
+    <string name="guide_elevacao_lateral_error_2">Subir os braços acima dos ombros.</string>
+    <string name="guide_elevacao_lateral_error_3">Encolher os ombros.</string>
+
+    <!-- Cadeira extensora (cadeira_extensora) -->
+    <string name="guide_cadeira_extensora_step_1">Ajuste o aparelho ao seu corpo, com o rolo na frente das pernas, perto dos tornozelos.</string>
+    <string name="guide_cadeira_extensora_step_2">Estenda as pernas até ficarem retas, sem travar os joelhos.</string>
+    <string name="guide_cadeira_extensora_step_3">Volte devagar até dobrar os joelhos.</string>
+    <string name="guide_cadeira_extensora_tip_1">Segure as alças do aparelho.</string>
+    <string name="guide_cadeira_extensora_tip_2">Pare um instante com as pernas estendidas.</string>
+    <string name="guide_cadeira_extensora_tip_3">Volte mais devagar do que sobe.</string>
+    <string name="guide_cadeira_extensora_error_1">Levantar o quadril do assento.</string>
+    <string name="guide_cadeira_extensora_error_2">Chutar o peso com impulso.</string>
+    <string name="guide_cadeira_extensora_error_3">Soltar o peso de uma vez na volta.</string>
+
+    <!-- Rosca direta (rosca_direta) -->
+    <string name="guide_rosca_direta_step_1">Fique em pé com os halteres ao lado do corpo e as palmas para a frente.</string>
+    <string name="guide_rosca_direta_step_2">Dobre os cotovelos e suba os halteres até perto dos ombros.</string>
+    <string name="guide_rosca_direta_step_3">Desça devagar até estender os braços.</string>
+    <string name="guide_rosca_direta_tip_1">Mantenha os cotovelos parados ao lado do corpo.</string>
+    <string name="guide_rosca_direta_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_rosca_direta_tip_3">Use um peso que você suba sem balançar o corpo.</string>
+    <string name="guide_rosca_direta_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_direta_error_2">Levar os cotovelos para a frente.</string>
+    <string name="guide_rosca_direta_error_3">Descer rápido demais.</string>
+
+    <!-- Rosca martelo (rosca_martelo) -->
+    <string name="guide_rosca_martelo_step_1">Fique em pé com os halteres ao lado do corpo e as palmas viradas para o corpo.</string>
+    <string name="guide_rosca_martelo_step_2">Dobre os cotovelos e suba os halteres até perto dos ombros, sem girar os punhos.</string>
+    <string name="guide_rosca_martelo_step_3">Desça devagar até estender os braços.</string>
+    <string name="guide_rosca_martelo_tip_1">Mantenha os cotovelos parados ao lado do corpo.</string>
+    <string name="guide_rosca_martelo_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_rosca_martelo_tip_3">Use um peso que você suba sem balançar o corpo.</string>
+    <string name="guide_rosca_martelo_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_martelo_error_2">Girar os punhos durante o movimento.</string>
+    <string name="guide_rosca_martelo_error_3">Levar os cotovelos para a frente.</string>
+
+    <!-- Rosca alternada (rosca_alternada) -->
+    <string name="guide_rosca_alternada_step_1">Fique em pé com os halteres ao lado do corpo e as palmas viradas para o corpo.</string>
+    <string name="guide_rosca_alternada_step_2">Dobre um cotovelo e suba o halter até perto do ombro, virando a palma para cima.</string>
+    <string name="guide_rosca_alternada_step_3">Desça devagar e faça o mesmo com o outro braço.</string>
+    <string name="guide_rosca_alternada_tip_1">Termine a descida antes de subir o outro braço.</string>
+    <string name="guide_rosca_alternada_tip_2">Mantenha os cotovelos parados.</string>
+    <string name="guide_rosca_alternada_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_rosca_alternada_error_1">Balançar o tronco para subir o peso.</string>
+    <string name="guide_rosca_alternada_error_2">Subir os dois braços ao mesmo tempo.</string>
+    <string name="guide_rosca_alternada_error_3">Levar o cotovelo para a frente.</string>
+
+    <!-- Supino com halteres pegada neutra (supino_halteres_pegada_neutra) -->
+    <string name="guide_supino_halteres_pegada_neutra_step_1">Deite no banco com os halteres acima do peito e as palmas viradas uma para a outra.</string>
+    <string name="guide_supino_halteres_pegada_neutra_step_2">Dobre os cotovelos e desça os halteres devagar ao lado do peito, com os cotovelos perto do corpo.</string>
+    <string name="guide_supino_halteres_pegada_neutra_step_3">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_1">Mantenha os punhos retos.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_halteres_pegada_neutra_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_2">Girar os punhos durante o movimento.</string>
+    <string name="guide_supino_halteres_pegada_neutra_error_3">Descer os halteres rápido demais.</string>
+
+    <!-- Tríceps testa com halteres (triceps_testa_halteres) -->
+    <string name="guide_triceps_testa_halteres_step_1">Deite no banco com os halteres acima do peito e os braços estendidos.</string>
+    <string name="guide_triceps_testa_halteres_step_2">Dobre os cotovelos e desça os halteres devagar ao lado da cabeça.</string>
+    <string name="guide_triceps_testa_halteres_step_3">Estenda os braços para subir os halteres.</string>
+    <string name="guide_triceps_testa_halteres_tip_1">Mantenha os cotovelos parados, apontando para cima.</string>
+    <string name="guide_triceps_testa_halteres_tip_2">Use um peso leve até pegar o movimento.</string>
+    <string name="guide_triceps_testa_halteres_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_triceps_testa_halteres_error_1">Abrir os cotovelos para os lados.</string>
+    <string name="guide_triceps_testa_halteres_error_2">Levar os braços para trás junto com os halteres.</string>
+    <string name="guide_triceps_testa_halteres_error_3">Descer rápido demais.</string>
+
+    <!-- Tríceps francês com halter (triceps_frances_halter) -->
+    <string name="guide_triceps_frances_halter_step_1">Sente com as costas retas e segure um halter com as duas mãos acima da cabeça.</string>
+    <string name="guide_triceps_frances_halter_step_2">Dobre os cotovelos e desça o halter devagar atrás da cabeça.</string>
+    <string name="guide_triceps_frances_halter_step_3">Estenda os braços para subir o halter.</string>
+    <string name="guide_triceps_frances_halter_tip_1">Segure o halter firme com as duas mãos.</string>
+    <string name="guide_triceps_frances_halter_tip_2">Use um peso leve até pegar o movimento.</string>
+    <string name="guide_triceps_frances_halter_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_triceps_frances_halter_error_1">Abrir os cotovelos para os lados.</string>
+    <string name="guide_triceps_frances_halter_error_2">Arquear as costas.</string>
+    <string name="guide_triceps_frances_halter_error_3">Descer rápido demais.</string>
+
+    <!-- Remada unilateral no banco (remada_unilateral_banco) -->
+    <string name="guide_remada_unilateral_banco_step_1">Apoie um joelho e a mão do mesmo lado no banco, com o halter na outra mão.</string>
+    <string name="guide_remada_unilateral_banco_step_2">Puxe o halter até perto da cintura, levando o cotovelo para trás.</string>
+    <string name="guide_remada_unilateral_banco_step_3">Desça devagar até estender o braço e, ao terminar, repita do outro lado.</string>
+    <string name="guide_remada_unilateral_banco_tip_1">Olhe para o chão, com o pescoço reto.</string>
+    <string name="guide_remada_unilateral_banco_tip_2">Puxe com o cotovelo junto ao corpo.</string>
+    <string name="guide_remada_unilateral_banco_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_remada_unilateral_banco_error_1">Girar o tronco para subir o peso.</string>
+    <string name="guide_remada_unilateral_banco_error_2">Arredondar as costas.</string>
+    <string name="guide_remada_unilateral_banco_error_3">Subir o ombro em direção à orelha.</string>
+
+    <!-- Agachamento búlgaro com halteres (agachamento_bulgaro_halteres) -->
+    <string name="guide_agachamento_bulgaro_halteres_step_1">Fique de costas para o banco e apoie o peito de um pé nele, com os halteres ao lado do corpo.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_2">Dobre o joelho da frente e desça o joelho de trás em direção ao chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_step_3">Empurre o chão com o pé da frente para subir e, ao terminar, repita do outro lado.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_1">Afaste bem o pé da frente do banco antes de começar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_bulgaro_halteres_tip_3">Se perder o equilíbrio, faça sem os halteres primeiro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_1">Deixar o joelho da frente cair para dentro.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_2">Tirar o calcanhar da frente do chão.</string>
+    <string name="guide_agachamento_bulgaro_halteres_error_3">Empurrar com a perna de trás.</string>
+
+    <!-- Elevação de quadril com halter no banco (elevacao_quadril_halter_banco) -->
+    <string name="guide_elevacao_quadril_halter_banco_step_1">Sente no chão com a parte de cima das costas no banco e o halter sobre o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_2">Empurre o chão com os pés e suba o quadril até alinhar o tronco com as coxas.</string>
+    <string name="guide_elevacao_quadril_halter_banco_step_3">Desça o quadril devagar.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_1">Use algo macio entre o halter e o quadril.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_2">Segure o halter firme com as duas mãos.</string>
+    <string name="guide_elevacao_quadril_halter_banco_tip_3">Pare um instante no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_1">Arquear as costas no alto.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_2">Tirar os calcanhares do chão.</string>
+    <string name="guide_elevacao_quadril_halter_banco_error_3">Deixar o halter rolar.</string>
+
+    <!-- Supino inclinado com halteres (supino_inclinado_halteres) -->
+    <string name="guide_supino_inclinado_halteres_step_1">Deite no banco inclinado com os halteres acima do alto do peito, braços estendidos.</string>
+    <string name="guide_supino_inclinado_halteres_step_2">Dobre os cotovelos e desça os halteres devagar até a altura do alto do peito.</string>
+    <string name="guide_supino_inclinado_halteres_step_3">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_supino_inclinado_halteres_tip_1">Deixe o encosto pouco inclinado.</string>
+    <string name="guide_supino_inclinado_halteres_tip_2">Desça mais devagar do que sobe.</string>
+    <string name="guide_supino_inclinado_halteres_tip_3">Solte o ar ao empurrar.</string>
+    <string name="guide_supino_inclinado_halteres_error_1">Tirar o quadril do banco.</string>
+    <string name="guide_supino_inclinado_halteres_error_2">Abrir os cotovelos na altura dos ombros.</string>
+    <string name="guide_supino_inclinado_halteres_error_3">Bater os halteres um no outro em cima.</string>
+
+    <!-- Desenvolvimento sentado com halteres (desenvolvimento_sentado_halteres) -->
+    <string name="guide_desenvolvimento_sentado_halteres_step_1">Sente com as costas no encosto e os halteres na altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_2">Empurre os halteres para cima até estender os braços.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_step_3">Desça devagar até a altura dos ombros.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_1">Deixe o encosto quase reto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_2">Solte o ar ao empurrar.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_tip_3">Use um peso que você controle na descida.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_1">Arquear as costas para longe do encosto.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_2">Bater um halter no outro em cima.</string>
+    <string name="guide_desenvolvimento_sentado_halteres_error_3">Descer os halteres rápido demais.</string>
+
+    <!-- Agachamento goblet com kettlebell (agachamento_goblet_kettlebell) -->
+    <string name="guide_agachamento_goblet_kettlebell_step_1">Fique em pé com os pés um pouco mais afastados que o quadril e o kettlebell junto ao peito.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_2">Desça levando o quadril para trás e dobrando os joelhos, até onde as costas ficam retas.</string>
+    <string name="guide_agachamento_goblet_kettlebell_step_3">Empurre o chão com os pés inteiros para subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_1">Segure o kettlebell pelas laterais da alça.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_2">Desça devagar.</string>
+    <string name="guide_agachamento_goblet_kettlebell_tip_3">Solte o ar ao subir.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_1">Tirar os calcanhares do chão.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_2">Deixar os joelhos caírem para dentro.</string>
+    <string name="guide_agachamento_goblet_kettlebell_error_3">Arredondar as costas.</string>
+
+    <!-- Elevação de joelhos pendurado na espaldar (elevacao_joelhos_pendurado_espaldar) -->
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_1">Pendure-se na espaldar com as costas encostadas nela e as pernas estendidas.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_2">Dobre os joelhos e suba até as coxas ficarem na altura do quadril.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_step_3">Desça as pernas devagar, sem balançar.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_1">Segure firme a barra antes de tirar os pés do apoio.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_2">Solte o ar ao subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_tip_3">Comece com poucas repetições.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_1">Balançar o corpo para subir.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_2">Deixar as pernas caírem de uma vez.</string>
+    <string name="guide_elevacao_joelhos_pendurado_espaldar_error_3">Afastar as costas da espaldar.</string>
+
+    <!-- Panturrilha unilateral com halter (panturrilha_unilateral_halter) -->
+    <string name="guide_panturrilha_unilateral_halter_step_1">Fique em um pé só, com o halter na mão do mesmo lado e a outra mão na espaldar.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_2">Suba o calcanhar o mais alto que conseguir.</string>
+    <string name="guide_panturrilha_unilateral_halter_step_3">Desça o calcanhar devagar e, ao terminar, repita do outro lado.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_1">Segure a espaldar só para o equilíbrio.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_2">Pare um instante no alto.</string>
+    <string name="guide_panturrilha_unilateral_halter_tip_3">Faça devagar.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_1">Dobrar o joelho para ajudar a subir.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_2">Quicar, subindo e descendo rápido.</string>
+    <string name="guide_panturrilha_unilateral_halter_error_3">Tombar o tornozelo para fora.</string>
+
+    <!-- Roda abdominal (roda_abdominal) -->
+    <string name="guide_roda_abdominal_step_1">Ajoelhe no chão e segure a roda logo abaixo dos ombros.</string>
+    <string name="guide_roda_abdominal_step_2">Role a roda para a frente devagar, só até onde as costas ficam retas.</string>
+    <string name="guide_roda_abdominal_step_3">Puxe a roda de volta até perto dos joelhos.</string>
+    <string name="guide_roda_abdominal_tip_1">Comece com distâncias curtas.</string>
+    <string name="guide_roda_abdominal_tip_2">Firme a barriga o tempo todo.</string>
+    <string name="guide_roda_abdominal_tip_3">Use algo macio sob os joelhos.</string>
+    <string name="guide_roda_abdominal_error_1">Deixar a barriga afundar.</string>
+    <string name="guide_roda_abdominal_error_2">Ir mais longe do que consegue voltar.</string>
+    <string name="guide_roda_abdominal_error_3">Dobrar os braços.</string>
+
+    <!-- Flexora sentada (flexora_sentada) -->
+    <string name="guide_flexora_sentada_step_1">Ajuste o aparelho ao seu corpo, com o rolo de baixo atrás das pernas, perto dos calcanhares.</string>
+    <string name="guide_flexora_sentada_step_2">Dobre os joelhos levando o rolo para baixo e para trás.</string>
+    <string name="guide_flexora_sentada_step_3">Volte devagar até estender as pernas.</string>
+    <string name="guide_flexora_sentada_tip_1">Alinhe os joelhos com o ponto em que o aparelho gira.</string>
+    <string name="guide_flexora_sentada_tip_2">Segure as alças do aparelho.</string>
+    <string name="guide_flexora_sentada_tip_3">Volte mais devagar do que dobra.</string>
+    <string name="guide_flexora_sentada_error_1">Levantar o quadril do assento.</string>
+    <string name="guide_flexora_sentada_error_2">Soltar o peso de uma vez na volta.</string>
+    <string name="guide_flexora_sentada_error_3">Usar impulso para dobrar.</string>
+
+    <!-- Puxada frontal (puxada_frontal) -->
+    <string name="guide_puxada_frontal_step_1">Ajuste o aparelho ao seu corpo e segure a barra com os braços estendidos.</string>
+    <string name="guide_puxada_frontal_step_2">Puxe a barra até a altura do queixo, levando os cotovelos para baixo.</string>
+    <string name="guide_puxada_frontal_step_3">Volte devagar até estender os braços.</string>
+    <string name="guide_puxada_frontal_tip_1">Segure a barra um pouco mais aberta que os ombros.</string>
+    <string name="guide_puxada_frontal_tip_2">Pense em levar os cotovelos para baixo.</string>
+    <string name="guide_puxada_frontal_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_puxada_frontal_error_1">Jogar o tronco para trás para puxar.</string>
+    <string name="guide_puxada_frontal_error_2">Puxar a barra atrás da cabeça.</string>
+    <string name="guide_puxada_frontal_error_3">Soltar a barra de uma vez na volta.</string>
+
+    <!-- Remada baixa sentada (remada_baixa_sentada) -->
+    <string name="guide_remada_baixa_sentada_step_1">Ajuste o aparelho ao seu corpo e sente com o tronco reto, segurando o puxador com os braços estendidos.</string>
+    <string name="guide_remada_baixa_sentada_step_2">Puxe o puxador até a barriga, levando os cotovelos para trás.</string>
+    <string name="guide_remada_baixa_sentada_step_3">Volte devagar até estender os braços, sem curvar o tronco.</string>
+    <string name="guide_remada_baixa_sentada_tip_1">Mantenha os joelhos levemente dobrados.</string>
+    <string name="guide_remada_baixa_sentada_tip_2">Puxe com os cotovelos junto ao corpo.</string>
+    <string name="guide_remada_baixa_sentada_tip_3">Solte o ar ao puxar.</string>
+    <string name="guide_remada_baixa_sentada_error_1">Jogar o tronco para trás para puxar.</string>
+    <string name="guide_remada_baixa_sentada_error_2">Curvar as costas na volta.</string>
+    <string name="guide_remada_baixa_sentada_error_3">Encolher os ombros.</string>
+
+    <!-- Crucifixo invertido com halteres (crucifixo_invertido_halteres) -->
+    <string name="guide_crucifixo_invertido_halteres_step_1">Incline o tronco à frente com as costas retas e os halteres abaixo dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_step_2">Abra os braços para os lados até a altura dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_step_3">Desça devagar até os halteres voltarem abaixo dos ombros.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_1">Use um peso leve.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_2">Mantenha a mesma dobra nos cotovelos.</string>
+    <string name="guide_crucifixo_invertido_halteres_tip_3">Solte o ar ao abrir os braços.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_1">Levantar o tronco para subir o peso.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_2">Arredondar as costas.</string>
+    <string name="guide_crucifixo_invertido_halteres_error_3">Dobrar e esticar os cotovelos durante o movimento.</string>
+
+    <!-- Abdutora (abdutora) -->
+    <string name="guide_abdutora_step_1">Ajuste o aparelho ao seu corpo, com as almofadas do lado de fora dos joelhos.</string>
+    <string name="guide_abdutora_step_2">Abra as pernas para os lados até onde for confortável.</string>
+    <string name="guide_abdutora_step_3">Volte devagar até juntar as pernas.</string>
+    <string name="guide_abdutora_tip_1">Segure as alças do aparelho.</string>
+    <string name="guide_abdutora_tip_2">Pare um instante com as pernas abertas.</string>
+    <string name="guide_abdutora_tip_3">Volte mais devagar do que abre.</string>
+    <string name="guide_abdutora_error_1">Inclinar o tronco para a frente.</string>
+    <string name="guide_abdutora_error_2">Soltar o peso de uma vez na volta.</string>
+    <string name="guide_abdutora_error_3">Usar impulso para abrir.</string>
+</resources>

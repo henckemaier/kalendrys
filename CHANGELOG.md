@@ -3,6 +3,107 @@
 Mudanças visíveis do Kalendrys por versão. Regra de versão em `docs/VERSIONING.md`; fluxo de
 publicação em `docs/RELEASING.md`.
 
+## v1.13.0 — Guia ilustrado e modo treino por páginas (versionCode 11300)
+
+> **⚠️ Antes de atualizar, exporte o backup na v1.12.0** (Configurações → Dados → Exportar backup)
+> se quiser poder voltar a ela. Esta versão muda o banco (**13 → 14**) e o backup (**versão 9**).
+> A migração **só acrescenta** (a escolha do guia ilustrado em cada exercício e uma tabela nova
+> para os ajustes das séries do treino em andamento): nada se perde na atualização. Mas a
+> **v1.12.0 e as anteriores recusam o backup versão 9**; sem um backup exportado antes, não há
+> volta para elas.
+
+Decisão de arquitetura: `docs/architecture/ADR-0005-guia-ilustrado.md` (seção 14). Sem
+dependência nova e sem permissão nova.
+
+### Novidades
+
+- **Modo treino por páginas:** uma página por exercício, com o nome do treino, "Exercício n de
+  N" e a barra de progresso no topo, e "Anterior", "Próximo" ou deslizar para trocar. O
+  "Concluir" fica no topo e ganha destaque quando não falta série. Fechar pelo X deixa o treino
+  em andamento.
+- **Séries em tabela:** cada série com as repetições e o peso, **menos e mais** em cada um (o
+  peso, de 1 kg, quando o texto é um número, como "20 kg" ou "22,5 kg"; quando não é, como
+  "corporal", o texto com um editar) e o **Feito**. O que muda é o feito no treino do dia; a
+  rotina não muda. Uma série feita pode ser corrigida. Em 360 dp, o peso com decimal cabe na
+  mesma linha.
+- **"Editar pesos":** abaixo das séries de cada exercício, abre um campo por série com o peso
+  atual, em texto livre (em branco = sem peso). Salvar muda só o que foi mexido: a série feita é
+  corrigida, a por fazer fica ajustada para quando for marcada. A rotina não muda.
+- **O ajuste fica guardado:** o que se ajustou numa série ainda por fazer (repetições ou peso)
+  continua lá ao sair do treino pelo X e voltar em "Continuar", e também se o Android fechar o
+  app no meio. Marcar a série grava o ajuste; descartar o treino o apaga.
+- **Ponto de partida:** as repetições vêm da rotina e o peso de cada série vem do último treino
+  concluído da rotina (ou da rotina, na primeira vez).
+- **Avanço:** ao marcar a última série de um exercício, a tela vai sozinha para o próximo com
+  série a fazer, com o aviso "Concluído: X" e o descanso continuando. Com o leitor de tela
+  ligado, não avança sozinha.
+- **Descanso** preso embaixo da página, com o tempo, **+30 s** e **Pular**, junto de "Anterior"
+  e "Próximo".
+- **Guia ilustrado** em **24 exercícios**: um boneco com os passos, dicas e erros comuns, visto
+  de lado ou de frente, conforme o exercício se lê melhor (o crucifixo invertido, de lado). Na
+  página do treino, o cartão mostra o desenho do passo, "Passo n de N" e a frase; **tocar passa
+  ao passo seguinte**. "Como fazer" abre o **guia completo** em tela cheia, com as suas anotações
+  e, durante um descanso, o tempo que falta. O guia completo abre também na tela do treino,
+  antes de iniciar.
+- **O guia acha o exercício pelo nome** (maiúsculas, acentos e espaços não importam). No editor
+  do exercício, a linha **"Guia ilustrado"** mostra qual guia vale e deixa escolher outro, ou
+  nenhum, numa lista com busca. A escolha vai junto ao duplicar a rotina, salvar para reutilizar
+  e aplicar um salvo, e não se perde ao renomear o exercício.
+- **Leitor de tela:** cada página é anunciada com a posição e o nome do exercício, e o foco vai
+  para o nome ao trocar de página; o cartão do guia é um só item, com a ação "Próximo passo"; os
+  menos e mais dizem o que mudam; o fim do descanso é anunciado também com o guia completo
+  aberto; os diálogos de peso dizem o título ao abrir.
+- **Teclado:** menos e mais recebem foco e dão um passo com Enter ou Espaço.
+
+### Limitações conhecidas
+
+- Mudar o peso de uma série não muda o ponto de partida das séries seguintes do mesmo treino; na
+  vez seguinte, todas partem do que foi feito.
+- O nome do exercício é dito duas vezes pelo leitor de tela ao trocar de página.
+- O valor dito depois de tocar em menos ou mais não foi conferido com o leitor de tela num
+  aparelho de verdade.
+- Depois do fim do descanso, ao fechar o guia completo, o foco do leitor de tela foi uma vez
+  para o peso da série 1 em vez de "Como fazer"; não se repetiu.
+- Com teclado físico, o Tab pula o botão "Editar pesos" quando ele está abaixo da área visível;
+  rolando até ele, o botão recebe o foco.
+- Com o relógio do aparelho posto para trás entre dois treinos da mesma rotina, o ponto de
+  partida do peso pode vir de um treino mais antigo.
+- Redimensionar a janela (tela dividida) com a página aberta deixa a série da vez cortada até
+  rolar; girar não tem o problema.
+- Nome de exercício colado com o espaço que não quebra linha não é achado sozinho pelo guia;
+  escolha na lista.
+- Em 360x640, a figura do cartão pode perder o topo para a série da vez ficar à vista.
+- No crucifixo invertido, visto de lado, o passo 2 (braços abertos) mostra o braço de ponta,
+  encurtado no ombro: a frase do passo diz o movimento.
+- Na remada unilateral, passos 1 e 3, o halter aparece desenhado sobre a ponta do banco: o braço
+  que trabalha pende ao lado do banco, mais perto de quem olha, e na vista de lado cai em cima do
+  assento.
+- O ajuste feito na página só fica guardado depois de chegar ao banco, o que leva uma fração de
+  segundo; sair e voltar, ou o Android fechar o app, exatamente nesse instante pode perder o
+  último toque.
+- Os ajustes das séries por fazer não vão no backup: restaurar um backup começa sem eles.
+
+### Interno
+
+- **Banco 14** (migração automática, só acrescenta): coluna `catalogKey` em `exercise_item` e
+  `saved_exercise` (a escolha do guia; nula = pelo nome) e tabela `workout_set_draft`, com índice
+  único por sessão, exercício e série, para os ajustes das séries por fazer. Marcar apaga o ajuste
+  da série na mesma transação; descartar apaga os do treino; começar um treino novo limpa os que
+  sobraram; os de um treino concluído ficam até lá, para o "Desfazer".
+- **Backup versão 9**, com o `catalogKey` dos exercícios e dos salvos. Backup da versão 8 ou
+  anterior restaura com a escolha nula (o guia volta a ser achado pelo nome); o campo só é lido de
+  arquivo versão 9 ou mais. Restaurar esvazia `workout_set_draft`.
+- O `14.json` foi refeito durante o desenvolvimento, antes de sair: um banco 14 de compilação de
+  desenvolvimento anterior não abre na final. Nenhuma versão publicada teve o banco 14.
+- **Guia ilustrado** desenhado em Canvas a partir de poses declaradas (`domain/guide`), com a
+  conferência das poses (articulações, contato, quadro) presa por teste para os 24 exercícios.
+- **Baseline Profile** regerado com a jornada do treino refeita (páginas, cartão e guia completo,
+  menos e mais, "Editar pesos"), que cria e apaga os próprios dados: 39.646 linhas (37.584 na
+  v1.12.0). Por pacote: `domain/guide` 0 → 567, `ui/workout` 688 → 1.250, `ui/components`
+  409 → 652, `ui/routineeditor` 686 → 902; nenhum pacote cai mais de 10 linhas.
+- **APK de release** com R8: 3.669.363 B (3,50 MiB; +214.888 B, +6,2%, sobre os 3.454.475 B da
+  v1.12.0).
+
 ## v1.12.0 — Treino (versionCode 11200)
 
 > **⚠️ Antes de atualizar, exporte o backup na v1.11.0** (Configurações → Dados → Exportar backup)
